@@ -176,6 +176,11 @@ defmodule PlaycodeWeb.Admin.PlayPremarkedLive do
             "Paste the premarked text or drop the .docx: beside it, the play as it would be stored. Nothing is stored until you import."
           )}
         </:subtitle>
+        <:actions>
+          <.link navigate={~p"/admin/plays/#{@play.id}/unmarked"} class="btn btn-ghost btn-sm">
+            {gettext("Unmarked text")}
+          </.link>
+        </:actions>
       </.page_header>
 
       <section

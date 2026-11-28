@@ -8,7 +8,9 @@ defmodule Playcode.Import.UnmarkedText do
   proposed_kind, proposed_aside}`: `id` is its place in the list, `line` the paragraph it
   came from, and the proposed kind and aside tell a correction from a confirmation. What
   comes before the first heading is front matter, written as typed and never a doubt;
-  a review can move the first heading, so it is worked out again after each.
+  a review can move the first heading, so it is worked out again after each. Words said
+  aside in parentheses of their own are written `(( (…) ))`: `WordParser` would end
+  `(((…)))` at the first `))`.
 
   The review lives in the browser until it is handed to the premarked page: `kept/1` is
   what the browser keeps of it, and `restore/2` checks what the browser gives back, every
@@ -41,6 +43,8 @@ defmodule Playcode.Import.UnmarkedText do
   def kinds, do: @kinds
 
   def spoken?(kind), do: kind in @spoken
+
+  def tag(kind), do: Map.fetch!(@tags, kind)
 
   def propose(paragraphs) do
     paragraphs
@@ -141,8 +145,9 @@ defmodule Playcode.Import.UnmarkedText do
 
   defp premarked_line(line, _before), do: Enum.map_join(line, " ", &tagged/1)
 
-  defp tagged(piece), do: "{#{@tags[piece.kind]}}" <> words(piece)
+  defp tagged(piece), do: "{#{tag(piece.kind)}}" <> words(piece)
 
+  defp words(%{aside: true, text: "(" <> _ = text}), do: "(( #{text} ))"
   defp words(%{aside: true, text: text}), do: "((#{text}))"
   defp words(%{text: text}), do: text
 

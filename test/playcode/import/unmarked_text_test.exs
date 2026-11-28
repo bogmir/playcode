@@ -176,6 +176,18 @@ defmodule Playcode.Import.UnmarkedTextTest do
              ]
     end
 
+    test "words said aside in their own parentheses keep them, set off from the aside's" do
+      lines =
+        @scene ++
+          [
+            "BARABAS",
+            "Thus, loving neither, will I live with both,",
+            "(Making a profit of my policy)"
+          ]
+
+      assert List.last(premarked(lines)) =~ "(( (Making a profit of my policy) ))"
+    end
+
     test "an aside's mark with no words after it to go with stays in the text" do
       assert List.last(premarked(@scene ++ ["BARABAS\t(aside)"])) == "{AP}(aside)"
     end

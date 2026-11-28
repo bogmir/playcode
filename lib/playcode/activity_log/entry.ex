@@ -1,7 +1,7 @@
 defmodule Playcode.ActivityLog.Entry do
   @moduledoc """
   One audited action: who (`user_id`), on which play, what (`action`: create, update,
-  delete, import, export, role_change) on what (`resource_type`, `resource_id`), with the
+  delete, import, export, review, role_change) on what (`resource_type`, `resource_id`), with the
   changed fields in `changes` and anything else in `metadata`. `inserted_at` keeps
   microseconds, so a burst of entries lists in order.
   """
@@ -12,7 +12,7 @@ defmodule Playcode.ActivityLog.Entry do
   @primary_key {:id, :binary_id, autogenerate: true}
   @foreign_key_type :binary_id
 
-  @actions ~w(create update delete import export role_change)
+  @actions ~w(create update delete import export review role_change)
   @resource_types ~w(play character division element note editor source paratext user place play_place bibliography_entry play_bibliography play_witness play_performance performance_company performance_actor)
 
   schema "activity_logs" do
