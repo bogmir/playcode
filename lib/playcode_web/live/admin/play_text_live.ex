@@ -15,6 +15,7 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
 
   alias Playcode.{ActivityLog, Catalogue}
   alias Playcode.Import.{PieceDraft, UnmarkedText, WordLayout, WordParser}
+  alias Playcode.PlayContent.InlineMarkup
 
   @max_bytes 5_000_000
 
@@ -34,6 +35,7 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
        |> assign(:play, play)
        |> assign(:play_context, %{play: play, active_tab: :text})
        |> assign(paragraphs: nil, format: :unmarked, tags: 0, open: nil, too_long?: false)
+       |> assign(:pane, :reading)
        |> assign_pieces([])
        |> allow_upload(:docx,
          accept: ~w(.docx),
@@ -148,6 +150,10 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
       nil -> {:noreply, socket}
       id -> {:noreply, assign(socket, :open, id)}
     end
+  end
+
+  def handle_event("pane", %{"pane" => pane}, socket) when pane in ~w(review reading) do
+    {:noreply, assign(socket, :pane, String.to_existing_atom(pane))}
   end
 
   def handle_event("close", _params, socket), do: {:noreply, assign(socket, :open, nil)}
@@ -612,19 +618,103 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
   attr :review, :map, required: true
   attr :runs, :any, required: true
   attr :initial, :any, required: true
+  attr :pane, :atom, required: true
 
   defp row(assigns) do
     ~H"""
-    <.piece piece={@piece} open={@open} crowded={@crowded} review={@review} />
-    <.editor
-      :if={@runs}
-      piece={@piece}
-      runs={@runs}
-      warnings={Map.get(@review.warnings, @piece.id, [])}
-      errors={Map.get(@review.errors, @piece.id, [])}
-      initial={@initial}
-    />
+    <div id={"row-#{@piece.id}"} class="contents">
+      <div class={[
+        "min-w-0 lg:border-r lg:border-base-300 lg:pr-2",
+        @pane != :review && "max-lg:hidden"
+      ]}>
+        <.piece piece={@piece} open={@open} crowded={@crowded} review={@review} />
+      </div>
+      <div
+        data-reading
+        class={["play-text min-w-0 pl-3 text-base", @pane == :review && "max-lg:hidden"]}
+      >
+        <.reading
+          piece={@piece}
+          number={@review.numbers[@piece.id]}
+          lead={@review.leads[@piece.id]}
+          unrecognised={:untagged in Map.get(@review.warnings, @piece.id, [])}
+        />
+      </div>
+      <div :if={@runs} class="col-span-full">
+        <.editor
+          piece={@piece}
+          runs={@runs}
+          warnings={Map.get(@review.warnings, @piece.id, [])}
+          errors={Map.get(@review.errors, @piece.id, [])}
+          initial={@initial}
+        />
+      </div>
+    </div>
     """
+  end
+
+  attr :piece, :map, required: true
+  attr :number, :integer, default: nil
+  attr :lead, :map, default: nil
+  attr :unrecognised, :boolean, required: true
+
+  defp reading(%{unrecognised: true} = assigns) do
+    ~H"""
+    <p class="font-sans text-xs italic text-base-content/70">
+      {gettext("no tag: stored as unrecognised")}
+    </p>
+    """
+  end
+
+  defp reading(%{piece: %{front_matter: true}} = assigns) do
+    ~H"""
+    <p class="text-base-content/70"><.inline_content text={@piece.text} /></p>
+    """
+  end
+
+  defp reading(%{piece: %{kind: kind}} = assigns) when kind in [:act, :scene] do
+    ~H"""
+    <p class={["text-center font-semibold", @piece.kind == :act && "mt-3", "mt-2"]}>
+      <.inline_content text={@piece.text} />
+    </p>
+    """
+  end
+
+  defp reading(%{piece: %{kind: :speaker}} = assigns) do
+    ~H"""
+    <p class="speaker mt-2"><.inline_content text={@piece.text} /></p>
+    """
+  end
+
+  defp reading(%{piece: %{kind: kind}} = assigns) when kind in [:stage, :mark] do
+    ~H"""
+    <p class="stage-direction pl-4"><.inline_content text={@piece.text} /></p>
+    """
+  end
+
+  defp reading(%{piece: %{kind: :stanza}} = assigns), do: ~H""
+
+  defp reading(assigns) do
+    ~H"""
+    <div class={["verse-line flex items-baseline gap-2", @piece.aside && "aside"]}>
+      <span class={[
+        "flex-1",
+        @piece.kind == :vm && "part-m",
+        @piece.kind == :vf && "part-f"
+      ]}>
+        <span :if={@lead} class={["ghost", @lead.indent && "pl-8"]} aria-hidden="true">
+          <.inline_content text={@lead.lead} />
+        </span>
+        <.inline_content text={spoken_words(@piece)} />
+      </span>
+      <span class="line-number w-8 shrink-0 select-none text-left">{@number}</span>
+    </div>
+    """
+  end
+
+  defp spoken_words(piece) do
+    {open, close} = InlineMarkup.aside_marker()
+    Regex.replace(~r/\(\((.+?)\)\)/s, piece.text, "#{open}\\1#{close}")
   end
 
   @impl true
@@ -794,6 +884,27 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
             <span class="text-base-content/70">{gettext("A click on any piece opens it.")}</span>
           </div>
           <div
+            id="text-panes"
+            role="group"
+            aria-label={gettext("Panes")}
+            class="mb-1 flex flex-wrap items-center gap-1 text-sm"
+          >
+            <button
+              :for={{pane, label} <- [review: gettext("Review"), reading: gettext("Reading view")]}
+              type="button"
+              phx-click="pane"
+              phx-value-pane={pane}
+              aria-pressed={to_string(@pane == pane)}
+              class={[
+                "btn btn-xs",
+                @pane == pane && "btn-primary",
+                pane == :review && "lg:hidden"
+              ]}
+            >
+              {label}
+            </button>
+          </div>
+          <div
             id="text-rows"
             tabindex="0"
             role="region"
@@ -804,25 +915,31 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
               :if={@front != []}
               id="text-front-matter"
               aria-labelledby="text-front-matter-label"
-              class="mb-3 text-base-content/70"
+              class="mb-3 grid grid-cols-1 text-base-content/70 lg:grid-cols-2"
             >
-              <h3 id="text-front-matter-label" class="font-sans text-xs uppercase tracking-wide">
+              <h3
+                id="text-front-matter-label"
+                class="col-span-full font-sans text-xs uppercase tracking-wide"
+              >
                 {gettext("Front matter")}
               </h3>
-              <div :for={piece <- @front}>
-                <.row
-                  piece={piece}
-                  open={@open}
-                  crowded={MapSet.member?(@crowded, piece.line)}
-                  review={@review}
-                  runs={@open == piece.id && Enum.at(@paragraphs, piece.line).runs}
-                  initial={@open == piece.id && orphan_part_initial(@review, @pieces, piece)}
-                />
-              </div>
-            </section>
-            <div :for={piece <- @pieces} :if={not piece.front_matter}>
               <.row
+                :for={piece <- @front}
                 piece={piece}
+                pane={@pane}
+                open={@open}
+                crowded={MapSet.member?(@crowded, piece.line)}
+                review={@review}
+                runs={@open == piece.id && Enum.at(@paragraphs, piece.line).runs}
+                initial={@open == piece.id && orphan_part_initial(@review, @pieces, piece)}
+              />
+            </section>
+            <div class="grid grid-cols-1 lg:grid-cols-2">
+              <.row
+                :for={piece <- @pieces}
+                :if={not piece.front_matter}
+                piece={piece}
+                pane={@pane}
                 open={@open}
                 crowded={MapSet.member?(@crowded, piece.line)}
                 review={@review}
@@ -846,6 +963,11 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
             this.handleEvent("text:clear", () => this.stored(() => localStorage.removeItem(this.key)))
             this.onKey = (event) => this.keydown(event)
             document.addEventListener("keydown", this.onKey)
+            this.align()
+          },
+          align() {
+            const rows = document.getElementById("text-rows")
+            if (rows) window.EMOTHE.align(rows)
           },
           restoreOld(play) {
             const unmarked = this.stored(() => JSON.parse(localStorage.getItem(`playcode.unmarked.${play}`)))
@@ -870,6 +992,7 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
               document.getElementById("text-editor")?.scrollIntoView({block: "nearest"})
             }
             this.shown = this.el.dataset.open
+            this.align()
           },
           destroyed() { document.removeEventListener("keydown", this.onKey) },
           stored(use) { try { return use() } catch (_error) { return null } },

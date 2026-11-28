@@ -238,6 +238,52 @@ defmodule PlaycodeWeb.Admin.PlayTextLiveTest do
     end
   end
 
+  describe "the reading view" do
+    defp reading(lv, text), do: lv |> element("#text-rows [data-reading]", text) |> render()
+
+    test "prints each row as the play page does, numbered as the import would number it",
+         %{conn: conn, play: play} do
+      lv =
+        conn
+        |> open_page(play)
+        |> paste(
+          "{e}Escena 1\n{ac}Entra Febo.\n{p}FEBO {v}Uno.\n{v}Dos.\n{p}RICARDO {ti}Tres,\n{p}FEBO {tf}cuatro.\nSin marca"
+        )
+
+      assert reading(lv, "Dos.") =~ ~r/>\s*2\s*</
+      assert has_element?(lv, "#text-rows [data-reading]", ~r/^\s*Tres,\s*3\s*$/)
+      assert lv |> element("#text-rows [data-reading] .ghost", "Tres,") |> has_element?()
+      refute reading(lv, "cuatro.") =~ ~r/>\s*4\s*</
+      assert has_element?(lv, "#text-rows [data-reading] .speaker", "FEBO")
+      assert has_element?(lv, "#text-rows [data-reading]", t("no tag: stored as unrecognised"))
+    end
+
+    test "numbers again after a review", %{conn: conn, play: play} do
+      lv =
+        conn
+        |> open_page(play)
+        |> paste("{e}Escena 1\n{p}FEBO {v}Uno,\n{p}RICARDO {v}dos.\n{v}Tres.")
+
+      assert reading(lv, "Tres.") =~ ~r/>\s*3\s*</
+
+      piece(lv, "Uno,") |> render_click()
+      lv |> element("#text-editor button", t("initial part")) |> render_click()
+      piece(lv, "dos.") |> render_click()
+      lv |> element("#text-editor button", t("final part")) |> render_click()
+
+      assert reading(lv, "Tres.") =~ ~r/>\s*2\s*</
+    end
+
+    test "is a tab of its own on a narrow screen", %{conn: conn, play: play} do
+      lv = conn |> open_page(play) |> paste("{e}Escena 1\n{p}FEBO {v}Uno.")
+
+      lv |> element("#text-panes button", t("Review")) |> render_click()
+      assert has_element?(lv, "#text-panes button[aria-pressed=true]", t("Review"))
+      lv |> element("#text-panes button", t("Reading view")) |> render_click()
+      assert has_element?(lv, "#text-panes button[aria-pressed=true]", t("Reading view"))
+    end
+  end
+
   describe "a file typed with no tags" do
     test "is read by the rules, its doubts marked, and kept in the browser",
          %{conn: conn, play: play} do
