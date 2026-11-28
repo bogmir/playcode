@@ -1,0 +1,318 @@
+defmodule Playcode.Import.UnmarkedTextTest do
+  @moduledoc """
+  A play's text as a researcher types it, with no premarking tags: the premarked text
+  `UnmarkedText` proposes for it and the pieces it doubts, each rule on the layout that
+  calls for it, and what a review changes. The page is play_unmarked_live_test.exs's.
+  """
+  use ExUnit.Case, async: true
+
+  import Playcode.ImportHelpers, only: [docx_body: 1]
+
+  alias Playcode.Import.{UnmarkedText, WordLayout}
+
+  # Names alone on their lines, verse at the margin opening with a capital, roman stage
+  # directions: The Jew of Malta's layout.
+  @scene [
+    "[I.i]",
+    "Enter BARABAS in his counting-house.",
+    "BARABAS",
+    "So that of thus much that return was made;",
+    "And of the third part of the Persian ships",
+    "There was the venture summed and satisfied.",
+    "As for those Samnites, and the men of Uz,",
+    "That bought my Spanish oils and wines of Greece,",
+    "Here have I pursed their paltry silverlings.",
+    "MERCHANT",
+    "Barabas, thy ships are safe,",
+    "Riding in Malta road; and all the merchants",
+    "With other merchandise are safe arrived,",
+    "And have sent me to know whether yourself",
+    "Will come and custom them.",
+    "BARABAS",
+    "The ships are safe, thou say'st, and richly fraught?",
+    "Why then go bid them come ashore,",
+    "And bring with them their bills of entry.",
+    "MERCHANT",
+    "The very custom barely comes to more",
+    "Than many merchants of the town are worth,",
+    "And therefore far exceeds my credit, sir.",
+    "BARABAS",
+    "Go tell 'em the Jew of Malta sent thee, man;",
+    "Tush, who amongst 'em knows not Barabas?",
+    "MERCHANT",
+    "I go."
+  ]
+
+  defp paragraph(text) when is_binary(text), do: paragraph([text])
+
+  defp paragraph(runs) do
+    runs =
+      Enum.map(runs, fn
+        {:italic, text} -> %{text: text, italic: true}
+        text -> %{text: text, italic: false}
+      end)
+
+    %{runs: runs, indent: 0, first_line: 0, align: nil}
+  end
+
+  defp propose(lines), do: lines |> Enum.map(&paragraph/1) |> UnmarkedText.propose()
+  defp premarked(lines), do: lines |> propose() |> premarked_lines()
+  defp premarked_lines(pieces), do: pieces |> UnmarkedText.premarked() |> String.split("\n")
+
+  defp doubts(lines),
+    do: for(piece <- propose(lines), UnmarkedText.doubt?(piece), do: {piece.text, piece.reasons})
+
+  describe "the premarked text proposed" do
+    test "a name alone on its line opens the speech below it, under its scene" do
+      assert Enum.take(premarked(@scene), 5) == [
+               "{E}[I.i]",
+               "{AC}Enter BARABAS in his counting-house.",
+               "{P}BARABAS",
+               "{V}So that of thus much that return was made;",
+               "{V}And of the third part of the Persian ships"
+             ]
+    end
+
+    test "a one-line reply that makes one verse's measure with the line before is a doubted split verse" do
+      assert doubts(@scene) == [
+               {"Tush, who amongst 'em knows not Barabas?", [:next_may_continue]},
+               {"I go.", [:fits_measure]}
+             ]
+    end
+
+    test "words pushed right on the name's line finish the verse the speech before began" do
+      lines = @scene ++ ["BARABAS\t\t\tSo then, there's somewhat come.", "Sirrah, which way?"]
+
+      assert Enum.slice(premarked(lines), -3..-1) == [
+               "{TI}I go.",
+               "{P}BARABAS {TF}So then, there's somewhat come.",
+               "{V}Sirrah, which way?"
+             ]
+
+      refute List.keymember?(doubts(lines), "I go.", 0)
+    end
+
+    test "an exit after a tab at the end of a verse is a stage direction on its line" do
+      lines = List.replace_at(@scene, 25, "Tush, who amongst 'em knows not Barabas?\tExit.")
+      assert "{TI}Tush, who amongst 'em knows not Barabas? {AC}Exit." in premarked(lines)
+    end
+
+    test "a heading and the entrance typed after it are two paragraphs" do
+      lines = ["[I.i] Enter BARABAS in his counting-house." | Enum.drop(@scene, 2)]
+
+      assert Enum.take(premarked(lines), 2) ==
+               ["{E}[I.i]", "{AC}Enter BARABAS in his counting-house."]
+    end
+
+    test "an act's heading is tagged, and what comes before the first heading is left as typed" do
+      lines = ["THE JEW OF MALTA", "Christopher Marlowe", "ACT I" | @scene]
+
+      assert Enum.take(premarked(lines), 4) ==
+               ["THE JEW OF MALTA", "Christopher Marlowe", "{A}ACT I", "{E}[I.i]"]
+
+      assert doubts(lines) == doubts(@scene)
+    end
+
+    test "an aside's mark on the name's line goes with the words said aside, which are doubted" do
+      lines =
+        @scene ++
+          [
+            "BARABAS\t(aside)",
+            "These silly men mistake the matter clean.",
+            "– Go, get thee gone."
+          ]
+
+      assert Enum.slice(premarked(lines), -3..-1) == [
+               "{P}BARABAS",
+               "{AP}(aside) {V}((These silly men mistake the matter clean.))",
+               "{V}– Go, get thee gone."
+             ]
+
+      assert {"These silly men mistake the matter clean.", [_ | _]} =
+               List.keyfind(doubts(lines), "These silly men mistake the matter clean.", 0)
+    end
+
+    test "where entrances are roman, italics inside a verse are emphasis" do
+      lines = @scene ++ ["BARABAS", ["Hey, ", {:italic, "Rivo Castiliano"}, "! a man's a man."]]
+      assert List.last(premarked(lines)) == "{V}Hey, <<Rivo Castiliano>>! a man's a man."
+    end
+
+    test "where entrances are in italics, a paragraph all in italics is a stage direction" do
+      lines =
+        List.replace_at(@scene, 1, [{:italic, "Enter BARABAS in his counting-house."}]) ++
+          [[{:italic, "He kneels and counts his gold."}]]
+
+      assert List.last(premarked(lines)) == "{AC}He kneels and counts his gold."
+    end
+
+    test "a speech with a line opening in lower case is prose broken into lines" do
+      lines =
+        @scene ++
+          [
+            "BARABAS",
+            "I carried the broth that poisoned the nuns, and he and I,",
+            "snickle hand too fast, strangled a friar."
+          ]
+
+      assert Enum.slice(premarked(lines), -2..-1) == [
+               "{PR}I carried the broth that poisoned the nuns, and he and I,",
+               "snickle hand too fast, strangled a friar."
+             ]
+    end
+
+    test "prose lines a blank line parts keep their tags, so the parser does not join them" do
+      lines =
+        @scene ++
+          [
+            "BARABAS",
+            "I carried the broth that poisoned the nuns, and he and I,",
+            "",
+            "snickle hand too fast, strangled a friar."
+          ]
+
+      assert Enum.slice(premarked(lines), -2..-1) == [
+               "{PR}I carried the broth that poisoned the nuns, and he and I,",
+               "{PR}snickle hand too fast, strangled a friar."
+             ]
+    end
+
+    test "an aside's mark with no words after it to go with stays in the text" do
+      assert List.last(premarked(@scene ++ ["BARABAS\t(aside)"])) == "{AP}(aside)"
+    end
+  end
+
+  describe "a review" do
+    test "gives the piece its kind in the premarked text and settles its doubt" do
+      pieces = propose(@scene)
+      reply = Enum.find(pieces, &(&1.text == "I go."))
+
+      reviewed = UnmarkedText.review(pieces, reply.id, kind: :pr)
+
+      assert List.last(premarked_lines(reviewed)) == "{PR}I go."
+
+      assert for(piece <- reviewed, UnmarkedText.doubt?(piece), do: piece.text) ==
+               ["Tush, who amongst 'em knows not Barabas?"]
+    end
+
+    test "of a piece that carries no doubt changes it too, aside included" do
+      pieces = propose(@scene)
+      verse = Enum.find(pieces, &(&1.text == "Go tell 'em the Jew of Malta sent thee, man;"))
+
+      reviewed = UnmarkedText.review(pieces, verse.id, aside: true)
+
+      assert "{V}((Go tell 'em the Jew of Malta sent thee, man;))" in premarked_lines(reviewed)
+    end
+
+    test "counts what was corrected, by whether it carried a doubt" do
+      pieces = propose(@scene)
+      doubted = Enum.find(pieces, &UnmarkedText.doubt?/1)
+      verse = Enum.find(pieces, &(&1.text == "Go tell 'em the Jew of Malta sent thee, man;"))
+
+      summary =
+        pieces
+        |> UnmarkedText.review(doubted.id, [])
+        |> UnmarkedText.review(verse.id, kind: :pr)
+        |> UnmarkedText.summary()
+
+      assert %{pieces: 28, doubted: 2, doubted_corrected: 0, undoubted_corrected: 1} = summary
+
+      assert summary.corrections == [
+               %{from: "v", to: "pr", doubted: false, reasons: ["short_run"]}
+             ]
+    end
+  end
+
+  describe "a review kept in the browser" do
+    defp through_json(data), do: data |> Jason.encode!() |> Jason.decode!()
+
+    test "comes back as it was left" do
+      paragraphs = Enum.map(@scene, &paragraph/1)
+      pieces = UnmarkedText.propose(paragraphs)
+      reply = Enum.find(pieces, &(&1.text == "I go."))
+      reviewed = UnmarkedText.review(pieces, reply.id, kind: :pr)
+
+      assert {:ok, ^paragraphs, restored} =
+               UnmarkedText.restore(
+                 through_json(paragraphs),
+                 through_json(UnmarkedText.kept(reviewed))
+               )
+
+      assert restored == reviewed
+    end
+
+    test "drops a correction whose piece no longer has its text" do
+      paragraphs = Enum.map(@scene, &paragraph/1)
+      pieces = UnmarkedText.propose(paragraphs)
+      reply = Enum.find(pieces, &(&1.text == "I go."))
+
+      kept = [
+        %{
+          "id" => reply.id,
+          "text" => "I went.",
+          "kind" => "pr",
+          "aside" => false,
+          "reviewed" => true
+        }
+      ]
+
+      assert {:ok, _paragraphs, ^pieces} = UnmarkedText.restore(through_json(paragraphs), kept)
+    end
+
+    test "is refused when a field is not what it should be" do
+      paragraphs = through_json(Enum.map(@scene, &paragraph/1))
+
+      good = %{
+        "id" => 0,
+        "text" => "[I.i]",
+        "kind" => "scene",
+        "aside" => false,
+        "reviewed" => true
+      }
+
+      for {paragraphs, kept} <- [
+            {paragraphs, [%{good | "kind" => "stanza"}]},
+            {paragraphs, [%{good | "id" => -1}]},
+            {paragraphs, [Map.delete(good, "aside")]},
+            {paragraphs, "[]"},
+            {[%{"runs" => [%{"text" => 1, "italic" => false}]}], []},
+            {List.update_at(paragraphs, 0, &%{&1 | "indent" => "0"}), []},
+            {%{}, []}
+          ] do
+        assert UnmarkedText.restore(paragraphs, kept) == :error
+      end
+    end
+  end
+
+  test "the summary tells an aside corrected from its kind" do
+    pieces = propose(@scene)
+    verse = Enum.find(pieces, &(&1.text == "Go tell 'em the Jew of Malta sent thee, man;"))
+
+    assert %{corrections: [%{from: "v", to: "v aside", doubted: false}]} =
+             pieces |> UnmarkedText.review(verse.id, aside: true) |> UnmarkedText.summary()
+  end
+
+  test "a .docx is read with the layout its reader sees: italics, tabs, indents, centring" do
+    path =
+      docx_body("""
+      <w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:rPr><w:i/></w:rPr><w:t>Entre Valérie.</w:t></w:r></w:p>
+      <w:p><w:pPr><w:ind w:left="1416" w:firstLine="708"/></w:pPr><w:r><w:t>BARABAS</w:t></w:r><w:r><w:tab/><w:t xml:space="preserve">(aside) </w:t></w:r><w:r><w:rPr><w:i w:val="0"/></w:rPr><w:t>So.</w:t></w:r></w:p>
+      """)
+
+    assert WordLayout.paragraphs(path) ==
+             {:ok,
+              [
+                %{
+                  runs: [%{text: "Entre Valérie.", italic: true}],
+                  indent: 0,
+                  first_line: 0,
+                  align: "center"
+                },
+                %{
+                  runs: [%{text: "BARABAS\t(aside) So.", italic: false}],
+                  indent: 1416,
+                  first_line: 708,
+                  align: nil
+                }
+              ]}
+  end
+end

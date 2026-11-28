@@ -132,17 +132,21 @@ defmodule Playcode.ImportHelpers do
   "premarcado" Word importer reads it. Returns the temp file's path.
   """
   def docx(paragraphs) do
-    body =
-      Enum.map_join(paragraphs, "\n", fn text ->
-        escaped =
-          text
-          |> String.replace("&", "&amp;")
-          |> String.replace("<", "&lt;")
-          |> String.replace(">", "&gt;")
+    paragraphs
+    |> Enum.map_join("\n", fn text ->
+      escaped =
+        text
+        |> String.replace("&", "&amp;")
+        |> String.replace("<", "&lt;")
+        |> String.replace(">", "&gt;")
 
-        ~s(<w:p><w:r><w:t xml:space="preserve">#{escaped}</w:t></w:r></w:p>)
-      end)
+      ~s(<w:p><w:r><w:t xml:space="preserve">#{escaped}</w:t></w:r></w:p>)
+    end)
+    |> docx_body()
+  end
 
+  @doc "A .docx whose `w:body` holds `body`, WordprocessingML as given. Returns its path."
+  def docx_body(body) do
     document = """
     <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
     <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
