@@ -471,23 +471,15 @@ defmodule PlaycodeWeb.Admin.PlayDetailLive do
           <.card :if={!@play.is_complete} title={gettext("Replace the text from Word")} dashed>
             <p class="mb-3 text-sm text-base-content/80">
               {gettext(
-                "Paste the premarked text or drop its .docx, and see the play before importing. A .docx typed with no tags goes to the unmarked text first."
+                "Drop the play's .docx, premarked or as it was typed, and review the play before importing."
               )}
             </p>
-            <div class="flex flex-wrap gap-2">
-              <.link
-                navigate={~p"/admin/plays/#{@play.id}/premarked"}
-                class="btn btn-outline btn-primary btn-sm"
-              >
-                {gettext("Premarked text")}
-              </.link>
-              <.link
-                navigate={~p"/admin/plays/#{@play.id}/unmarked"}
-                class="btn btn-outline btn-primary btn-sm"
-              >
-                {gettext("Unmarked text")}
-              </.link>
-            </div>
+            <.link
+              navigate={~p"/admin/plays/#{@play.id}/text"}
+              class="btn btn-outline btn-primary btn-sm"
+            >
+              {gettext("Text from Word")}
+            </.link>
           </.card>
         </div>
       </div>

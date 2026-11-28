@@ -141,8 +141,7 @@ defmodule PlaycodeWeb.Router do
       live "/plays/:id/witnesses", PlayWitnessesLive, :index
       live "/plays/:id/performances", PlayPerformancesLive, :index
       live "/plays/:id/places", PlayPlacesLive, :index
-      live "/plays/:id/premarked", PlayPremarkedLive, :index
-      live "/plays/:id/unmarked", PlayUnmarkedLive, :index
+      live "/plays/:id/text", PlayTextLive, :index
       live "/plays/:id/bibliography", PlayBibliographyLive, :index
       live "/plays/:id/content", PlayContentEditorLive, :index
       live "/plays/:id/notes", PlayNotesLive, :index
@@ -158,6 +157,8 @@ defmodule PlaycodeWeb.Router do
     get "/plays/:id/export/html", ExportController, :html
     get "/plays/:id/export/pdf", ExportController, :pdf
     get "/plays/:id/export/epub", ExportController, :epub
+    get "/plays/:id/premarked", PlayTextController, :show
+    get "/plays/:id/unmarked", PlayTextController, :show
   end
 
   scope "/admin", PlaycodeWeb.Admin do

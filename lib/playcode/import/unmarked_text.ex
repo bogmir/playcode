@@ -340,21 +340,23 @@ defmodule Playcode.Import.UnmarkedText do
   def restore(format, paragraphs, corrections) when format in [:premarked, :unmarked] do
     with {:ok, paragraphs} <- paragraphs(paragraphs),
          {:ok, corrections} <- corrections(corrections) do
-      pieces =
-        Enum.reduce(corrections, read(format, paragraphs), fn correction, pieces ->
-          case Enum.at(pieces, correction.id) do
-            %{text: text} when text == correction.text ->
-              pieces
-              |> review(correction.id, kind: correction.kind, aside: correction.aside)
-              |> List.update_at(correction.id, &%{&1 | reviewed: correction.reviewed})
-
-            _ ->
-              pieces
-          end
-        end)
-
-      {:ok, paragraphs, pieces}
+      {:ok, paragraphs, read(format, paragraphs, corrections)}
     end
+  end
+
+  @doc "The paragraphs read as `format`, with each correction (`kept/1`'s) whose piece is the same."
+  def read(format, paragraphs, corrections) do
+    Enum.reduce(corrections, read(format, paragraphs), fn correction, pieces ->
+      case Enum.at(pieces, correction.id) do
+        %{text: text} when text == correction.text ->
+          pieces
+          |> review(correction.id, kind: correction.kind, aside: correction.aside)
+          |> List.update_at(correction.id, &%{&1 | reviewed: correction.reviewed})
+
+        _ ->
+          pieces
+      end
+    end)
   end
 
   defp paragraphs(list) when is_list(list) and length(list) <= @max_paragraphs do

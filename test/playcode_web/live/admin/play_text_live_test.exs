@@ -1,0 +1,498 @@
+defmodule PlaycodeWeb.Admin.PlayTextLiveTest do
+  @moduledoc """
+  /admin/plays/:id/text: a play's .docx, premarked or typed with no tags, read into pieces,
+  the rules' doubts and the import's warnings on their rows, the review, and the import. The
+  rules and the premarked text are unmarked_text_test.exs's, the draft word_draft_test.exs's.
+  """
+  use PlaycodeWeb.ConnCase, async: true
+
+  import Phoenix.LiveViewTest
+  import Playcode.TestFixtures
+  import Playcode.ImportHelpers, only: [docx: 1]
+
+  alias Playcode.{ActivityLog, Catalogue, PlayContent}
+
+  @ejercicio "test/fixtures/word_files/ejercicio.docx"
+
+  # What the import mends (a name before the speech's own tag, prose carried over untagged,
+  # a closing THE END) warns of nothing, so each line here is a kind it cannot mend.
+  @every_kind [
+    "{e}Escena 1",
+    "{p}FEBO {v}Uno.",
+    "{R}Vase.",
+    "{pr} FEBO",
+    "{p}RICARDO {tf}¿No lo ves?",
+    "Nota {p}FEBO {v}Dos.",
+    "{p}FEBO {v}Hola ((aparte sin cerrar",
+    "OBSERVACIONES:",
+    "{p}RICARDO {ti}pues ¿qué te aflige?",
+    "{e}Escena 2"
+  ]
+
+  @scene [
+    "[I.i]",
+    "Enter BARABAS in his counting-house.",
+    "BARABAS",
+    "So that of thus much that return was made;",
+    "And of the third part of the Persian ships",
+    "There was the venture summed and satisfied.",
+    "MERCHANT",
+    "Barabas, thy ships are safe,",
+    "Riding in Malta road; and all the merchants",
+    "With other merchandise are safe arrived.",
+    "BARABAS",
+    "The ships are safe, thou say'st, and richly fraught?",
+    "Why then go bid them come ashore,",
+    "And bring with them their bills of entry.",
+    "MERCHANT",
+    "The very custom barely comes to more",
+    "Than many merchants of the town are worth,",
+    "And therefore far exceeds my credit, sir.",
+    "BARABAS",
+    "Go tell 'em the Jew of Malta sent thee, man;",
+    "Tush, who amongst 'em knows not Barabas?",
+    "MERCHANT",
+    "I go."
+  ]
+
+  @tush "Tush, who amongst 'em knows not Barabas?"
+
+  setup %{conn: conn} do
+    %{conn: log_in_user(conn, user_fixture(role: :researcher)), play: play_fixture()}
+  end
+
+  defp open_page(conn, play) do
+    {:ok, lv, _html} = live(conn, ~p"/admin/plays/#{play.id}/text")
+    lv
+  end
+
+  defp drop(lv, path, name \\ "play.docx") do
+    lv
+    |> file_input("#text-upload", :docx, [
+      %{
+        name: name,
+        content: File.read!(path),
+        type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+      }
+    ])
+    |> render_upload(name)
+
+    lv
+  end
+
+  defp drop_lines(lv, lines), do: drop(lv, docx(lines))
+
+  defp paste(lv, text) do
+    lv |> form("#text-paste", text: text) |> render_submit()
+    lv
+  end
+
+  defp piece(lv, text), do: element(lv, "#text-rows button", text)
+
+  defp paragraphs(lines) do
+    for line <- lines,
+        do: %{
+          "runs" => [%{"text" => line, "italic" => false}],
+          "indent" => 0,
+          "first_line" => 0,
+          "align" => nil
+        }
+  end
+
+  defp restore(lv, format, lines, corrections \\ []) do
+    lv
+    |> element("#text")
+    |> render_hook("restore", %{
+      "format" => format,
+      "paragraphs" => paragraphs(lines),
+      "corrections" => corrections
+    })
+  end
+
+  defp stored(play), do: PlayContent.load_play_content(play.id)
+
+  defp import_text(lv), do: lv |> element("#text-import") |> render_click()
+
+  describe "a premarked file" do
+    test "is read by its tags, and shown with nothing stored", %{conn: conn, play: play} do
+      before = stored(play)
+      lv = conn |> open_page(play) |> drop(@ejercicio)
+
+      assert has_element?(lv, "#text-read-as", t("Read as:"))
+      assert has_element?(lv, "#text-read-as button[aria-pressed=true]", t("Premarked"))
+      assert has_element?(lv, "#text-rows button", "Será remedio casarte.")
+      assert has_element?(lv, "#text-summary", "RICARDO")
+      assert has_element?(lv, "#text-summary", t("No warnings."))
+      refute has_element?(lv, "#text-rows [data-warning]")
+      refute has_element?(lv, "#text-rows [data-doubt]")
+      assert stored(play) == before
+    end
+
+    test "can be pasted", %{conn: conn, play: play} do
+      lv = conn |> open_page(play) |> paste("{e}Escena 1\n{p}FEBO {v}Uno.")
+
+      assert has_element?(lv, "#text-rows button", "Uno.")
+      assert has_element?(lv, "#text-read-as", n("1 tag found.", "%{count} tags found.", 3))
+    end
+
+    test "shows each warning on the row of its line", %{conn: conn, play: play} do
+      lv = conn |> open_page(play) |> paste(Enum.join(@every_kind, "\n"))
+
+      for line <- 2..9 do
+        assert has_element?(lv, "#text-rows [data-line='#{line}'][data-warning]"), "line #{line}"
+      end
+
+      refute has_element?(lv, "#text-rows [data-line='1'][data-warning]")
+    end
+
+    test "an untagged line is a warning, opened with the rules' kind, and a kind settles it",
+         %{conn: conn, play: play} do
+      lv = conn |> open_page(play) |> paste("{e}Escena 1\n{p}FEBO {v}Uno.\nEnter BARABAS.")
+
+      lv |> element("#text-next") |> render_click()
+      assert has_element?(lv, "#text-editor", t("A line with no tag, stored as unrecognised"))
+      assert has_element?(lv, "#text-editor button[aria-pressed=true]", t("stage direction"))
+
+      lv |> element("#text-fine") |> render_click()
+      refute has_element?(lv, "#text-rows [data-warning]")
+      assert has_element?(lv, "#text-summary", t("No warnings."))
+    end
+
+    test "a warning It is fine settles is no longer counted", %{conn: conn, play: play} do
+      lv = conn |> open_page(play) |> paste("{e}Escena 1\n{e}Escena 2\n{p}FEBO {v}Uno.")
+      assert has_element?(lv, "#text-summary", n("1 warning", "%{count} warnings", 1))
+
+      lv |> element("#text-next") |> render_click()
+      assert has_element?(lv, "#text-editor", t("A scene with nothing but its heading"))
+      lv |> element("#text-fine") |> render_click()
+
+      assert has_element?(lv, "#text-summary", t("No warnings."))
+      refute has_element?(lv, "#text-rows [data-warning]")
+    end
+
+    test "a final part with no initial part offers to make the verse before it one",
+         %{conn: conn, play: play} do
+      lv =
+        conn
+        |> open_page(play)
+        |> paste(
+          "{e}Escena 1\n{p}FEBO {v}But who comes here?\n{p}RICARDO {tf}Thy ships are safe."
+        )
+
+      piece(lv, "Thy ships are safe.") |> render_click()
+
+      assert has_element?(
+               lv,
+               "#text-editor",
+               t("A middle or final part with no initial part before it")
+             )
+
+      lv |> element("#text-fix") |> render_click()
+      refute has_element?(lv, "#text-rows [data-warning]")
+    end
+
+    test "a line the database refuses is an error and disables the import",
+         %{conn: conn, play: play} do
+      lv = conn |> open_page(play) |> paste("{e}Escena 1\n{p}FEBO {v}Uno <stage>dos.")
+
+      assert has_element?(lv, "#text-rows [data-line='1'][data-error]")
+      assert has_element?(lv, "#text-import[disabled]")
+    end
+
+    test "an empty text shows nothing and cannot be imported", %{conn: conn, play: play} do
+      lv = conn |> open_page(play) |> paste("  \n\n ")
+
+      refute has_element?(lv, "#text-rows button")
+      refute has_element?(lv, "#text-import")
+    end
+
+    test "is imported, replacing the text, and the page returns to the play",
+         %{conn: conn, play: play} do
+      lv = conn |> open_page(play) |> drop(@ejercicio)
+      import_text(lv)
+      assert_push_event(lv, "text:clear", %{})
+
+      flash = assert_redirect(lv, ~p"/admin/plays/#{play.id}")
+      assert flash["info"] == t("Content imported successfully.")
+
+      {:ok, public, html} = live(conn, ~p"/plays/#{play.code}")
+      assert html =~ "Entran Febo y Ricardo."
+      assert has_element?(public, ".cast-list", "FEBO")
+      assert has_element?(public, ".cast-list", "RICARDO")
+      assert ActivityLog.list_entries(play_id: play.id) == []
+    end
+
+    test "an unrecognised line is imported, for review in the content editor",
+         %{conn: conn, play: play} do
+      lv =
+        conn
+        |> open_page(play)
+        |> paste("PROLOGUE\n{e}Escena 1\n{p}FEBO  {v}Hello.\nTHE SCENE: SMITHFIELD")
+
+      import_text(lv)
+
+      {:ok, editor, _html} = live(conn, ~p"/admin/plays/#{play.id}/content")
+      editor |> element("nav[aria-label='Editor tabs'] button", t("Structure")) |> render_click()
+
+      assert editor |> element("button", "Escena 1") |> render_click() =~ "THE SCENE: SMITHFIELD"
+    end
+  end
+
+  describe "a file typed with no tags" do
+    test "is read by the rules, its doubts marked, and kept in the browser",
+         %{conn: conn, play: play} do
+      lv = conn |> open_page(play) |> drop_lines(@scene)
+
+      assert has_element?(lv, "#text-read-as", t("No tags found."))
+      assert has_element?(lv, "#text-read-as button[aria-pressed=true]", t("Unmarked"))
+      assert has_element?(lv, "#text-rows button", "So that of thus much that return was made;")
+      assert has_element?(lv, "#text-summary", n("1 doubt", "%{count} doubts", 2))
+
+      assert has_element?(
+               lv,
+               "#text-summary",
+               t(
+                 "Only the rules have read this text: what carries no doubt is not checked, so read the play through."
+               )
+             )
+
+      assert piece(lv, @tush) |> render() =~ t("Doubt:")
+      refute piece(lv, "So that of thus much") |> render() =~ t("Doubt:")
+
+      assert_push_event(lv, "text:keep", %{
+        format: :unmarked,
+        paragraphs: [_ | _],
+        corrections: []
+      })
+    end
+
+    test "can be read as premarked instead, and back", %{conn: conn, play: play} do
+      lv = conn |> open_page(play) |> drop_lines(@scene)
+
+      lv |> element("#text-read-as button", t("Premarked")) |> render_click()
+      assert has_element?(lv, "#text-read-as button[aria-pressed=true]", t("Premarked"))
+      assert has_element?(lv, "#text-rows button", t("no tag"))
+      refute has_element?(lv, "#text-rows [data-doubt]")
+      assert_push_event(lv, "text:keep", %{format: :premarked})
+
+      lv |> element("#text-read-as button", t("Unmarked")) |> render_click()
+      assert has_element?(lv, "#text-summary", n("1 doubt", "%{count} doubts", 2))
+    end
+
+    test "a click on a piece opens it with the line as typed and why it is proposed",
+         %{conn: conn, play: play} do
+      lv = conn |> open_page(play) |> drop_lines(@scene)
+
+      piece(lv, "I go.") |> render_click()
+
+      assert has_element?(lv, "#text-editor", t("final part"))
+
+      assert has_element?(
+               lv,
+               "#text-editor",
+               t("with the verse before it makes the measure of one verse: does it continue it?")
+             )
+
+      assert has_element?(lv, "#text-editor code", "I go.")
+    end
+
+    test "a piece without doubt opens too, and Close shuts it", %{conn: conn, play: play} do
+      lv = conn |> open_page(play) |> drop_lines(@scene)
+
+      piece(lv, "So that of thus much") |> render_click()
+      assert has_element?(lv, "#text-editor", t("verse"))
+
+      lv |> element("#text-close") |> render_click()
+      refute has_element?(lv, "#text-editor")
+    end
+
+    test "choosing a kind settles the doubt and opens the next one", %{conn: conn, play: play} do
+      lv = conn |> open_page(play) |> drop_lines(@scene)
+
+      lv |> element("#text-next") |> render_click()
+      assert has_element?(lv, "#text-editor code", @tush)
+
+      lv |> element("#text-editor button", t("prose")) |> render_click()
+
+      assert has_element?(lv, "#text-editor code", "I go.")
+      assert has_element?(lv, "#text-summary", n("1 doubt", "%{count} doubts", 1))
+      refute piece(lv, @tush) |> render() =~ t("Doubt:")
+
+      assert_push_event(lv, "text:keep", %{
+        corrections: [%{text: @tush, kind: :pr, reviewed: true}]
+      })
+    end
+
+    test "It is fine confirms the proposal", %{conn: conn, play: play} do
+      lv = conn |> open_page(play) |> drop_lines(@scene)
+
+      lv |> element("#text-next") |> render_click()
+      lv |> element("#text-fine") |> render_click()
+
+      assert has_element?(lv, "#text-summary", n("1 doubt", "%{count} doubts", 1))
+      assert has_element?(lv, "#text-editor code", "I go.")
+    end
+
+    test "words can be marked as said aside, and the import stores them so",
+         %{conn: conn, play: play} do
+      lv = conn |> open_page(play) |> drop_lines(@scene)
+
+      piece(lv, "Go tell 'em") |> render_click()
+      lv |> element("#text-aside") |> render_click()
+      import_text(lv)
+
+      {:ok, public, _html} = live(conn, ~p"/plays/#{play.code}")
+      assert has_element?(public, ".verse-line .aside", "Go tell 'em the Jew of Malta")
+      refute has_element?(public, ".verse-line .aside", @tush)
+    end
+
+    test "a review kept in the browser comes back", %{conn: conn, play: play} do
+      lv = open_page(conn, play)
+      refute has_element?(lv, "#text-rows")
+
+      restore(lv, "unmarked", @scene, [
+        %{"id" => 22, "text" => "I go.", "kind" => "pr", "aside" => false, "reviewed" => true}
+      ])
+
+      assert has_element?(lv, "#text-rows button", "So that of thus much")
+      refute piece(lv, "I go.") |> render() =~ t("Doubt:")
+      assert has_element?(lv, "#text-summary", n("1 doubt", "%{count} doubts", 1))
+    end
+
+    test "malformed restore data and an id out of range change nothing",
+         %{conn: conn, play: play} do
+      lv = open_page(conn, play)
+
+      for bad <- [
+            %{"format" => "unmarked", "paragraphs" => "x", "corrections" => []},
+            %{"format" => "unmarked", "paragraphs" => [%{"runs" => "x"}], "corrections" => []},
+            %{
+              "format" => "unmarked",
+              "paragraphs" => paragraphs(@scene),
+              "corrections" => [%{"id" => "1"}]
+            },
+            %{"format" => "tei", "paragraphs" => paragraphs(@scene), "corrections" => []},
+            %{"paragraphs" => paragraphs(@scene), "corrections" => []},
+            %{}
+          ] do
+        lv |> element("#text") |> render_hook("restore", bad)
+      end
+
+      refute has_element?(lv, "#text-rows")
+
+      drop_lines(lv, @scene)
+      html = render(lv)
+
+      for id <- ["9999", "-1", "x", nil] do
+        render_hook(lv, "open", %{"id" => id})
+      end
+
+      render_hook(lv, "choose", %{"kind" => "verse"})
+      render_hook(lv, "choose", %{"kind" => "stanza"})
+      render_hook(lv, "read_as", %{"format" => "tei"})
+      render_hook(lv, "fix", %{})
+      assert render(lv) == html
+    end
+
+    test "is imported with its review logged", %{conn: conn, play: play} do
+      lv = conn |> open_page(play) |> drop_lines(@scene)
+      lv |> element("#text-next") |> render_click()
+      lv |> element("#text-editor button", t("prose")) |> render_click()
+
+      import_text(lv)
+      assert_redirect(lv, ~p"/admin/plays/#{play.id}")
+
+      {:ok, _public, html} = live(conn, ~p"/plays/#{play.code}")
+      assert html =~ "Enter BARABAS in his counting-house."
+
+      assert [entry] = ActivityLog.list_entries(play_id: play.id)
+      assert entry.action == "review"
+
+      assert %{"doubted" => 2, "doubted_corrected" => 1, "corrections" => [correction]} =
+               entry.metadata
+
+      assert correction == %{
+               "from" => "vi",
+               "to" => "pr",
+               "doubted" => true,
+               "reasons" => ["next_may_continue"]
+             }
+    end
+
+    test "what comes before the first heading is front matter, never a doubt",
+         %{conn: conn, play: play} do
+      lv =
+        conn
+        |> open_page(play)
+        |> drop_lines(["THE JEW OF MALTA", "Christopher Marlowe" | @scene])
+
+      assert has_element?(lv, "#text-front-matter button", "Christopher Marlowe")
+      assert has_element?(lv, "#text-summary", n("1 doubt", "%{count} doubts", 2))
+    end
+  end
+
+  test "a review the old pages kept is read once, either kind", %{conn: conn, play: play} do
+    lv = open_page(conn, play)
+
+    lv
+    |> element("#text")
+    |> render_hook("restore", %{
+      "paragraphs" => paragraphs(@scene),
+      "corrections" => [],
+      "format" => "unmarked"
+    })
+
+    assert has_element?(lv, "#text-summary", n("1 doubt", "%{count} doubts", 2))
+
+    lv |> element("#text") |> render_hook("paste", %{"text" => "{e}Escena 1\n{p}FEBO {v}Uno."})
+    assert has_element?(lv, "#text-rows button", "Uno.")
+  end
+
+  test "a file that is not a .docx is refused, saying why", %{conn: conn, play: play} do
+    lv = open_page(conn, play)
+
+    lv
+    |> file_input("#text-upload", :docx, [
+      %{name: "play.doc", content: "old Word", type: "application/msword"}
+    ])
+    |> render_upload("play.doc")
+
+    assert has_element?(lv, "#text-upload [role=alert]", t("Only .docx files are accepted."))
+  end
+
+  test "the .docx is dropped on a zone named in the page's language", %{conn: conn, play: play} do
+    lv = open_page(conn, play)
+    assert has_element?(lv, "#text-upload label", t("Drop or choose the .docx"))
+  end
+
+  test "a complete play is sent back to its page", %{conn: conn, play: play} do
+    {:ok, play} = Catalogue.update_play(play, %{is_complete: true})
+
+    assert {:error, {:live_redirect, %{to: to, flash: flash}}} =
+             live(conn, ~p"/admin/plays/#{play.id}/text")
+
+    assert to == ~p"/admin/plays/#{play.id}"
+    assert flash["error"]
+  end
+
+  test "the two pages it replaces send their visitors to it", %{conn: conn, play: play} do
+    for old <- ["premarked", "unmarked"] do
+      assert redirected_to(get(conn, "/admin/plays/#{play.id}/#{old}")) ==
+               ~p"/admin/plays/#{play.id}/text"
+    end
+  end
+
+  describe "the play's page" do
+    test "links to it while the play is a draft", %{conn: conn, play: play} do
+      {:ok, lv, _html} = live(conn, ~p"/admin/plays/#{play.id}")
+      assert has_element?(lv, ~s(a[href="/admin/plays/#{play.id}/text"]))
+      refute has_element?(lv, ~s(a[href="/admin/plays/#{play.id}/premarked"]))
+    end
+
+    test "offers no link once the play is complete", %{conn: conn, play: play} do
+      {:ok, play} = Catalogue.update_play(play, %{is_complete: true})
+      {:ok, lv, _html} = live(conn, ~p"/admin/plays/#{play.id}")
+      refute has_element?(lv, ~s(a[href="/admin/plays/#{play.id}/text"]))
+    end
+  end
+end

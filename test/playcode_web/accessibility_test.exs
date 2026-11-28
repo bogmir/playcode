@@ -157,30 +157,16 @@ defmodule PlaycodeWeb.AccessibilityTest do
   end
 
   # Only a draft's text is replaced from Word; the play the other pages share is complete.
-  test "the premarked page, with a preview and its warnings, has no barrier", %{conn: conn} do
+  test "the Text from Word page, with a text read and a piece open, has no barrier",
+       %{conn: conn} do
     play = play_fixture()
-    {:ok, lv, html} = live(conn, ~p"/admin/plays/#{play.id}/premarked")
-    assert barriers(html) == []
-
-    html =
-      lv
-      |> form("#premarked-form",
-        text: "{e}Escena 1\n{p}FEBO {v}Uno.\n{R}Vase.\n{p}RICARDO {v}Uno <stage>dos."
-      )
-      |> render_change()
-
-    assert html =~ "Uno."
-    assert barriers(html) == []
-  end
-
-  test "the unmarked page, with a text read and a piece open, has no barrier", %{conn: conn} do
-    play = play_fixture()
-    {:ok, lv, html} = live(conn, ~p"/admin/plays/#{play.id}/unmarked")
+    {:ok, lv, html} = live(conn, ~p"/admin/plays/#{play.id}/text")
     assert barriers(html) == []
 
     lv
-    |> element("#unmarked")
+    |> element("#text")
     |> render_hook("restore", %{
+      "format" => "unmarked",
       "paragraphs" =>
         for text <- [
               "THE PLAY",
@@ -199,10 +185,20 @@ defmodule PlaycodeWeb.AccessibilityTest do
       "corrections" => []
     })
 
-    html = lv |> element("#unmarked-play button", "Uno.") |> render_click()
+    html = lv |> element("#text-rows button", "Uno.") |> render_click()
 
-    assert html =~ ~s(id="unmarked-editor")
-    assert html =~ ~s(id="unmarked-front-matter")
+    assert html =~ ~s(id="text-editor")
+    assert html =~ ~s(id="text-front-matter")
+    assert barriers(html) == []
+
+    lv
+    |> form("#text-paste",
+      text: "{e}Escena 1\n{p}FEBO {v}Uno.\n{R}Vase.\n{p}RICARDO {v}Uno <stage>dos."
+    )
+    |> render_submit()
+
+    html = lv |> element("#text-next") |> render_click()
+    assert html =~ ~s(data-error)
     assert barriers(html) == []
   end
 
