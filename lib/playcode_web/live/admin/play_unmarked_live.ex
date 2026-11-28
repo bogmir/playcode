@@ -86,7 +86,7 @@ defmodule PlaycodeWeb.Admin.PlayUnmarkedLive do
   def handle_event("validate_upload", _params, socket), do: {:noreply, socket}
 
   def handle_event("restore", %{"paragraphs" => paragraphs, "corrections" => corrections}, socket) do
-    case UnmarkedText.restore(paragraphs, corrections) do
+    case UnmarkedText.restore(:unmarked, paragraphs, corrections) do
       {:ok, paragraphs, pieces} ->
         {:noreply, socket |> assign(paragraphs: paragraphs, open: nil) |> assign_pieces(pieces)}
 

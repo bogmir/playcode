@@ -61,12 +61,12 @@ defmodule Playcode.Import.WordParser do
     end)
   end
 
-  # Parses a single line of premarcado text into a list of tagged segments.
-  #
-  # Returns a list of `{tag, text}` tuples where tag is one of:
-  # :scene, :stage_direction, :aside, :speaker, :verse, :verse_initial,
-  # :verse_middle, :verse_final, :prose, :stanza, or :text (untagged).
-  defp parse_line(line) do
+  @doc """
+  A line of premarked text as its segments, `{tag, text}` in order, `tag` one of :scene,
+  :stage_direction, :aside, :speaker, :verse, :verse_initial, :verse_middle, :verse_final,
+  :prose, :stanza, :act, or :text for words under no tag (an unknown tag stays in them).
+  """
+  def segments(line) do
     line
     |> split_into_tag_segments()
     |> Enum.map(fn {tag, text} -> {tag_to_atom(tag), String.trim(text)} end)
@@ -74,6 +74,12 @@ defmodule Playcode.Import.WordParser do
 
   @tags "e|ac|ap|p|v|ti|tm|tf|pr|m|a"
   @tag_pattern ~r/\{\s*(#{@tags})\s*\}/i
+
+  @doc "How many premarking tags `text` holds."
+  def tag_count(text), do: @tag_pattern |> Regex.scan(text) |> length()
+
+  @doc "`text` without its premarking tags."
+  def untagged(text), do: Regex.replace(@tag_pattern, text, "")
 
   defp split_into_tag_segments(line) do
     parts = Regex.split(@tag_pattern, line, include_captures: true)
@@ -132,7 +138,7 @@ defmodule Playcode.Import.WordParser do
   #
   # Returns `{:ok, %{acts: [...], warnings: [...]}}` or `{:error, reason}`.
   defp parse_content(paragraphs) do
-    {lines, closings, continued} = paragraphs |> Enum.map(&parse_line/1) |> mend()
+    {lines, closings, continued} = paragraphs |> Enum.map(&segments/1) |> mend()
     parsed_lines = Enum.with_index(lines)
 
     {front_lines, content_lines} = split_front_matter(parsed_lines)

@@ -245,6 +245,7 @@ defmodule Playcode.Import.UnmarkedTextTest do
 
       assert {:ok, ^paragraphs, restored} =
                UnmarkedText.restore(
+                 :unmarked,
                  through_json(paragraphs),
                  through_json(UnmarkedText.kept(reviewed))
                )
@@ -267,7 +268,8 @@ defmodule Playcode.Import.UnmarkedTextTest do
         }
       ]
 
-      assert {:ok, _paragraphs, ^pieces} = UnmarkedText.restore(through_json(paragraphs), kept)
+      assert {:ok, _paragraphs, ^pieces} =
+               UnmarkedText.restore(:unmarked, through_json(paragraphs), kept)
     end
 
     test "is refused when a field is not what it should be" do
@@ -290,8 +292,107 @@ defmodule Playcode.Import.UnmarkedTextTest do
             {List.update_at(paragraphs, 0, &%{&1 | "indent" => "0"}), []},
             {%{}, []}
           ] do
-        assert UnmarkedText.restore(paragraphs, kept) == :error
+        assert UnmarkedText.restore(:unmarked, paragraphs, kept) == :error
       end
+    end
+  end
+
+  describe "a premarked text" do
+    alias Playcode.Import.WordParser
+
+    # What the premarked page's tests use: a line of every kind the import warns of.
+    @every_kind [
+      "{e}Escena 1",
+      "{p}FEBO {v}Uno.",
+      "{R}Vase.",
+      "{pr} FEBO",
+      "{p}RICARDO {tf}¿No lo ves?",
+      "Nota {p}FEBO {v}Dos.",
+      "{p}FEBO {v}Hola ((aparte sin cerrar",
+      "OBSERVACIONES:",
+      "{p}RICARDO {ti}pues ¿qué te aflige?",
+      "{e}Escena 2"
+    ]
+
+    @play_id Ecto.UUID.generate()
+
+    defp tagged(lines),
+      do: lines |> Enum.join("\n") |> WordLayout.paragraphs_from_text() |> UnmarkedText.tagged()
+
+    defp draft(text) do
+      {:ok, draft} =
+        WordParser.draft(
+          WordParser.paragraphs_from_text(text),
+          %Playcode.Catalogue.Play{id: @play_id, paratexts: []}
+        )
+
+      # A warning quotes its line as typed: `{pr} FEBO` comes back as `{PR}FEBO`.
+      draft
+      |> Map.take([:divisions, :paratexts, :warnings, :errors, :lines])
+      |> Map.update!(:warnings, fn warnings -> Enum.map(warnings, &Map.delete(&1, :text)) end)
+    end
+
+    test "each tagged segment is a piece of the tag's kind, which the rules do not doubt" do
+      assert [
+               %{kind: :scene, text: "Escena 1", source: :tag, sure: true},
+               %{kind: :speaker, text: "FEBO", line: 1},
+               %{kind: :v, text: "Uno.", line: 1}
+             ] = tagged(["{e}Escena 1\n{p}FEBO {v}Uno."])
+
+      refute Enum.any?(tagged(["{e}Escena 1\n{p}FEBO {v}Uno."]), &UnmarkedText.doubt?/1)
+    end
+
+    test "text with no tag is a piece of its own, kind proposed by the rules, left untagged" do
+      pieces = tagged(["{e}Escena 1", "Nota {p}FEBO {v}Dos.", "Enter BARABAS."])
+
+      assert %{source: :untagged, kind: :stage} =
+               Enum.find(pieces, &(&1.text == "Enter BARABAS."))
+
+      assert %{source: :untagged} = Enum.find(pieces, &(&1.text == "Nota"))
+      assert pieces |> UnmarkedText.premarked() =~ "\nEnter BARABAS."
+    end
+
+    test "words wholly said aside are an aside piece; a stanza keeps its tag" do
+      assert [_, _, %{kind: :v, text: "Dos", aside: true}, %{kind: :stanza}] =
+               tagged(["{e}Escena 1\n{p}FEBO {v}((Dos))\n{m}"])
+
+      assert tagged(["{e}Escena 1\n{p}FEBO {v}((Dos))\n{m}"]) |> UnmarkedText.premarked() ==
+               "{E}Escena 1\n{P}FEBO {V}((Dos))\n{M}"
+    end
+
+    test "reviewing a piece with no tag gives it one" do
+      pieces = tagged(["{e}Escena 1", "Enter BARABAS."])
+      stage = Enum.find(pieces, &(&1.text == "Enter BARABAS."))
+
+      assert pieces |> UnmarkedText.review(stage.id, []) |> UnmarkedText.premarked() =~
+               "\n{AC}Enter BARABAS."
+    end
+
+    test "is read back by the import as it reads the text itself" do
+      {:ok, paragraphs} = WordLayout.paragraphs("test/fixtures/word_files/ejercicio.docx")
+
+      for text <- [
+            Enum.map_join(paragraphs, "\n", &UnmarkedText.text/1),
+            Enum.join(@every_kind, "\n"),
+            "{e}Escena 1\n{p}FEBO {ap}(Aparte) {pr}(((Baptisé ! Que résoudre ?)))"
+          ] do
+        again = text |> WordParser.paragraphs_from_text() |> tagged() |> UnmarkedText.premarked()
+        assert draft(again) == draft(text)
+      end
+    end
+
+    test "keeps its blank lines, so every line keeps its number" do
+      assert ["", "{E}Escena 1", "", "{P}FEBO {V}Uno."] ==
+               tagged(["", "{e}Escena 1", "", "{p}FEBO {v}Uno."])
+               |> UnmarkedText.premarked()
+               |> String.split("\n")
+    end
+
+    test "is told from an unmarked one by its tags" do
+      assert UnmarkedText.format(Enum.map(@scene, &paragraph/1)) == {:unmarked, 0}
+
+      assert UnmarkedText.format(WordLayout.paragraphs_from_text("{e}Uno\n{p}FEBO {V}Dos.")) ==
+               {:premarked, 3}
     end
   end
 

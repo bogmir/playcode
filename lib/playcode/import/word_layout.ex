@@ -9,6 +9,12 @@ defmodule Playcode.Import.WordLayout do
 
   @behaviour Saxy.Handler
 
+  @doc "Pasted text as paragraphs: one per line, each one plain run."
+  def paragraphs_from_text(text) do
+    for line <- String.split(text, ~r/\r?\n/),
+        do: %{runs: [%{text: line, italic: false}], indent: 0, first_line: 0, align: nil}
+  end
+
   def paragraphs(path) do
     with {:ok, [{_name, xml}]} <-
            :zip.unzip(String.to_charlist(path), [:memory, {:file_list, [~c"word/document.xml"]}]),
