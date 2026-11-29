@@ -81,6 +81,20 @@ defmodule Playcode.Import.TextFromWordTest do
              ]
     end
 
+    test "a name the file repeats is as sure with a full stop after it, or in an editor's brackets" do
+      typed = Enum.join(@scene, "\n")
+
+      for lines <- [
+            typed |> String.replace(~r/^(BARABAS|MERCHANT)$/m, "\\1.") |> String.split("\n"),
+            typed |> String.replace(~r/^(BARABAS|MERCHANT)\n/m, "[\\1]\t") |> String.split("\n")
+          ] do
+        speakers = for piece <- propose(lines), piece.kind == :speaker, do: piece
+
+        assert length(speakers) == Enum.count(@scene, &(&1 in ["BARABAS", "MERCHANT"]))
+        assert Enum.all?(speakers, & &1.sure)
+      end
+    end
+
     test "words pushed right on the name's line finish the verse the speech before began" do
       lines = @scene ++ ["BARABAS\t\t\tSo then, there's somewhat come.", "Sirrah, which way?"]
 
@@ -96,6 +110,17 @@ defmodule Playcode.Import.TextFromWordTest do
     test "an exit after a tab at the end of a verse is a stage direction on its line" do
       lines = List.replace_at(@scene, 25, "Tush, who amongst 'em knows not Barabas?\tExit.")
       assert "{TI}Tush, who amongst 'em knows not Barabas? {AC}Exit." in premarked(lines)
+    end
+
+    test "an exit after the end of a sentence, at the end of the line, is a stage direction" do
+      for typed <- [" Exit.", "Exit.", " – Exit."] do
+        lines = List.replace_at(@scene, 25, "Tush, who amongst 'em knows not Barabas?" <> typed)
+
+        assert Enum.any?(
+                 premarked(lines),
+                 &(&1 =~ ~r/^\{TI\}Tush.*Barabas\?( –)? \{AC\}Exit\.$/u)
+               )
+      end
     end
 
     test "a heading and the entrance typed after it are two paragraphs" do

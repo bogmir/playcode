@@ -86,6 +86,9 @@ defmodule PlaycodeWeb.Admin.PlayTextRow do
 
   defp reason(:exit_after_tab), do: gettext("an exit after a tab, at the end of the line")
 
+  defp reason(:exit_after_stop),
+    do: gettext("an exit after the end of a sentence, at the end of the line")
+
   defp reason(:after_tab),
     do: gettext("after a tab, at the end of the line: a stage direction?")
 

@@ -319,10 +319,11 @@ defmodule Playcode.Import.LayoutGuesser do
     bare = String.replace(head, ~r/^\[(.+)\]$/u, "\\1")
     name = String.replace(bare, ~r/[.:]$/u, "")
     shaped? = name_shaped?(name, bare)
+    key = name_key(name)
     name = if shaped? and bare != head, do: head, else: name
 
     cond do
-      shaped? and MapSet.member?(file.names, name_key(bare)) ->
+      shaped? and MapSet.member?(file.names, key) ->
         {name, true, :recurring_name, rest, width(gap)}
 
       shaped? and bare =~ @caps_name and bare =~ ~r/\p{Lu}{2}/u ->
@@ -422,7 +423,16 @@ defmodule Playcode.Import.LayoutGuesser do
           else: roman_chunks(text)
 
       _ ->
-        roman_chunks(text)
+        exit_at_end(text)
+    end
+  end
+
+  defp exit_at_end(text) do
+    with [_, before, tail] <- Regex.run(~r/^(.*[.!?–—])\s*(\S.*)$/su, text),
+         true <- String.trim(tail) =~ @exit_tail do
+      roman_chunks(before) ++ [{:stage, String.trim(tail), true, :exit_after_stop}]
+    else
+      _ -> roman_chunks(text)
     end
   end
 
