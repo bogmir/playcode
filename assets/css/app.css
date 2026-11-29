@@ -527,3 +527,24 @@ html {
   scrollbar-gutter: stable;
 }
 
+
+/* Text from Word: the rows a choice changed */
+.row-changed-0 {
+  animation: row-changed-0 1.2s ease-out;
+}
+
+.row-changed-1 {
+  animation: row-changed-1 1.2s ease-out;
+}
+
+@keyframes row-changed-0 {
+  from {
+    background-color: var(--color-success);
+  }
+}
+
+@keyframes row-changed-1 {
+  from {
+    background-color: var(--color-success);
+  }
+}

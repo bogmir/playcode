@@ -1,11 +1,11 @@
 defmodule PlaycodeWeb.Admin.PlayTextRow do
   @moduledoc """
   One row of the Text from Word page (`PlayTextLive`): the bookmark, the piece, its
-  reading view and, when it is open, the editor. A component of its own, so a review
-  re-renders only the rows it changes; its events go to the page.
+  reading view and, when it is open, the editor. The page streams the rows and sends one
+  again only when what it shows changed; its events go to the page.
   """
 
-  use PlaycodeWeb, :live_component
+  use PlaycodeWeb, :html
 
   import PlaycodeWeb.Components.PlayText, only: [inline_content: 1]
 
@@ -14,17 +14,17 @@ defmodule PlaycodeWeb.Admin.PlayTextRow do
 
   require Piece
 
-  defp kind_label(:speaker), do: gettext("speaker")
-  defp kind_label(:v), do: gettext("verse")
-  defp kind_label(:vi), do: gettext("initial part")
-  defp kind_label(:vm), do: gettext("middle part")
-  defp kind_label(:vf), do: gettext("final part")
-  defp kind_label(:pr), do: gettext("prose")
-  defp kind_label(:stage), do: gettext("stage direction")
-  defp kind_label(:mark), do: gettext("aside's mark")
-  defp kind_label(:scene), do: gettext("scene")
-  defp kind_label(:act), do: gettext("act")
-  defp kind_label(:stanza), do: gettext("stanza")
+  def kind_label(:speaker), do: gettext("speaker")
+  def kind_label(:v), do: gettext("verse")
+  def kind_label(:vi), do: gettext("initial part")
+  def kind_label(:vm), do: gettext("middle part")
+  def kind_label(:vf), do: gettext("final part")
+  def kind_label(:pr), do: gettext("prose")
+  def kind_label(:stage), do: gettext("stage direction")
+  def kind_label(:mark), do: gettext("aside's mark")
+  def kind_label(:scene), do: gettext("scene")
+  def kind_label(:act), do: gettext("act")
+  def kind_label(:stanza), do: gettext("stanza")
 
   defp tag(kind), do: "{#{Piece.tag(kind)}}"
 
@@ -227,10 +227,11 @@ defmodule PlaycodeWeb.Admin.PlayTextRow do
 
   attr :piece, :map, required: true
   attr :open, :boolean, required: true
-  attr :crowded, :boolean, required: true
   attr :doubt, :boolean, required: true
   attr :warning, :boolean, required: true
   attr :error, :boolean, required: true
+
+  attr :bookmark, :string, default: nil
 
   defp piece(assigns) do
     ~H"""
@@ -245,7 +246,7 @@ defmodule PlaycodeWeb.Admin.PlayTextRow do
       data-error={@error}
       aria-expanded={to_string(@open)}
       class={[
-        "block w-full cursor-pointer rounded-sm border-l-4 py-px pl-2 text-left",
+        "flex w-full cursor-pointer items-baseline gap-2 rounded-sm border-l-4 py-px pl-2 text-left",
         cond do
           @error -> "border-error bg-error/15"
           @warning -> "border-error bg-error/10"
@@ -253,52 +254,70 @@ defmodule PlaycodeWeb.Admin.PlayTextRow do
           @piece.reviewed -> "border-success"
           true -> "border-transparent"
         end,
-        @open && "outline-2 outline-primary",
-        piece_class(@piece.kind, @crowded)
+        @open && "outline-2 outline-primary"
       ]}
     >
       <span :if={@error} class="sr-only">{gettext("Error:")}</span>
       <span :if={@warning} class="sr-only">{gettext("Warning:")}</span>
       <span :if={@doubt} class="sr-only">{gettext("Doubt:")}</span>
-      <span class={[@piece.aside && "italic"]}><.inline_content text={@piece.text} /></span>
-      <span :if={@piece.aside} class="badge badge-sm badge-outline ml-1 not-italic">
-        {gettext("aside")}
-      </span>
       <span
-        :if={@piece.kind in [:vi, :vm, :vf]}
-        class="badge badge-sm badge-outline badge-info ml-1"
+        :if={not @piece.front_matter}
+        data-tag
+        title={kind_label(@piece.kind)}
+        class={[
+          "w-10 shrink-0 rounded border text-center font-mono text-xs leading-5",
+          tag_class(@piece.kind, @doubt)
+        ]}
       >
-        {part_letter(@piece.kind)}
+        {if @doubt or @piece.source == :untagged, do: "?"}{Piece.tag(@piece.kind)}
       </span>
-      <span :if={@piece.source == :untagged} class="badge badge-sm badge-outline ml-1 font-sans">
-        {gettext("no tag")}
+      <span class={[
+        "min-w-0",
+        Piece.is_heading(@piece.kind) && "font-semibold",
+        @piece.aside && "italic"
+      ]}>
+        <.inline_content text={@piece.text} />
+        <span :if={@piece.aside} class="badge badge-sm badge-outline ml-1 not-italic">
+          {gettext("aside")}
+        </span>
+        <span :if={@piece.source == :untagged} class="badge badge-sm badge-outline ml-1 font-sans">
+          {gettext("no tag")}
+        </span>
+        <span :if={@bookmark} class="sr-only">{gettext("Bookmarked:")}</span>
+        <span :if={@bookmark} class="ml-2 font-sans text-xs not-italic text-primary">
+          {@bookmark}
+        </span>
       </span>
     </button>
     """
   end
 
-  defp piece_class(:act, _crowded), do: "mt-4 text-center font-sans font-semibold tracking-wider"
-  defp piece_class(:scene, _crowded), do: "mt-3 text-center font-sans text-base-content/80"
+  defp tag_class(_kind, true), do: "border-warning font-bold text-warning"
+  defp tag_class(:speaker, _doubt), do: "border-primary text-primary"
+  defp tag_class(kind, _doubt) when Piece.is_stage(kind), do: "border-info text-info"
 
-  defp piece_class(:speaker, _crowded),
-    do: "mt-2 pl-10 font-sans text-xs font-semibold tracking-wider text-primary"
+  defp tag_class(kind, _doubt) when Piece.is_heading(kind),
+    do: "border-base-content bg-base-content text-base-100"
 
-  defp piece_class(:stage, false), do: "my-1 text-center italic text-base-content/80"
-  defp piece_class(kind, _crowded) when Piece.is_stage(kind), do: "pl-8 italic"
-  defp piece_class(kind, _crowded) when kind in [:vm, :vf], do: "pl-24"
-  defp piece_class(_kind, _crowded), do: "pl-8"
-
-  defp part_letter(:vi), do: "I"
-  defp part_letter(:vm), do: "M"
-  defp part_letter(:vf), do: "F"
+  defp tag_class(kind, _doubt) when kind in [:vi, :vm, :vf], do: "border-success text-success"
+  defp tag_class(_kind, _doubt), do: "border-base-300 text-base-content/70"
 
   attr :piece, :map, required: true
   attr :runs, :list, required: true
   attr :warnings, :list, required: true
   attr :errors, :list, required: true
   attr :initial, :map, default: nil
+  attr :bookmark, :string, default: nil
+  attr :noting, :boolean, default: false
 
   defp editor(assigns) do
+    {kinds, more} = Enum.split(Enum.zip(Piece.kinds(), ~w(1 2 3 4 5 6 7 8 9 0)), 7)
+
+    more_shown? =
+      Enum.any?([assigns.piece.kind, assigns.piece.proposed_kind], &(&1 in [:mark, :scene, :act]))
+
+    assigns = assign(assigns, kinds: kinds, more: more, more_shown?: more_shown?)
+
     ~H"""
     <div
       id="text-editor"
@@ -332,21 +351,18 @@ defmodule PlaycodeWeb.Admin.PlayTextRow do
         </button>
       </p>
       <div class="flex flex-wrap gap-1" role="group" aria-label={gettext("Kind")}>
+        <.kind :for={{kind, key} <- @kinds} kind={kind} key={key} chosen={@piece.kind} />
+        <span id="text-more" hidden={not @more_shown?} class="contents">
+          <.kind :for={{kind, key} <- @more} kind={kind} key={key} chosen={@piece.kind} />
+        </span>
         <button
-          :for={{kind, key} <- Enum.zip(Piece.kinds(), ~w(1 2 3 4 5 6 7 8 9 0))}
+          :if={not @more_shown?}
           type="button"
-          data-kind={kind}
-          phx-click="choose"
-          phx-value-kind={kind}
-          aria-pressed={to_string(@piece.kind == kind)}
-          class={[
-            "btn btn-xs gap-1",
-            if(@piece.kind == kind, do: "btn-primary", else: "btn-ghost border-base-300")
-          ]}
+          phx-click={JS.remove_attribute("hidden", to: "#text-more") |> JS.hide()}
+          class="btn btn-ghost btn-xs gap-1 border-dashed border-base-300"
         >
-          <kbd class="kbd kbd-xs text-base-content">{key}</kbd>
-          {kind_label(kind)}
-          <span class="font-mono">{tag(kind)}</span>
+          {gettext("more…")}
+          <kbd :for={{_kind, key} <- @more} class="kbd kbd-xs text-base-content">{key}</kbd>
         </button>
       </div>
       <div class="flex flex-wrap items-center gap-3">
@@ -363,6 +379,41 @@ defmodule PlaycodeWeb.Admin.PlayTextRow do
           />
           {gettext("said aside")} <span class="font-mono">((…))</span>
         </label>
+        <form
+          :if={@noting}
+          id="text-bookmark-note"
+          phx-submit="keep_bookmark"
+          class="flex items-center gap-1"
+        >
+          <input
+            type="text"
+            name="note"
+            maxlength="200"
+            aria-label={gettext("Why come back to it (optional)")}
+            placeholder={gettext("Why come back to it (optional)")}
+            phx-mounted={JS.focus()}
+            phx-keydown="cancel_note"
+            phx-key="Escape"
+            class="input input-xs w-64"
+          />
+          <button type="submit" class="btn btn-primary btn-outline btn-xs">
+            ★ {gettext("Keep")} <kbd class="kbd kbd-xs text-base-content">↵</kbd>
+          </button>
+        </form>
+        <button
+          :if={not @noting}
+          id="text-bookmark"
+          type="button"
+          phx-click="bookmark"
+          phx-value-id={@piece.id}
+          aria-pressed={to_string(@bookmark != nil)}
+          class="btn btn-ghost btn-xs border-base-300"
+        >
+          {if @bookmark,
+            do: "★ " <> gettext("Remove bookmark"),
+            else: "☆ " <> gettext("To come back to")}
+          <kbd class="kbd kbd-xs text-base-content">M</kbd>
+        </button>
         <button id="text-close" type="button" phx-click="close" class="btn btn-ghost btn-xs">
           {gettext("Close")} <kbd class="kbd kbd-xs text-base-content">Esc</kbd>
         </button>
@@ -374,40 +425,73 @@ defmodule PlaycodeWeb.Admin.PlayTextRow do
     """
   end
 
+  attr :kind, :atom, required: true
+  attr :key, :string, required: true
+  attr :chosen, :atom, required: true
+
+  defp kind(assigns) do
+    ~H"""
+    <button
+      type="button"
+      data-kind={@kind}
+      phx-click="choose"
+      phx-value-kind={@kind}
+      aria-pressed={to_string(@chosen == @kind)}
+      class={[
+        "btn btn-xs gap-1",
+        if(@chosen == @kind, do: "btn-primary", else: "btn-ghost border-base-300")
+      ]}
+    >
+      <kbd class="kbd kbd-xs text-base-content">{@key}</kbd>
+      {kind_label(@kind)}
+      <span class="font-mono">{tag(@kind)}</span>
+    </button>
+    """
+  end
+
   defp typed_parts(runs) do
     for run <- runs, {part, i} <- Enum.with_index(String.split(run.text, "\t")) do
       {i > 0, part, run.italic}
     end
   end
 
-  @impl true
-  def mount(socket), do: {:ok, assign(socket, :open, nil)}
+  attr :piece, :map, required: true
+  attr :pane, :atom, required: true
+  attr :bookmark, :string, default: nil, doc: "why the line is bookmarked; nil when it is not"
+  attr :doubt, :boolean, required: true
+  attr :original, :map, default: nil
+  attr :warning, :boolean, required: true
+  attr :warnings, :list, required: true
+  attr :errors, :list, required: true
+  attr :number, :integer, default: nil
+  attr :lead, :map, default: nil
+  attr :open, :map, default: nil, doc: "the editor's runs and initial, when the row is open"
+  attr :changed, :integer, default: nil, doc: "the review that last changed the row"
 
-  @impl true
-  def render(assigns) do
+  def row(assigns) do
     ~H"""
-    <div id={"row-#{@piece.id}"} class="contents">
-      <button
-        type="button"
-        phx-click="bookmark"
-        phx-value-id={@piece.id}
-        aria-label={gettext("Bookmark")}
-        aria-pressed={to_string(@bookmarked)}
+    <%!-- A grid per row, skipped off screen: in one grid of the whole play (5,000 cells for
+    The Jew of Malta) every change the page made cost 200 ms of layout. --%>
+    <div
+      id={"row-#{@piece.id}"}
+      data-bookmark={@bookmark != nil}
+      class="grid grid-cols-[1.5rem_minmax(0,1fr)] [contain-intrinsic-size:auto_1.75rem] [content-visibility:auto] lg:grid-cols-[1.5rem_minmax(0,1fr)_minmax(0,1fr)]"
+    >
+      <span aria-hidden="true" class="self-start pt-0.5 text-center font-sans text-sm text-primary">
+        {if @bookmark, do: "★"}
+      </span>
+      <div
+        data-changed={@changed}
         class={[
-          "cursor-pointer self-start pt-0.5 text-center font-sans text-sm",
-          if(@bookmarked, do: "text-primary", else: "text-base-content/25 hover:text-primary")
+          "min-w-0 lg:border-r lg:border-base-300 lg:pr-2",
+          @pane != :review && "max-lg:hidden",
+          changed_class(@changed)
         ]}
       >
-        ★
-      </button>
-      <div class={[
-        "min-w-0 lg:border-r lg:border-base-300 lg:pr-2",
-        @pane != :review && "max-lg:hidden"
-      ]}>
         <.piece
           piece={@piece}
+          bookmark={@bookmark}
           open={@open != nil}
-          crowded={@crowded}
           doubt={@doubt}
           warning={@warning}
           error={@errors != []}
@@ -423,7 +507,12 @@ defmodule PlaycodeWeb.Admin.PlayTextRow do
       <div
         :if={@pane != :original}
         data-reading
-        class={["play-text min-w-0 pl-3 text-base", @pane == :review && "max-lg:hidden"]}
+        data-changed={@changed}
+        class={[
+          "play-text min-w-0 pl-3 text-base",
+          @pane == :review && "max-lg:hidden",
+          changed_class(@changed)
+        ]}
       >
         <.reading
           piece={@piece}
@@ -439,11 +528,17 @@ defmodule PlaycodeWeb.Admin.PlayTextRow do
           warnings={@warnings}
           errors={@errors}
           initial={@open.initial}
+          bookmark={@bookmark}
+          noting={@open.noting}
         />
       </div>
     </div>
     """
   end
+
+  # Two names for one animation: a row changed twice in a row changes class, so it flashes again.
+  defp changed_class(nil), do: nil
+  defp changed_class(review), do: "row-changed-#{rem(review, 2)}"
 
   attr :item, :map, required: true
 

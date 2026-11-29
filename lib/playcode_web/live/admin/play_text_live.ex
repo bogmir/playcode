@@ -12,6 +12,7 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
   use PlaycodeWeb, :live_view
 
   alias Playcode.{ActivityLog, Catalogue, PlayContent}
+  alias Playcode.Export.StaticSite.Edition
 
   alias Playcode.Import.{
     KeptReview,
@@ -44,9 +45,27 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
        |> assign(:page_title, "#{play.title} — #{gettext("Text from Word")}")
        |> assign(:play, play)
        |> assign(:play_context, %{play: play, active_tab: :text})
-       |> assign(paragraphs: nil, format: :unmarked, tags: 0, open: nil, sent_open: nil)
+       |> assign(
+         paragraphs: nil,
+         format: :unmarked,
+         tags: 0,
+         open: nil,
+         at: nil,
+         said: nil,
+         flash?: false,
+         flashes: 0,
+         sent_rows: %{}
+       )
+       |> stream_configure(:front_rows, dom_id: & &1.id)
+       |> stream_configure(:body_rows, dom_id: & &1.id)
        |> assign(too_long?: false, waiting: nil)
-       |> assign(pane: :review, bookmarks: MapSet.new(), unfolded: MapSet.new(), fold?: true)
+       |> assign(
+         pane: :review,
+         bookmarks: %{},
+         noting: false,
+         unfolded: MapSet.new(),
+         fold?: false
+       )
        |> assign(:original, original(play))
        |> assign_pieces([])
        |> sync_rows()
@@ -91,7 +110,7 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
   end
 
   defp offer(socket, paragraphs, name) do
-    if reviewed(socket.assigns.pieces) > 0 or MapSet.size(socket.assigns.bookmarks) > 0,
+    if reviewed(socket.assigns.pieces) > 0 or map_size(socket.assigns.bookmarks) > 0,
       do: assign(socket, :waiting, %{name: name, paragraphs: paragraphs}),
       else: read(socket, paragraphs)
   end
@@ -102,9 +121,17 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
     {format, tags} = TextFromWord.format(paragraphs)
 
     socket
-    |> assign(paragraphs: paragraphs, format: format, tags: tags, open: nil, too_long?: false)
-    |> assign(:waiting, nil)
-    |> assign(bookmarks: MapSet.new(), unfolded: MapSet.new())
+    |> assign(
+      paragraphs: paragraphs,
+      format: format,
+      tags: tags,
+      open: nil,
+      at: nil,
+      too_long?: false,
+      said: nil,
+      waiting: nil
+    )
+    |> assign(bookmarks: %{}, noting: false, unfolded: MapSet.new(), fold?: false)
     |> assign_pieces(TextFromWord.read(format, paragraphs, socket.assigns.play.language))
     |> push_event("text:keep", %{
       format: format,
@@ -115,20 +142,17 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
   end
 
   defp assign_pieces(socket, pieces) do
-    crowded =
-      for {line, count} <- Enum.frequencies_by(pieces, & &1.line),
-          count > 1,
-          into: MapSet.new(),
-          do: line
+    socket
+    |> assign(pieces: pieces, doubts: Enum.count(pieces, &Piece.doubt?/1))
+    |> assign_review(PieceDraft.build(pieces, socket.assigns.play))
+  end
 
-    review = PieceDraft.build(pieces, socket.assigns.play)
+  defp assign_review(socket, review) do
+    pieces = socket.assigns.pieces
 
     assign(socket,
-      pieces: pieces,
-      crowded: crowded,
       review: review,
       beside: beside(pieces, socket.assigns.original),
-      doubts: Enum.count(pieces, &Piece.doubt?/1),
       warnings: Enum.count(pieces, &PieceDraft.to_correct?(review, &1)),
       to_look_at: Enum.count(pieces, &PieceDraft.to_look_at?(review, &1))
     )
@@ -172,7 +196,10 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
        )
        when format in ["premarked", "unmarked"] do
     format = String.to_existing_atom(format)
-    marks = for %{"id" => id, "text" => text} <- List.wrap(params["bookmarks"]), do: {id, text}
+
+    marks =
+      for %{"id" => id, "text" => text} = mark <- List.wrap(params["bookmarks"]),
+          do: {id, text, note(mark["note"])}
 
     case KeptReview.restore(format, paragraphs, corrections, socket.assigns.play.language) do
       {:ok, paragraphs, pieces} ->
@@ -180,8 +207,16 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
 
         {:noreply,
          socket
-         |> assign(paragraphs: paragraphs, format: format, tags: tags, open: nil)
-         |> assign(bookmarks: bookmarked(pieces, marks), unfolded: MapSet.new())
+         |> assign(
+           paragraphs: paragraphs,
+           format: format,
+           tags: tags,
+           open: nil,
+           at: nil,
+           said: nil,
+           fold?: false
+         )
+         |> assign(bookmarks: bookmarked(pieces, marks), noting: false, unfolded: MapSet.new())
          |> assign_pieces(pieces)}
 
       :error ->
@@ -200,34 +235,10 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
      )}
   end
 
-  defp event("read_as", %{"format" => format}, %{assigns: %{paragraphs: [_ | _]}} = socket)
-       when format in ["premarked", "unmarked"] do
-    format = String.to_existing_atom(format)
-    %{paragraphs: paragraphs, pieces: pieces} = socket.assigns
-    marks = for id <- socket.assigns.bookmarks, do: {id, Enum.at(pieces, id).text}
-
-    pieces =
-      KeptReview.read(
-        format,
-        paragraphs,
-        KeptReview.corrections(pieces),
-        socket.assigns.play.language
-      )
-
-    {:noreply,
-     socket
-     |> assign(format: format, open: nil, unfolded: MapSet.new())
-     |> assign(:bookmarks, bookmarked(pieces, marks))
-     |> assign_pieces(pieces)
-     |> push_event("text:keep", %{format: format, corrections: KeptReview.corrections(pieces)})}
-  end
-
-  defp event("read_as", _params, socket), do: {:noreply, socket}
-
   defp event("open", %{"id" => id}, socket) do
     case piece_id(socket, id) do
       nil -> {:noreply, socket}
-      id -> {:noreply, assign(socket, :open, id)}
+      id -> {:noreply, open_line(socket, id)}
     end
   end
 
@@ -237,24 +248,25 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
         {:noreply, socket}
 
       id ->
-        bookmarks = socket.assigns.bookmarks
-
-        bookmarks =
-          if id in bookmarks, do: MapSet.delete(bookmarks, id), else: MapSet.put(bookmarks, id)
-
-        kept =
-          for id <- Enum.sort(bookmarks),
-              do: %{id: id, text: Enum.at(socket.assigns.pieces, id).text}
-
-        {:noreply,
-         socket |> assign(:bookmarks, bookmarks) |> push_event("text:keep", %{bookmarks: kept})}
+        if Map.has_key?(socket.assigns.bookmarks, id),
+          do: {:noreply, keep_bookmarks(socket, Map.delete(socket.assigns.bookmarks, id))},
+          else: {:noreply, assign(socket, :noting, id == socket.assigns.open)}
     end
   end
 
+  defp event("keep_bookmark", %{"note" => note}, %{assigns: %{open: id}} = socket)
+       when is_integer(id) do
+    {:noreply, keep_bookmarks(socket, Map.put(socket.assigns.bookmarks, id, note(note)))}
+  end
+
+  defp event("keep_bookmark", _params, socket), do: {:noreply, socket}
+
+  defp event("cancel_note", _params, socket), do: {:noreply, assign(socket, :noting, false)}
+
   defp event("next_bookmark", _params, socket) do
-    marks = Enum.sort(socket.assigns.bookmarks)
-    from = socket.assigns.open || -1
-    {:noreply, assign(socket, :open, Enum.find(marks, &(&1 > from)) || List.first(marks))}
+    marks = socket.assigns.bookmarks |> Map.keys() |> Enum.sort()
+    from = place(socket.assigns) || -1
+    {:noreply, open_line(socket, Enum.find(marks, &(&1 > from)) || List.first(marks))}
   end
 
   defp event("unfold", %{"from" => from, "to" => to}, socket) do
@@ -276,10 +288,10 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
      if(pane in panes(socket.assigns.original), do: assign(socket, :pane, pane), else: socket)}
   end
 
-  defp event("close", _params, socket), do: {:noreply, assign(socket, :open, nil)}
+  defp event("close", _params, socket), do: {:noreply, open_line(socket, nil)}
 
   defp event("next", _params, socket),
-    do: {:noreply, assign(socket, :open, next_open(socket.assigns, socket.assigns.open))}
+    do: {:noreply, open_line(socket, next_open(socket.assigns, place(socket.assigns)))}
 
   defp event("choose", %{"kind" => kind}, socket) do
     case Enum.find(Piece.kinds(), &(Atom.to_string(&1) == kind)) do
@@ -306,7 +318,7 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
 
       initial ->
         socket = socket |> review(initial.id, kind: :vi) |> review(id, [])
-        {:noreply, assign(socket, :open, next_open(socket.assigns, id))}
+        {:noreply, open_line(socket, next_open(socket.assigns, id))}
     end
   end
 
@@ -366,42 +378,109 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
   defp bookmarked(pieces, marks) do
     pieces = List.to_tuple(pieces)
 
-    for {id, text} <- Enum.take(marks, 10_000),
+    for {id, text, note} <- Enum.take(marks, 10_000),
         is_integer(id) and id >= 0 and id < tuple_size(pieces),
         elem(pieces, id).text == text,
-        into: MapSet.new(),
-        do: id
+        into: %{},
+        do: {id, note}
   end
 
-  # The open piece reaches its row through send_update, not through the rows' assigns: the
-  # list of 1,700 rows would otherwise go to the browser again on every Next.
+  defp note(note) when is_binary(note), do: note |> String.trim() |> String.slice(0, 200)
+  defp note(_note), do: ""
+
+  defp keep_bookmarks(socket, bookmarks) do
+    kept =
+      for {id, note} <- Enum.sort(bookmarks),
+          do: %{id: id, text: Enum.at(socket.assigns.pieces, id).text, note: note}
+
+    socket
+    |> assign(bookmarks: bookmarks, noting: false)
+    |> push_event("text:keep", %{bookmarks: kept})
+  end
+
+  # A row is sent to the browser again only when what it shows changed: Next, a review or
+  # a bookmark costs the rows it touches, not the 1,700 shown.
   defp sync_rows(socket) do
-    %{pieces: pieces, open: open, sent_open: sent_open} = socket.assigns
-    {front, body} = Enum.split_with(pieces, & &1.front_matter)
-    front_rows = items(front, socket.assigns)
-    body_rows = items(body, socket.assigns)
-    rows = for {:row, piece} <- front_rows ++ body_rows, into: MapSet.new(), do: piece.id
+    {front, body} = Enum.split_with(socket.assigns.pieces, & &1.front_matter)
+    front_rows = row_items(front, socket.assigns)
+    body_rows = row_items(body, socket.assigns)
 
-    if sent_open not in [nil, open] and sent_open in rows,
-      do: send_update(PlayTextRow, id: sent_open, open: nil)
-
-    if open in rows, do: send_update(PlayTextRow, id: open, open: opened(socket.assigns, open))
-
-    assign(socket,
-      front_rows: front_rows,
-      body_rows: body_rows,
+    socket
+    |> stream_rows(:front_rows, front_rows)
+    |> stream_rows(:body_rows, body_rows)
+    |> assign(
+      front?: front_rows != [],
       chips: chips(socket.assigns),
       bookmark_list: bookmark_list(socket.assigns),
-      sent_open: open
+      flash?: false
     )
   end
 
-  defp opened(%{pieces: pieces, paragraphs: paragraphs, review: review}, id) do
+  defp row_items(pieces, assigns) do
+    for item <- items(pieces, assigns) do
+      case item do
+        {:row, piece} ->
+          %{id: "row-#{piece.id}", row: row_attrs(piece, assigns)}
+
+        {:fold, [first | _] = run} ->
+          %{
+            id: "fold-#{first.id}",
+            fold: %{from: first.id, to: List.last(run).id, count: length(run)}
+          }
+      end
+    end
+  end
+
+  defp row_attrs(piece, assigns) do
+    Map.merge(
+      %{
+        piece: piece,
+        pane: assigns.pane,
+        bookmark: assigns.bookmarks[piece.id],
+        doubt: Piece.doubt?(piece),
+        original: assigns.beside[piece.id],
+        open: if(piece.id == assigns.open, do: opened(assigns, piece.id))
+      },
+      PieceDraft.on_piece(assigns.review, piece)
+    )
+  end
+
+  defp stream_rows(socket, name, items) do
+    sent = Map.get(socket.assigns.sent_rows, name)
+
+    socket =
+      if sent && Enum.map(sent, & &1.id) == Enum.map(items, & &1.id) do
+        changed = socket.assigns.flash?
+
+        for {was, item} <- Enum.zip(sent, items), was != item, reduce: socket do
+          socket ->
+            item = if changed and shown_changed?(was, item), do: changed(item, socket), else: item
+            stream_insert(socket, name, item)
+        end
+      else
+        stream(socket, name, items, reset: true)
+      end
+
+    update(socket, :sent_rows, &Map.put(&1, name, items))
+  end
+
+  defp shown_changed?(%{row: was}, %{row: row}),
+    do: Map.delete(was, :open) != Map.delete(row, :open)
+
+  defp shown_changed?(_was, _item), do: false
+
+  defp changed(%{row: row} = item, socket),
+    do: %{item | row: Map.put(row, :changed, socket.assigns.flashes)}
+
+  defp changed(item, _socket), do: item
+
+  defp opened(%{pieces: pieces, paragraphs: paragraphs, review: review, noting: noting}, id) do
     piece = Enum.at(pieces, id)
 
     %{
       runs: Enum.at(paragraphs, piece.line).runs,
-      initial: PieceDraft.initial_for(review, pieces, piece)
+      initial: PieceDraft.initial_for(review, pieces, piece),
+      noting: noting
     }
   end
 
@@ -438,8 +517,9 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
   end
 
   defp shown?(assigns, piece) do
-    Piece.is_heading(piece.kind) or piece.id == assigns.open or piece.id in assigns.bookmarks or
-      piece.id in assigns.unfolded or PieceDraft.to_look_at?(assigns.review, piece)
+    Piece.is_heading(piece.kind) or piece.reviewed or piece.id == assigns.open or
+      Map.has_key?(assigns.bookmarks, piece.id) or piece.id in assigns.unfolded or
+      PieceDraft.to_look_at?(assigns.review, piece)
   end
 
   defp chips(assigns) do
@@ -457,8 +537,32 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
         end
       end)
 
-    for piece <- assigns.pieces, count = counts[piece.id], do: {piece, count}
+    {chips, _place} =
+      assigns.pieces
+      |> Enum.filter(&Map.has_key?(counts, &1.id))
+      |> Enum.map_reduce({0, 0}, fn piece, {act, scene} ->
+        {label, place} = chip_label(piece, act, scene)
+        {{piece, label, counts[piece.id]}, place}
+      end)
+
+    chips
   end
+
+  defp chip_label(%{kind: :act} = piece, act, scene) do
+    if WordParser.sceneless_type?(WordParser.division_type(InlineMarkup.plain(piece.text))),
+      do: {heading_words(piece), {act, scene}},
+      else: {Edition.roman(act + 1), {act + 1, 0}}
+  end
+
+  defp chip_label(piece, act, scene) when act > 0 do
+    if WordParser.scene_heading?(InlineMarkup.plain(piece.text)),
+      do: {"#{Edition.roman(act)}.#{scene + 1}", {act, scene + 1}},
+      else: {heading_words(piece), {act, scene}}
+  end
+
+  defp chip_label(piece, act, scene), do: {heading_words(piece), {act, scene}}
+
+  defp heading_words(piece), do: piece.text |> InlineMarkup.plain() |> String.slice(0, 30)
 
   defp bookmark_list(assigns) do
     {places, _place} =
@@ -475,7 +579,7 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
 
     places = List.to_tuple(places)
 
-    for id <- Enum.sort(assigns.bookmarks) do
+    for {id, note} <- Enum.sort(assigns.bookmarks) do
       where =
         places
         |> elem(id)
@@ -483,7 +587,7 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
         |> Enum.reject(&is_nil/1)
         |> Enum.map_join(" · ", &InlineMarkup.plain(&1.text))
 
-      {Enum.at(assigns.pieces, id), where}
+      {Enum.at(assigns.pieces, id), where, note}
     end
   end
 
@@ -497,6 +601,11 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
     found && found.id
   end
 
+  defp open_line(socket, nil), do: assign(socket, open: nil, noting: false)
+  defp open_line(socket, id), do: assign(socket, open: id, at: id, noting: false)
+
+  defp place(assigns), do: assigns.open || assigns.at
+
   defp settle(%{assigns: %{open: nil}} = socket, _changes), do: socket
 
   defp settle(%{assigns: %{open: id}} = socket, changes) do
@@ -504,53 +613,85 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
       PieceDraft.to_look_at?(socket.assigns.review, Enum.at(socket.assigns.pieces, id))
 
     socket = review(socket, id, changes)
-    assign(socket, :open, if(to_look_at?, do: next_open(socket.assigns, id)))
+    open_line(socket, if(to_look_at?, do: next_open(socket.assigns, id)))
   end
 
+  # The kind shows at once; the play it makes (numbers, warnings), 300 ms for a long play,
+  # follows from handle_async/3. Import reads the pieces, never this draft.
   defp review(socket, id, changes) do
-    pieces = TextFromWord.review(socket.assigns.pieces, id, changes)
+    %{pieces: before, play: play} = socket.assigns
+    pieces = TextFromWord.review(before, id, changes)
 
-    socket
-    |> assign_pieces(pieces)
-    |> push_event("text:keep", %{corrections: KeptReview.corrections(pieces)})
+    socket =
+      socket
+      |> assign(pieces: pieces, doubts: Enum.count(pieces, &Piece.doubt?/1))
+      |> assign(said: said(Enum.at(before, id), Enum.at(pieces, id)))
+      |> flash_rows()
+      |> push_event("text:keep", %{corrections: KeptReview.corrections(pieces)})
+
+    if same_text?(Enum.at(before, id), Enum.at(pieces, id)),
+      do: assign_review(socket, socket.assigns.review),
+      else:
+        socket
+        |> cancel_async(:review)
+        |> start_async(:review, fn -> PieceDraft.build(pieces, play) end)
   end
 
-  attr :items, :list, required: true
-  attr :pane, :atom, required: true
-  attr :beside, :map, required: true
-  attr :crowded, :any, required: true
-  attr :review, :map, required: true
-  attr :bookmarks, :any, required: true
+  defp same_text?(was, piece), do: {was.kind, was.aside} == {piece.kind, piece.aside}
+
+  defp said(was, piece) do
+    if was.kind != piece.kind,
+      do: %{id: piece.id, line: piece.line + 1, from: was.kind, to: piece.kind, moved: 0}
+  end
+
+  defp flash_rows(socket), do: assign(socket, flash?: true, flashes: socket.assigns.flashes + 1)
+
+  @impl true
+  def handle_async(:review, {:ok, review}, socket) do
+    before = socket.assigns.review
+
+    socket =
+      case socket.assigns.said do
+        %{id: id} = said ->
+          moved =
+            Enum.count(
+              socket.assigns.pieces,
+              &(&1.id != id and before.numbers[&1.id] != review.numbers[&1.id])
+            )
+
+          assign(socket, :said, %{said | moved: said.moved + moved})
+
+        nil ->
+          socket
+      end
+
+    {:noreply, socket |> assign_review(review) |> flash_rows() |> sync_rows()}
+  end
+
+  def handle_async(:review, {:exit, reason}, _socket), do: exit(reason)
+
+  attr :id, :string, required: true
+  attr :rows, :any, required: true
 
   defp rows(assigns) do
     ~H"""
-    <%= for item <- @items do %>
-      <%= case item do %>
-        <% {:row, piece} -> %>
-          <.live_component
-            module={PlayTextRow}
-            id={piece.id}
-            piece={piece}
-            pane={@pane}
-            bookmarked={piece.id in @bookmarks}
-            crowded={MapSet.member?(@crowded, piece.line)}
-            doubt={Piece.doubt?(piece)}
-            {PieceDraft.on_piece(@review, piece)}
-            original={@beside[piece.id]}
-          />
-        <% {:fold, [first | _] = run} -> %>
-          <button
-            type="button"
-            data-fold
-            phx-click="unfold"
-            phx-value-from={first.id}
-            phx-value-to={List.last(run).id}
-            class="col-span-full my-1 cursor-pointer pl-8 text-left font-sans text-xs italic text-base-content/70 hover:text-primary"
-          >
-            {ngettext("… 1 line with no doubt", "… %{count} lines with no doubt", length(run))}
-          </button>
+    <div id={@id} phx-update="stream">
+      <%= for {dom_id, item} <- @rows do %>
+        <PlayTextRow.row :if={item[:row]} {item.row} />
+        <button
+          :if={item[:fold]}
+          id={dom_id}
+          type="button"
+          data-fold
+          phx-click="unfold"
+          phx-value-from={item.fold.from}
+          phx-value-to={item.fold.to}
+          class="my-1 cursor-pointer pl-8 text-left font-sans text-xs italic text-base-content/70 hover:text-primary"
+        >
+          {ngettext("… 1 line with no doubt", "… %{count} lines with no doubt", item.fold.count)}
+        </button>
       <% end %>
-    <% end %>
+    </div>
     """
   end
 
@@ -625,7 +766,7 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
                 "%{name} would replace the text you are reviewing. Its review would be lost: %{reviewed}, %{bookmarks}.",
                 name: @waiting.name,
                 reviewed: ngettext("1 reviewed piece", "%{count} reviewed pieces", reviewed(@pieces)),
-                bookmarks: ngettext("1 bookmark", "%{count} bookmarks", MapSet.size(@bookmarks))
+                bookmarks: ngettext("1 bookmark", "%{count} bookmarks", map_size(@bookmarks))
               )}
             </p>
             <p class="flex flex-wrap gap-2">
@@ -637,27 +778,13 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
               </button>
             </p>
           </div>
-          <p :if={@paragraphs} id="text-read-as" class="flex flex-wrap items-center gap-2">
-            <span>
-              {if @tags == 0,
-                do: gettext("No tags found."),
-                else: ngettext("1 tag found.", "%{count} tags found.", @tags)}
-            </span>
-            <span>{gettext("Read as:")}</span>
-            <span class="join">
-              <button
-                :for={
-                  {format, label} <- [premarked: gettext("Premarked"), unmarked: gettext("Unmarked")]
-                }
-                type="button"
-                phx-click="read_as"
-                phx-value-format={format}
-                aria-pressed={to_string(@format == format)}
-                class={["btn btn-xs join-item", @format == format && "btn-primary"]}
-              >
-                {label}
-              </button>
-            </span>
+          <p :if={@paragraphs} id="text-format">
+            <%= if @format == :premarked do %>
+              {gettext("Premarked: every line as you tagged it.")}
+              <span class="text-base-content/70">{ngettext("1 tag", "%{count} tags", @tags)}</span>
+            <% else %>
+              {gettext("No tags: Playcode tagged it with its rules.")}
+            <% end %>
           </p>
         </section>
 
@@ -719,7 +846,7 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
 
         <section
           :if={@pieces != []}
-          class="card flex h-dvh flex-col border border-base-300 bg-base-100 p-3"
+          class="card flex h-[calc(100dvh-3rem)] flex-col border border-base-300 bg-base-100 p-3"
           aria-labelledby="text-rows-label"
         >
           <div
@@ -744,12 +871,12 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
               </button>
               <details id="text-bookmarks" class="dropdown">
                 <summary class="btn btn-xs">
-                  ★ {ngettext("1 bookmark", "%{count} bookmarks", MapSet.size(@bookmarks))}
+                  ★ {ngettext("1 bookmark", "%{count} bookmarks", map_size(@bookmarks))}
                   <kbd class="kbd kbd-xs text-base-content">'</kbd>
                 </summary>
                 <div class="dropdown-content z-10 mt-1 grid w-80 max-w-[80vw] gap-1 rounded-box border border-base-300 bg-base-100 p-2 shadow">
                   <button
-                    :for={{piece, where} <- @bookmark_list}
+                    :for={{piece, where, note} <- @bookmark_list}
                     type="button"
                     phx-click="open"
                     phx-value-id={piece.id}
@@ -757,6 +884,7 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
                   >
                     <span :if={where != ""} class="text-xs text-base-content/70">{where}</span>
                     <span class="truncate">{InlineMarkup.plain(piece.text)}</span>
+                    <span :if={note != ""} class="text-xs text-primary">{note}</span>
                   </button>
                   <p class="px-2 text-xs text-base-content/70">
                     {gettext("On the open piece: M. To the next bookmark: '")}
@@ -775,6 +903,21 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
               </label>
               <span class="text-base-content/70">{gettext("A click on any piece opens it.")}</span>
             </div>
+            <p
+              :if={@said}
+              id="text-said"
+              role="status"
+              class="mb-2 text-sm font-semibold text-success"
+            >
+              {gettext("Line %{line}: %{from} became %{to}.",
+                line: @said.line,
+                from: PlayTextRow.kind_label(@said.from),
+                to: PlayTextRow.kind_label(@said.to)
+              )}
+              <span :if={@said.moved > 0}>
+                {ngettext("1 line number changed.", "%{count} line numbers changed.", @said.moved)}
+              </span>
+            </p>
             <nav
               id="text-goto"
               aria-label={gettext("Go to")}
@@ -782,13 +925,13 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
             >
               <span class="font-semibold">{gettext("Go to")}</span>
               <button
-                :for={{heading, count} <- @chips}
+                :for={{heading, label, count} <- @chips}
                 type="button"
                 phx-click="open"
                 phx-value-id={heading.id}
                 class="badge badge-outline badge-sm cursor-pointer whitespace-nowrap"
               >
-                {heading.text |> InlineMarkup.plain() |> String.slice(0, 30)}
+                {label}
                 <span :if={count > 0} class="font-bold text-warning">{count}</span>
               </button>
             </nav>
@@ -823,36 +966,20 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
             class="min-h-64 flex-1 overflow-y-auto rounded border border-base-300 bg-base-200 py-2 pr-3 pl-2 font-serif"
           >
             <section
-              :if={@front_rows != []}
+              :if={@front?}
               id="text-front-matter"
               aria-labelledby="text-front-matter-label"
-              class="mb-3 grid grid-cols-[1.5rem_minmax(0,1fr)] text-base-content/70 lg:grid-cols-[1.5rem_minmax(0,1fr)_minmax(0,1fr)]"
+              class="mb-3 text-base-content/70"
             >
               <h3
                 id="text-front-matter-label"
-                class="col-span-full pl-6 font-sans text-xs uppercase tracking-wide"
+                class="pl-6 font-sans text-xs uppercase tracking-wide"
               >
                 {gettext("Front matter")}
               </h3>
-              <.rows
-                items={@front_rows}
-                pane={@pane}
-                beside={@beside}
-                crowded={@crowded}
-                review={@review}
-                bookmarks={@bookmarks}
-              />
+              <.rows id="text-front-rows" rows={@streams.front_rows} />
             </section>
-            <div class="grid grid-cols-[1.5rem_minmax(0,1fr)] lg:grid-cols-[1.5rem_minmax(0,1fr)_minmax(0,1fr)]">
-              <.rows
-                items={@body_rows}
-                pane={@pane}
-                beside={@beside}
-                crowded={@crowded}
-                review={@review}
-                bookmarks={@bookmarks}
-              />
-            </div>
+            <.rows id="text-body-rows" rows={@streams.body_rows} />
           </div>
         </section>
       </div>
