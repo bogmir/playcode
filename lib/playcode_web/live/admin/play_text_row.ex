@@ -44,6 +44,11 @@ defmodule PlaycodeWeb.Admin.PlayTextRow do
   defp warning(:unclosed_aside), do: gettext("(( with no )): the aside is not read")
   defp warning(:refused), do: gettext("Markup Playcode cannot store: correct it to import")
 
+  defp warning(:closing_inside_act),
+    do: gettext("Closing words with more of the act after them, stored as unrecognised")
+
+  defp warning(:no_text), do: gettext("Nothing under a heading: there is no text to import")
+
   defp reason(:stage_after_heading), do: gettext("a stage direction after the heading")
 
   defp reason(:after_heading),

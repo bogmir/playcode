@@ -132,10 +132,15 @@ defmodule Playcode.PlayContent.Note do
 
   defp division_notes(anchor, division, scene) do
     at = %{division: division, scene: scene}
+    {opening, children} = anchor.children |> loaded() |> Division.split_opening_lists()
+    {elements, trailers} = Element.split_trailers(anchor.loaded_elements)
+    in_division = &division_notes(&1, division, &1)
+    in_elements = &element_notes(&1, at)
 
     Enum.map(anchor.notes, &Map.merge(at, %{note: &1, anchor: anchor})) ++
-      Enum.flat_map(anchor.loaded_elements, &element_notes(&1, at)) ++
-      Enum.flat_map(loaded(anchor.children), &division_notes(&1, division, &1))
+      Enum.flat_map(opening, in_division) ++
+      Enum.flat_map(elements, in_elements) ++
+      Enum.flat_map(children, in_division) ++ Enum.flat_map(trailers, in_elements)
   end
 
   defp element_notes(%Element{} = element, at) do

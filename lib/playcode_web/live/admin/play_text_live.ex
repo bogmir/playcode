@@ -36,7 +36,7 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
     if play.is_complete do
       {:ok,
        socket
-       |> put_flash(:error, gettext("A complete play's text is not replaced from Word."))
+       |> put_flash(:error, complete_message())
        |> push_navigate(to: ~p"/admin/plays/#{play.id}")}
     else
       {:ok,
@@ -60,6 +60,8 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
     end
   end
 
+  defp complete_message, do: gettext("A complete play's text is not replaced from Word.")
+
   defp original(%{parent_play: %{} = original}),
     do: %{title: original.title, divisions: PlayContent.load_play_content(original.id)}
 
@@ -75,6 +77,10 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
       case result do
         {:ok, paragraphs} ->
           {:noreply, socket |> read(paragraphs) |> sync_rows()}
+
+        {:error, :too_large} ->
+          {:noreply,
+           put_flash(socket, :error, gettext("The text in this .docx is too large to read."))}
 
         _not_read ->
           {:noreply, put_flash(socket, :error, gettext("Only .docx files are accepted."))}
@@ -283,6 +289,9 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
          |> push_event("text:clear", %{})
          |> put_flash(:info, gettext("Content imported successfully."))
          |> push_navigate(to: ~p"/admin/plays/#{play.id}")}
+
+      {:error, :complete} ->
+        {:noreply, put_flash(socket, :error, complete_message())}
 
       _not_imported ->
         {:noreply, put_flash(socket, :error, gettext("The text was not imported."))}

@@ -18,6 +18,16 @@ defmodule Playcode.CastListsTest do
   defp entry_names(play),
     do: for(list <- PlayContent.list_cast_lists(play.id), do: Enum.map(list.entries, & &1.name))
 
+  test "a name or an id longer than its column is refused, not crashed on" do
+    play = play_fixture()
+    long = String.duplicate("a", 256)
+
+    for attrs <- [%{xml_id: "ana", name: long}, %{xml_id: long, name: "ANA"}] do
+      assert {:error, changeset} = PlayContent.create_character(Map.put(attrs, :play_id, play.id))
+      assert changeset.errors != []
+    end
+  end
+
   test "a character takes its name, description and place from its first entry in outline order" do
     # The act's list is made first; the list before the acts still comes first.
     play = play_fixture()

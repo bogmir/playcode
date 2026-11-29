@@ -8,7 +8,7 @@ defmodule PlaycodeWeb.Admin.PlayTextLiveTest do
 
   import Phoenix.LiveViewTest
   import Playcode.TestFixtures
-  import Playcode.ImportHelpers, only: [docx: 1]
+  import Playcode.ImportHelpers, only: [docx: 1, docx_body: 1]
 
   alias Playcode.{ActivityLog, Catalogue, PlayContent}
 
@@ -217,6 +217,33 @@ defmodule PlaycodeWeb.Admin.PlayTextLiveTest do
              )
     end
 
+    test "closing words with more of the act after them, and a text with no row, say so",
+         %{conn: conn, play: play} do
+      lv =
+        conn
+        |> open_page(play)
+        |> paste("{a}ACT V\n{e}Scene 1\n{p}KING {v}Farewell.\n{e}THE END\nPrinted at London.")
+
+      piece(lv, "THE END") |> render_click()
+
+      assert has_element?(
+               lv,
+               "#text-editor",
+               t("Closing words with more of the act after them, stored as unrecognised")
+             )
+
+      lv = conn |> open_page(play) |> paste("{e}Escena 1")
+      piece(lv, "Escena 1") |> render_click()
+
+      assert has_element?(
+               lv,
+               "#text-editor",
+               t("Nothing under a heading: there is no text to import")
+             )
+
+      assert has_element?(lv, "#text-import[disabled]")
+    end
+
     test "a line the database refuses is an error and disables the import",
          %{conn: conn, play: play} do
       lv = conn |> open_page(play) |> paste("{e}Escena 1\n{p}FEBO {v}Uno <stage>dos.")
@@ -265,6 +292,15 @@ defmodule PlaycodeWeb.Admin.PlayTextLiveTest do
       names = play.id |> PlayContent.list_characters() |> Enum.map(& &1.name)
       assert "FEBO" in names and "RICARDO" in names
       assert ActivityLog.list_entries(play_id: play.id) == []
+    end
+
+    test "is refused once the play is complete, even with the page open",
+         %{conn: conn, play: play} do
+      lv = conn |> open_page(play) |> paste("{e}Escena 1\n{p}FEBO {v}Uno.")
+      {:ok, _play} = Catalogue.update_play(play, %{is_complete: true})
+
+      assert import_text(lv) =~ t("A complete play's text is not replaced from Word.")
+      assert stored(play) == []
     end
 
     test "an unrecognised line is imported, for review in the content editor",
@@ -672,6 +708,15 @@ defmodule PlaycodeWeb.Admin.PlayTextLiveTest do
     |> render_upload("play.doc")
 
     assert has_element?(lv, "#text-upload [role=alert]", t("Only .docx files are accepted."))
+  end
+
+  test "a .docx whose text would unpack too large is refused, not unpacked",
+       %{conn: conn, play: play} do
+    path = docx_body(String.duplicate("<w:p/>", 9_000_000))
+    lv = conn |> open_page(play) |> drop(path)
+
+    assert render(lv) =~ t("The text in this .docx is too large to read.")
+    refute has_element?(lv, "#text-rows")
   end
 
   test "the .docx is dropped on a zone named in the page's language", %{conn: conn, play: play} do

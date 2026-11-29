@@ -59,6 +59,7 @@ lib/
 │   │   ├── tei_import.ex             # Writes what TeiParser read, in one transaction; the import preview
 │   │   ├── word_parser.ex            # A premarked text ({p} {v} {ac}…) from a .docx or pasted: its draft, and the import that stores it
 │   │   ├── word_draft.ex             # The rows a premarked text becomes, in memory, with its warnings and summary
+│   │   ├── docx.ex                   # A .docx's word/document.xml, refused when the size it declares is too large to unpack
 │   │   ├── word_layout.ex            # A .docx's paragraphs with their layout: italics, tabs, indents, alignment
 │   │   ├── layout_guesser.ex         # The rules that propose what each piece of an unmarked text is, from its layout
 │   │   ├── kept_review.ex            # A review of a text from Word as the browser keeps it, checked when it comes back

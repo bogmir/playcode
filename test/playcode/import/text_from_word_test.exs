@@ -382,6 +382,11 @@ defmodule Playcode.Import.TextFromWordTest do
       end
     end
 
+    test "words said aside in parentheses of their own are an aside, as the import reads them" do
+      assert [_scene, _speaker, %{kind: :pr, aside: true, text: "(Baptisé !)"}] =
+               tagged(["{e}Escena 1", "{p}FEBO {pr}(((Baptisé !)))"])
+    end
+
     test "keeps its blank lines, so every line keeps its number" do
       assert ["", "{E}Escena 1", "", "{P}FEBO {V}Uno."] ==
                tagged(["", "{e}Escena 1", "", "{p}FEBO {v}Uno."])

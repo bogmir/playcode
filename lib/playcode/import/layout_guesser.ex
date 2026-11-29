@@ -62,7 +62,6 @@ defmodule Playcode.Import.LayoutGuesser do
   @metre_window 15
   @sure_run 3
 
-  @scene ~r/^(?:(?:escena|scena|scène|scene)\b|\[?\s*(?:\d+\.\s?\d+|[IVX]+\.\s?[ivx]+)\.?\s*\]?$)/iu
   @gap ~r/\t[\t ]*| {2,}[\t ]*/u
   @recurs 3
   @name_shape ~r/^[\p{Lu}\d][^,;!?¿¡()\[\]]*$/u
@@ -155,7 +154,8 @@ defmodule Playcode.Import.LayoutGuesser do
   defp name_shaped?(name, head) do
     name != "" and String.length(name) <= 30 and length(String.split(name)) <= 4 and
       name =~ @name_shape and (name == head or name == String.upcase(name)) and
-      not (name =~ @entrance) and not WordParser.division_heading?(name) and not (name =~ @scene)
+      not (name =~ @entrance) and not WordParser.division_heading?(name) and
+      not WordParser.scene_heading?(name)
   end
 
   defp name_key(name), do: name |> String.downcase() |> squeeze()
@@ -217,7 +217,7 @@ defmodule Playcode.Import.LayoutGuesser do
       capital? and WordParser.division_heading?(plain) ->
         %{line | heading: true, pieces: [piece(:act, plain, true, :act_heading)]}
 
-      capital? and head =~ @scene ->
+      capital? and WordParser.scene_heading?(head) ->
         %{
           line
           | heading: true,
