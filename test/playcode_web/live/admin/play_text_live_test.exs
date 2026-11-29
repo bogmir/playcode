@@ -57,8 +57,97 @@ defmodule PlaycodeWeb.Admin.PlayTextLiveTest do
 
   @tush "Tush, who amongst 'em knows not Barabas?"
 
+  # Octosyllables, a line far short of them and one just short, two verses split between
+  # speakers, the second's parts far short, and hendecasyllables to close, a
+  # heptasyllable among them.
+  @escena [
+    "JORNADA PRIMERA",
+    "Sale SEGISMUNDO con una cadena.",
+    "SEGISMUNDO",
+    "Apurar, cielos, pretendo,",
+    "ya que me tratáis así,",
+    "qué delito cometí",
+    "contra vosotros naciendo;",
+    "aunque si nací, ya entiendo",
+    "qué delito he cometido;",
+    "bastante causa ha tenido",
+    "vuestra justicia y rigor,",
+    "pues el delito mayor",
+    "del hombre es haber nacido.",
+    "ROSAURA",
+    "¿Qué es la vida?",
+    "Sólo quisiera saber",
+    "para apurar mis desvelos,",
+    "¿Qué es la vida, cielos?",
+    "dejando a una parte, cielos,",
+    "el delito de nacer,",
+    "SEGISMUNDO",
+    "¿Quién mis voces ha escuchado?",
+    "ROSAURA",
+    "No sé.",
+    "SEGISMUNDO",
+    "Pues muere, que yo he de ser",
+    "quien te mate en esta torre,",
+    "que mi furia no se corre",
+    "de quien me viene a ofender.",
+    "¿Quién eres tú?",
+    "ROSAURA\t\t\tUna mujer.",
+    "Su voz pudo enternecerme,",
+    "su presencia suspenderme,",
+    "y su respeto turbarme.",
+    "¿Quién eres?",
+    "SEGISMUNDO\t\t\tYo.",
+    "aunque si nací, ya entiendo",
+    "qué delito he cometido;",
+    "ROSAURA",
+    "Escrito está en mi alma vuestro gesto,",
+    "y cuanto yo escribir de vos deseo;",
+    "vos sola lo escribistes, yo lo leo",
+    "tan solo, que aun de vos me guardo en esto.",
+    "En esto estoy y estaré siempre puesto;",
+    "que aunque no cabe en mí cuanto en vos veo,",
+    "de tanto bien lo que no entiendo creo,",
+    "tomando ya la fe por presupuesto.",
+    "Hipogrifo violento,",
+    "Yo no nací sino para quereros;",
+    "mi alma os ha cortado a su medida;",
+    "por hábito del alma misma os quiero."
+  ]
+
+  # A couplet sung inside a prose speech typed a printed line to a paragraph, with a line in
+  # lower case before it and one opening with a capital alone, both in the verse's measure.
+  @song @scene ++
+          [
+            "BARABAS",
+            "Go, then; and bid the merchants of the town",
+            "Attend me in the market-place at noon,",
+            "Where I will pay them all that I do owe.",
+            "And tell the Turk, when he shall come ashore,",
+            "That Barabas hath gold enough to spare,",
+            "And jewels more than all his galleys bear.",
+            "Fie, what a trouble 'tis to count this trash!",
+            "MERCHANT",
+            "Why, sir, I went down to the quay this morning, before the sun was up, and",
+            "found the ships riding at anchor in the road, and the men aboard them were",
+            "singing as they unladed the bales into the lighters; and this was their song,",
+            "which I learnt by heart, for they sang it so:",
+            "Come away, come away, the wind is fair,",
+            "And all the merchants' gold is waiting there for us.",
+            "and so they sang it over and over until the sun was high and the bales were",
+            "all ashore and counted, and the customer had set his seal upon every one.",
+            "Then I came hither to your worship's house,",
+            "and found the door shut, and knocked, and none came, and so I waited. I go.",
+            "BARABAS",
+            "Go, and be gone; and tell them what I said,",
+            "That Barabas will have his money paid."
+          ]
+
   setup %{conn: conn} do
-    %{conn: log_in_user(conn, user_fixture(role: :researcher)), play: play_fixture()}
+    %{
+      conn: log_in_user(conn, user_fixture(role: :researcher)),
+      # The review's tests, the rules' doubts alone: Playcode counts no syllables in Italian.
+      play: play_fixture(%{"language" => "it"})
+    }
   end
 
   defp open_page(conn, play) do
@@ -523,6 +612,84 @@ defmodule PlaycodeWeb.Admin.PlayTextLiveTest do
         paragraphs: [_ | _],
         corrections: []
       })
+    end
+
+    test "a verse the rules are sure of is doubted when it is far off the measure around it",
+         %{conn: conn} do
+      play = play_fixture(%{"language" => "es"})
+      lv = conn |> open_page(play) |> drop_lines(@escena) |> every_line()
+
+      piece(lv, "¿Qué es la vida?") |> render_click()
+
+      assert has_element?(
+               lv,
+               "#text-editor",
+               n(
+                 "1 syllable; the verse around it has %{measure}",
+                 "%{count} syllables; the verse around it has %{measure}",
+                 4,
+                 measure: 8
+               )
+             )
+
+      assert piece(lv, "¿Qué es la vida?") |> render() =~ t("Doubt:")
+      refute piece(lv, "¿Qué es la vida, cielos?") |> render() =~ t("Doubt:")
+
+      piece(lv, "Yo.") |> render_click()
+
+      assert has_element?(
+               lv,
+               "#text-editor",
+               n(
+                 "its verse's parts make 1 syllable; the verse around it has %{measure}",
+                 "its verse's parts make %{count} syllables; the verse around it has %{measure}",
+                 5,
+                 measure: 8
+               )
+             )
+
+      assert piece(lv, "¿Quién eres?") |> render() =~ t("Doubt:")
+      refute piece(lv, "¿Quién eres tú?") |> render() =~ t("Doubt:")
+      refute piece(lv, "Una mujer.") |> render() =~ t("Doubt:")
+      refute piece(lv, "tomando ya la fe por presupuesto.") |> render() =~ t("Doubt:")
+      refute piece(lv, "Hipogrifo violento,") |> render() =~ t("Doubt:")
+    end
+
+    test "lines of prose opening with a capital and holding the verse's measure are doubted",
+         %{conn: conn} do
+      play = play_fixture(%{"language" => "en"})
+      lv = conn |> open_page(play) |> drop_lines(@song) |> every_line()
+
+      piece(lv, "Come away, come away, the wind is fair,") |> render_click()
+
+      assert has_element?(
+               lv,
+               "#text-editor",
+               n(
+                 "1 syllable, near the play's verse of %{measure}, opening with a capital as the line beside it does: verse within the prose?",
+                 "%{count} syllables, near the play's verse of %{measure}, opening with a capital as the line beside it does: verse within the prose?",
+                 10,
+                 measure: 10
+               )
+             )
+
+      assert piece(lv, "And all the merchants' gold") |> render() =~ t("Doubt:")
+      refute piece(lv, "which I learnt by heart") |> render() =~ t("Doubt:")
+      refute piece(lv, "Then I came hither") |> render() =~ t("Doubt:")
+      refute piece(lv, "Why, sir, I went down") |> render() =~ t("Doubt:")
+    end
+
+    test "the measure's doubts come back with a kept review and after reading it as premarked",
+         %{conn: conn} do
+      lv = conn |> open_page(play_fixture(%{"language" => "es"}))
+      restore(lv, "unmarked", @escena, [])
+      every_line(lv)
+      assert piece(lv, "¿Qué es la vida?") |> render() =~ t("Doubt:")
+
+      lv |> element("#text-read-as button", t("Premarked")) |> render_click()
+      lv |> element("#text-read-as button", t("Unmarked")) |> render_click()
+      every_line(lv)
+      assert piece(lv, "¿Qué es la vida?") |> render() =~ t("Doubt:")
     end
 
     test "can be read as premarked instead, and back", %{conn: conn, play: play} do

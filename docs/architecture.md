@@ -62,6 +62,8 @@ lib/
 │   │   ├── docx.ex                   # A .docx's word/document.xml, counted as it unpacks and refused past the size a play can have
 │   │   ├── word_layout.ex            # A .docx's paragraphs with their layout: italics, tabs, indents, alignment
 │   │   ├── layout_guesser.ex         # The rules that propose what each piece of an unmarked text is, from its layout
+│   │   ├── syllables.ex              # A verse line's metrical syllables in Spanish, French and English
+│   │   ├── measure_check.ex          # Doubts the sure verse of an unmarked text that does not hold the measure
 │   │   ├── kept_review.ex            # A review of a text from Word as the browser keeps it, checked when it comes back
 │   │   ├── piece.ex                  # A piece of a text from Word, and its kinds with their tags
 │   │   ├── text_from_word.ex         # A text from Word as pieces, premarked or typed with no tags: the rules' proposal, corrections, the premarked text it comes to
