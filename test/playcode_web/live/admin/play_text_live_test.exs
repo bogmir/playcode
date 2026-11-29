@@ -89,6 +89,17 @@ defmodule PlaycodeWeb.Admin.PlayTextLiveTest do
 
   defp piece(lv, text), do: element(lv, "#text-rows button", text)
 
+  defp tag_of(lv, text) do
+    lv
+    |> render()
+    |> LazyHTML.from_fragment()
+    |> LazyHTML.query("#text-rows button[data-line]")
+    |> Enum.find(&(LazyHTML.text(&1) =~ text))
+    |> LazyHTML.query("[data-tag]")
+    |> LazyHTML.text()
+    |> String.trim()
+  end
+
   # A run of a dozen lines with nothing to look at is folded; these tests look at such lines.
   defp every_line(lv) do
     lv |> element("#text-fold") |> render_click()
@@ -564,6 +575,37 @@ defmodule PlaycodeWeb.Admin.PlayTextLiveTest do
       assert_push_event(lv, "text:keep", %{
         corrections: [%{text: @tush, kind: :pr, reviewed: true}]
       })
+    end
+
+    test "each line shows its tag beside its words, a doubt with a question mark",
+         %{conn: conn, play: play} do
+      lv = conn |> open_page(play) |> drop_lines(@scene) |> every_line()
+
+      assert tag_of(lv, "MERCHANT") == "P"
+      assert tag_of(lv, "So that of thus much") == "V"
+      assert tag_of(lv, @tush) == "?TI"
+    end
+
+    test "a choice says what it changed, and how many verse numbers moved",
+         %{conn: conn, play: play} do
+      lv = conn |> open_page(play) |> paste("{e}Escena 1\n{p}FEBO {v}Uno.\n{v}Dos.\n{v}Tres.")
+
+      piece(lv, "Uno.") |> render_click()
+      lv |> element("#text-editor button", t("prose")) |> render_click()
+
+      assert tag_of(lv, "Uno.") == "PR"
+
+      assert has_element?(
+               lv,
+               "#text-said",
+               t("Line %{line}: %{from} became %{to}.", line: 2, from: t("verse"), to: t("prose"))
+             )
+
+      assert has_element?(
+               lv,
+               "#text-said",
+               n("1 verse number changed.", "%{count} verse numbers changed.", 2)
+             )
     end
 
     test "It is fine confirms the proposal", %{conn: conn, play: play} do

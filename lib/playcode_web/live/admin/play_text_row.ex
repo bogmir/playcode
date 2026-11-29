@@ -14,17 +14,17 @@ defmodule PlaycodeWeb.Admin.PlayTextRow do
 
   require Piece
 
-  defp kind_label(:speaker), do: gettext("speaker")
-  defp kind_label(:v), do: gettext("verse")
-  defp kind_label(:vi), do: gettext("initial part")
-  defp kind_label(:vm), do: gettext("middle part")
-  defp kind_label(:vf), do: gettext("final part")
-  defp kind_label(:pr), do: gettext("prose")
-  defp kind_label(:stage), do: gettext("stage direction")
-  defp kind_label(:mark), do: gettext("aside's mark")
-  defp kind_label(:scene), do: gettext("scene")
-  defp kind_label(:act), do: gettext("act")
-  defp kind_label(:stanza), do: gettext("stanza")
+  def kind_label(:speaker), do: gettext("speaker")
+  def kind_label(:v), do: gettext("verse")
+  def kind_label(:vi), do: gettext("initial part")
+  def kind_label(:vm), do: gettext("middle part")
+  def kind_label(:vf), do: gettext("final part")
+  def kind_label(:pr), do: gettext("prose")
+  def kind_label(:stage), do: gettext("stage direction")
+  def kind_label(:mark), do: gettext("aside's mark")
+  def kind_label(:scene), do: gettext("scene")
+  def kind_label(:act), do: gettext("act")
+  def kind_label(:stanza), do: gettext("stanza")
 
   defp tag(kind), do: "{#{Piece.tag(kind)}}"
 
@@ -196,7 +196,6 @@ defmodule PlaycodeWeb.Admin.PlayTextRow do
 
   attr :piece, :map, required: true
   attr :open, :boolean, required: true
-  attr :crowded, :boolean, required: true
   attr :doubt, :boolean, required: true
   attr :warning, :boolean, required: true
   attr :error, :boolean, required: true
@@ -214,7 +213,7 @@ defmodule PlaycodeWeb.Admin.PlayTextRow do
       data-error={@error}
       aria-expanded={to_string(@open)}
       class={[
-        "block w-full cursor-pointer rounded-sm border-l-4 py-px pl-2 text-left",
+        "flex w-full cursor-pointer items-baseline gap-2 rounded-sm border-l-4 py-px pl-2 text-left",
         cond do
           @error -> "border-error bg-error/15"
           @warning -> "border-error bg-error/10"
@@ -222,44 +221,49 @@ defmodule PlaycodeWeb.Admin.PlayTextRow do
           @piece.reviewed -> "border-success"
           true -> "border-transparent"
         end,
-        @open && "outline-2 outline-primary",
-        piece_class(@piece.kind, @crowded)
+        @open && "outline-2 outline-primary"
       ]}
     >
       <span :if={@error} class="sr-only">{gettext("Error:")}</span>
       <span :if={@warning} class="sr-only">{gettext("Warning:")}</span>
       <span :if={@doubt} class="sr-only">{gettext("Doubt:")}</span>
-      <span class={[@piece.aside && "italic"]}><.inline_content text={@piece.text} /></span>
-      <span :if={@piece.aside} class="badge badge-sm badge-outline ml-1 not-italic">
-        {gettext("aside")}
-      </span>
       <span
-        :if={@piece.kind in [:vi, :vm, :vf]}
-        class="badge badge-sm badge-outline badge-info ml-1"
+        :if={not @piece.front_matter}
+        data-tag
+        title={kind_label(@piece.kind)}
+        class={[
+          "w-9 shrink-0 rounded border text-center font-mono text-[11px] leading-[18px]",
+          tag_class(@piece.kind, @doubt)
+        ]}
       >
-        {part_letter(@piece.kind)}
+        {if @doubt, do: "?"}{Piece.tag(@piece.kind)}
       </span>
-      <span :if={@piece.source == :untagged} class="badge badge-sm badge-outline ml-1 font-sans">
-        {gettext("no tag")}
+      <span class={[
+        "min-w-0",
+        Piece.is_heading(@piece.kind) && "font-semibold",
+        @piece.aside && "italic"
+      ]}>
+        <.inline_content text={@piece.text} />
+        <span :if={@piece.aside} class="badge badge-sm badge-outline ml-1 not-italic">
+          {gettext("aside")}
+        </span>
+        <span :if={@piece.source == :untagged} class="badge badge-sm badge-outline ml-1 font-sans">
+          {gettext("no tag")}
+        </span>
       </span>
     </button>
     """
   end
 
-  defp piece_class(:act, _crowded), do: "mt-4 text-center font-sans font-semibold tracking-wider"
-  defp piece_class(:scene, _crowded), do: "mt-3 text-center font-sans text-base-content/80"
+  defp tag_class(_kind, true), do: "border-warning font-bold text-warning"
+  defp tag_class(:speaker, _doubt), do: "border-primary text-primary"
+  defp tag_class(kind, _doubt) when Piece.is_stage(kind), do: "border-info text-info"
 
-  defp piece_class(:speaker, _crowded),
-    do: "mt-2 pl-10 font-sans text-xs font-semibold tracking-wider text-primary"
+  defp tag_class(kind, _doubt) when Piece.is_heading(kind),
+    do: "border-base-content bg-base-content text-base-100"
 
-  defp piece_class(:stage, false), do: "my-1 text-center italic text-base-content/80"
-  defp piece_class(kind, _crowded) when Piece.is_stage(kind), do: "pl-8 italic"
-  defp piece_class(kind, _crowded) when kind in [:vm, :vf], do: "pl-24"
-  defp piece_class(_kind, _crowded), do: "pl-8"
-
-  defp part_letter(:vi), do: "I"
-  defp part_letter(:vm), do: "M"
-  defp part_letter(:vf), do: "F"
+  defp tag_class(kind, _doubt) when kind in [:vi, :vm, :vf], do: "border-success text-success"
+  defp tag_class(_kind, _doubt), do: "border-base-300 text-base-content/70"
 
   attr :piece, :map, required: true
   attr :runs, :list, required: true
@@ -376,7 +380,6 @@ defmodule PlaycodeWeb.Admin.PlayTextRow do
         <.piece
           piece={@piece}
           open={@open != nil}
-          crowded={@crowded}
           doubt={@doubt}
           warning={@warning}
           error={@errors != []}

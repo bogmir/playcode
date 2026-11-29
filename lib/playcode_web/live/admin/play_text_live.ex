@@ -45,7 +45,14 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
        |> assign(:page_title, "#{play.title} — #{gettext("Text from Word")}")
        |> assign(:play, play)
        |> assign(:play_context, %{play: play, active_tab: :text})
-       |> assign(paragraphs: nil, format: :unmarked, tags: 0, open: nil, sent_open: nil)
+       |> assign(
+         paragraphs: nil,
+         format: :unmarked,
+         tags: 0,
+         open: nil,
+         sent_open: nil,
+         said: nil
+       )
        |> assign(:too_long?, false)
        |> assign(pane: :review, bookmarks: MapSet.new(), unfolded: MapSet.new(), fold?: true)
        |> assign(:original, original(play))
@@ -95,7 +102,14 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
     {format, tags} = TextFromWord.format(paragraphs)
 
     socket
-    |> assign(paragraphs: paragraphs, format: format, tags: tags, open: nil, too_long?: false)
+    |> assign(
+      paragraphs: paragraphs,
+      format: format,
+      tags: tags,
+      open: nil,
+      too_long?: false,
+      said: nil
+    )
     |> assign(bookmarks: MapSet.new(), unfolded: MapSet.new())
     |> assign_pieces(TextFromWord.read(format, paragraphs))
     |> push_event("text:keep", %{
@@ -107,17 +121,10 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
   end
 
   defp assign_pieces(socket, pieces) do
-    crowded =
-      for {line, count} <- Enum.frequencies_by(pieces, & &1.line),
-          count > 1,
-          into: MapSet.new(),
-          do: line
-
     review = PieceDraft.build(pieces, socket.assigns.play)
 
     assign(socket,
       pieces: pieces,
-      crowded: crowded,
       review: review,
       beside: beside(pieces, socket.assigns.original),
       doubts: Enum.count(pieces, &Piece.doubt?/1),
@@ -160,7 +167,7 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
 
         {:noreply,
          socket
-         |> assign(paragraphs: paragraphs, format: format, tags: tags, open: nil)
+         |> assign(paragraphs: paragraphs, format: format, tags: tags, open: nil, said: nil)
          |> assign(bookmarks: bookmarked(pieces, marks), unfolded: MapSet.new())
          |> assign_pieces(pieces)}
 
@@ -475,17 +482,35 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
   end
 
   defp review(socket, id, changes) do
-    pieces = TextFromWord.review(socket.assigns.pieces, id, changes)
+    before = socket.assigns
+    pieces = TextFromWord.review(before.pieces, id, changes)
 
-    socket
-    |> assign_pieces(pieces)
-    |> push_event("text:keep", %{corrections: KeptReview.corrections(pieces)})
+    socket =
+      socket
+      |> assign_pieces(pieces)
+      |> push_event("text:keep", %{corrections: KeptReview.corrections(pieces)})
+
+    assign(socket, :said, said(before, socket.assigns, id))
+  end
+
+  defp said(before, now, id) do
+    was = Enum.at(before.pieces, id)
+    piece = Enum.at(now.pieces, id)
+
+    if was.kind != piece.kind do
+      moved =
+        Enum.count(
+          now.pieces,
+          &(&1.id != id and before.review.numbers[&1.id] != now.review.numbers[&1.id])
+        )
+
+      %{line: piece.line + 1, from: was.kind, to: piece.kind, moved: moved}
+    end
   end
 
   attr :items, :list, required: true
   attr :pane, :atom, required: true
   attr :beside, :map, required: true
-  attr :crowded, :any, required: true
   attr :review, :map, required: true
   attr :bookmarks, :any, required: true
 
@@ -500,7 +525,6 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
             piece={piece}
             pane={@pane}
             bookmarked={piece.id in @bookmarks}
-            crowded={MapSet.member?(@crowded, piece.line)}
             doubt={Piece.doubt?(piece)}
             {PieceDraft.on_piece(@review, piece)}
             original={@beside[piece.id]}
@@ -705,6 +729,21 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
               </label>
               <span class="text-base-content/70">{gettext("A click on any piece opens it.")}</span>
             </div>
+            <p
+              :if={@said}
+              id="text-said"
+              role="status"
+              class="mb-2 text-sm font-semibold text-success"
+            >
+              {gettext("Line %{line}: %{from} became %{to}.",
+                line: @said.line,
+                from: PlayTextRow.kind_label(@said.from),
+                to: PlayTextRow.kind_label(@said.to)
+              )}
+              <span :if={@said.moved > 0}>
+                {ngettext("1 verse number changed.", "%{count} verse numbers changed.", @said.moved)}
+              </span>
+            </p>
             <nav
               id="text-goto"
               aria-label={gettext("Go to")}
@@ -768,7 +807,6 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
                 items={@front_rows}
                 pane={@pane}
                 beside={@beside}
-                crowded={@crowded}
                 review={@review}
                 bookmarks={@bookmarks}
               />
@@ -778,7 +816,6 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
                 items={@body_rows}
                 pane={@pane}
                 beside={@beside}
-                crowded={@crowded}
                 review={@review}
                 bookmarks={@bookmarks}
               />
