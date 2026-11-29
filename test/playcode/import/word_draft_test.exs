@@ -216,6 +216,28 @@ defmodule Playcode.Import.WordDraftTest do
              ]
   end
 
+  # 39,543 of the corpus's 257,231 <speaker> labels end in a period: edition text, kept.
+  test "a speaker's name with and without a trailing period is one character" do
+    play = play_fixture()
+
+    assert {:ok, _} =
+             WordParser.import_content(play.id, [
+               "{e}Scène 1",
+               "{p}L'INFANTE. {v}Un.",
+               "{p}L'INFANTE {v}Deux."
+             ])
+
+    xml = export_tei(play)
+
+    assert xml_texts(xml, "role") == ["L'INFANTE"]
+    assert xml_texts(xml, "speaker") == ["L'INFANTE.", "L'INFANTE"]
+
+    assert xml |> xml_elements("sp") |> Enum.map(&elem(&1, 0)["who"]) == [
+             "#l_infante",
+             "#l_infante"
+           ]
+  end
+
   test "the summary counts a speaker's speeches under one name, whatever the case typed" do
     draft =
       draft!(
@@ -337,6 +359,14 @@ defmodule Playcode.Import.WordDraftTest do
         ])
 
       assert speeches(xml) == ["MOONCALF Uno.", "MOONCALF Dos.", "MOONCALF Tres."]
+      assert warnings == []
+    end
+
+    test "a speaker's name under another tag is the speaker, a trailing period or not" do
+      {xml, warnings} =
+        mended(["{e}Scène 1", "{p}L'INFANTE. {pr}Un.", "{pr} L'INFANTE {pr}Deux."])
+
+      assert speeches(xml) == ["L'INFANTE. Un.", "L'INFANTE. Deux."]
       assert warnings == []
     end
 
