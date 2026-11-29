@@ -59,7 +59,7 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
        |> stream_configure(:front_rows, dom_id: & &1.id)
        |> stream_configure(:body_rows, dom_id: & &1.id)
        |> assign(:too_long?, false)
-       |> assign(pane: :review, bookmarks: MapSet.new(), unfolded: MapSet.new(), fold?: true)
+       |> assign(pane: :review, bookmarks: MapSet.new(), unfolded: MapSet.new(), fold?: false)
        |> assign(:original, original(play))
        |> assign_pieces([])
        |> sync_rows()
@@ -116,7 +116,7 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
       too_long?: false,
       said: nil
     )
-    |> assign(bookmarks: MapSet.new(), unfolded: MapSet.new(), fold?: format == :unmarked)
+    |> assign(bookmarks: MapSet.new(), unfolded: MapSet.new(), fold?: false)
     |> assign_pieces(TextFromWord.read(format, paragraphs))
     |> push_event("text:keep", %{
       format: format,
@@ -184,7 +184,7 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
            open: nil,
            at: nil,
            said: nil,
-           fold?: format == :unmarked
+           fold?: false
          )
          |> assign(bookmarks: bookmarked(pieces, marks), unfolded: MapSet.new())
          |> assign_pieces(pieces)}

@@ -7,7 +7,8 @@ defmodule Playcode.Import.TextFromWord do
 
   A review can move the first heading, so what is front matter is worked out again after
   each. Words said aside in parentheses of their own, `(((…)))`, are an aside of `(…)`, as
-  `WordParser` reads them, and are written back `(( (…) ))`. Until it is imported the review lives in the browser (`KeptReview`).
+  `WordParser` reads them, and are written back `(( (…) ))`, the punctuation after them outside
+  the aside, on its verse. Until it is imported the review lives in the browser (`KeptReview`).
   """
 
   alias Playcode.Import.{LayoutGuesser, Piece, WordParser}
@@ -250,7 +251,13 @@ defmodule Playcode.Import.TextFromWord do
 
   defp with_tag(piece), do: "{#{Piece.tag(piece.kind)}}" <> words(piece)
 
-  defp words(%{aside: true, text: "(" <> _ = text}), do: "(( #{text} ))"
+  defp words(%{aside: true, text: "(" <> _ = text}) do
+    case Regex.run(~r/^(.*\))([.,;:!?–—]+)$/su, text, capture: :all_but_first) do
+      [said, punctuation] -> "(( #{said} ))#{punctuation}"
+      nil -> "(( #{text} ))"
+    end
+  end
+
   defp words(%{aside: true, text: text}), do: "((#{text}))"
   defp words(%{text: text}), do: text
 

@@ -27,7 +27,8 @@ defmodule Playcode.Import.LayoutGuesser do
   `<<…>>`. Without a bracket, a stage direction opens only with the verbs of entrance that are
   not everyday words ("Entre nous", "Sale el sol"). After "(Aparte)" the aside runs to a dash,
   or to the end of the paragraph; words in parentheses, not italic, that open or close the
-  line are spoken aside, and "(Aside words" may close lines later.
+  line are spoken aside, with the punctuation after them, and "(Aside words" may close lines
+  later.
 
   Across paragraphs: a stage direction wraps onto the next paragraph. A name alone on its
   line opens the speech on the next line of words; in a file that sets names so, words on the
@@ -78,6 +79,7 @@ defmodule Playcode.Import.LayoutGuesser do
   @open_parenthesis ~r/\(\s*[\p{Lu}¡¿][^()]*$/u
   @dash ~r/[–—]/u
   @parenthesis ~r/\([^()]*\)/u
+  @punctuation ~r/^[.,;:!?–—]+$/u
 
   def guess(paragraphs) do
     texts = Enum.map(paragraphs, &chars/1)
@@ -519,6 +521,11 @@ defmodule Playcode.Import.LayoutGuesser do
       aside? = chunk =~ ~r/^\(/u and (alone? or (edge? and chunk =~ ~r/^\(\s*[\p{Lu}¡¿]/u))
       {chunk, aside?}
     end)
+    |> Enum.map_reduce(false, fn {chunk, aside?}, after_aside? ->
+      aside? = aside? or (after_aside? and String.trim(chunk) =~ @punctuation)
+      {{chunk, aside?}, aside?}
+    end)
+    |> elem(0)
     |> Enum.chunk_by(&elem(&1, 1))
     |> Enum.map(fn [{_, aside?} | _] = group ->
       text = Enum.map_join(group, &elem(&1, 0))

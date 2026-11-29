@@ -106,14 +106,11 @@ defmodule PlaycodeWeb.Admin.PlayTextLiveTest do
     |> String.trim()
   end
 
-  # A run of a dozen lines with nothing to look at is folded; these tests look at such lines.
-  defp every_line(lv) do
+  # Every file starts unfolded; folding hides runs of a dozen lines with nothing to look at.
+  defp fold(lv) do
     lv |> element("#text-fold") |> render_click()
     lv
   end
-
-  # A premarked file starts unfolded; the same box folds it.
-  defp fold(lv), do: every_line(lv)
 
   defp paragraphs(lines) do
     for line <- lines,
@@ -555,9 +552,17 @@ defmodule PlaycodeWeb.Admin.PlayTextLiveTest do
   end
 
   describe "a file typed with no tags" do
+    test "starts with every line shown: a line the rules are sure of can still be wrong",
+         %{conn: conn, play: play} do
+      lv = conn |> open_page(play) |> drop_lines(@scene)
+
+      assert has_element?(lv, "#text-fold[checked]")
+      refute has_element?(lv, "#text-rows [data-fold]")
+    end
+
     test "is read by the rules, its doubts marked, and kept in the browser",
          %{conn: conn, play: play} do
-      lv = conn |> open_page(play) |> drop_lines(@scene) |> every_line()
+      lv = conn |> open_page(play) |> drop_lines(@scene)
 
       assert has_element?(lv, "#text-format", t("No tags: Playcode tagged it with its rules."))
       refute has_element?(lv, "#text-format button")
@@ -600,7 +605,7 @@ defmodule PlaycodeWeb.Admin.PlayTextLiveTest do
     end
 
     test "a piece without doubt opens too, and Close shuts it", %{conn: conn, play: play} do
-      lv = conn |> open_page(play) |> drop_lines(@scene) |> every_line()
+      lv = conn |> open_page(play) |> drop_lines(@scene)
 
       piece(lv, "So that of thus much") |> render_click()
       assert has_element?(lv, "#text-editor", t("verse"))
@@ -628,7 +633,7 @@ defmodule PlaycodeWeb.Admin.PlayTextLiveTest do
 
     test "each line shows its tag beside its words, a doubt with a question mark",
          %{conn: conn, play: play} do
-      lv = conn |> open_page(play) |> drop_lines(@scene) |> every_line()
+      lv = conn |> open_page(play) |> drop_lines(@scene)
 
       assert tag_of(lv, "MERCHANT") == "P"
       assert tag_of(lv, "So that of thus much") == "V"
@@ -694,6 +699,28 @@ defmodule PlaycodeWeb.Admin.PlayTextLiveTest do
       refute has_element?(public, ".verse-line .aside", @tush)
     end
 
+    test "punctuation after an aside in parentheses stays on the aside's verse",
+         %{conn: conn, play: play} do
+      aside = "(And that, too, at the urgence of some friends):"
+      lines = List.insert_at(@scene, 4, aside)
+      lv = conn |> open_page(play) |> drop_lines(lines)
+
+      texts =
+        lv
+        |> render()
+        |> LazyHTML.from_fragment()
+        |> LazyHTML.query("#text-rows [data-line] > span:last-child")
+        |> Enum.map(&(&1 |> LazyHTML.text() |> String.trim()))
+
+      refute ":" in texts
+      import_text(lv)
+
+      {:ok, public, _html} = live(conn, ~p"/plays/#{play.code}")
+      assert has_element?(public, ".verse-line .aside", "(And that, too")
+      assert has_element?(public, ".verse-line", "friends):")
+      refute has_element?(public, ".verse-line .aside", "friends):")
+    end
+
     test "a review kept in the browser comes back", %{conn: conn, play: play} do
       lv = open_page(conn, play)
       refute has_element?(lv, "#text-rows")
@@ -702,7 +729,6 @@ defmodule PlaycodeWeb.Admin.PlayTextLiveTest do
         %{"id" => 22, "text" => "I go.", "kind" => "pr", "aside" => false, "reviewed" => true}
       ])
 
-      every_line(lv)
       assert has_element?(lv, "#text-rows button", "So that of thus much")
       refute piece(lv, "I go.") |> render() =~ t("Doubt:")
       assert has_element?(lv, "#text-summary", n("1 doubt", "%{count} doubts", 1))
