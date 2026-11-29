@@ -956,7 +956,6 @@ defmodule Playcode.Export.StaticSite.Components do
           </li>
         </ul>
       </nav>
-      <.trailers of={@page.division} edition={@edition} />
     </section>
     """
   end
@@ -975,6 +974,7 @@ defmodule Playcode.Export.StaticSite.Components do
         <.elements of={@page.scene} edition={@edition} texts={@texts} />
         <.trailers of={@page.scene} edition={@edition} />
       </section>
+      <.el :for={trailer <- Edition.closing(@page)} el={trailer} edition={@edition} />
     </section>
     """
   end
