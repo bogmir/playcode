@@ -422,7 +422,16 @@ defmodule Playcode.Import.LayoutGuesser do
           else: roman_chunks(text)
 
       _ ->
-        roman_chunks(text)
+        exit_at_end(text)
+    end
+  end
+
+  defp exit_at_end(text) do
+    with [_, before, tail] <- Regex.run(~r/^(.*[.!?–—])\s*(\S.*)$/su, text),
+         true <- String.trim(tail) =~ @exit_tail do
+      roman_chunks(before) ++ [{:stage, String.trim(tail), true, :exit_after_stop}]
+    else
+      _ -> roman_chunks(text)
     end
   end
 

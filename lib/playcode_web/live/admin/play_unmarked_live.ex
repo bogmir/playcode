@@ -245,6 +245,9 @@ defmodule PlaycodeWeb.Admin.PlayUnmarkedLive do
 
   defp message(:exit_after_tab), do: gettext("an exit after a tab, at the end of the line")
 
+  defp message(:exit_after_stop),
+    do: gettext("an exit after the end of a sentence, at the end of the line")
+
   defp message(:after_tab),
     do: gettext("after a tab, at the end of the line: a stage direction?")
 
