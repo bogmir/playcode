@@ -1,34 +1,35 @@
-# Playcode brief 2026-11-28 (main @ 0599f9e)
+# Playcode daily brief 2026-11-29 (commit 0599f9e)
+
+Focus: none.
 
 ## 19 of 74 questions open ([preguntas](docs/stakeholder/preguntas.html))
-**5 easiest** (one fact or a pick from a list)
-- [q70](docs/stakeholder/preguntas.html#q70) Genders a character can have: three words (woman, man, X) to approve.
-- [q71](docs/stakeholder/preguntas.html#q71) Where readers see gender: tick boxes.
-- [q72](docs/stakeholder/preguntas.html#q72) Link a translation to its original's RoleCall chart: yes or no.
-- [q68](docs/stakeholder/preguntas.html#q68) The word before a cited number: one word.
-- [q7](docs/stakeholder/preguntas.html#q7) Show The Rover's 40 hidden stage directions: yes or no.
+**Easiest**
+- [q7](docs/stakeholder/preguntas.html#q7) Rover's 40 stage directions: show or hide, one yes/no
+- [q54](docs/stakeholder/preguntas.html#q54) English names of relation kinds: a list to correct
+- [q70](docs/stakeholder/preguntas.html#q70) Genders a character may have: pick from RoleCall's three or more
+- [q72](docs/stakeholder/preguntas.html#q72) Link translations to the original's RoleCall chart: yes/no
+- [q73](docs/stakeholder/preguntas.html#q73) Whose name follows "Edición digital para CANON 60": one fact
 
-**5 most important**
-- [q66](docs/stakeholder/preguntas.html#q66) 45 prologues on the wrong side in 33 plays: blocks backlog item C1.
-- [q69](docs/stakeholder/preguntas.html#q69) Renumber 16 hand-numbered plays: whole Numbering section waits.
-- [q53](docs/stakeholder/preguntas.html#q53) Which "version" plays are originals: blocks the Relations model, with q54-56.
-- [q28](docs/stakeholder/preguntas.html#q28) Show the original cast: decides the `characters.actor` round-trip gap.
-- [q50](docs/stakeholder/preguntas.html#q50) Edition layout of two lines and one stage direction: blocks the corpus-copy fix.
+**Most important**
+- [q66](docs/stakeholder/preguntas.html#q66) Prologues on the wrong side: 45 texts in 33 plays; the whole C1 backlog section waits on it
+- [q68](docs/stakeholder/preguntas.html#q68) Word before a cited number: the Numbering section waits on it
+- [q69](docs/stakeholder/preguntas.html#q69) Renumber 16 hand-numbered plays: same section
+- [q28](docs/stakeholder/preguntas.html#q28) Show the original cast: blocks the Round trip item and the "No" cells for cast
+- [q14](docs/stakeholder/preguntas.html#q14) Plays with no text / duplicate Pyrame et Thisbé: corpus-wide, decides what the site publishes
 
 ## Round trip
-- Verse/prose labels: 61 plays still carry `verso` in the corpus copies; waits on q23 (`Play.auto_form/2`).
-- Original cast (`characters.actor`) edited and exported but printed nowhere: q28.
-- Hamlet v. 2632 exports as three stage directions, the source has one; waits on q37.
-- `stage@n` (376) dropped on import; `sp@who` naming no cast role (2,508 in 29 plays) loses its character.
+- Verse/prose threshold (q23 follow-up): proposal applied, 61 dev plays "mixed"; corpus copies still say `verso`.
+- Original cast (q28): stored and exported, printed nowhere; the table's cast cells say No.
+- Cells short of yes: Revision history, Canon 60 source, cast, bibliography/places/performances (No in HTML/PDF/EPUB), HTML typed in text (Partly, 7 plays); Genre, text places, scene settings not imported.
 
-## Top 3 features (verified in code)
-1. **Log "mark complete/draft"** - `set_status` leaves no activity row, so nobody can say who published *El Adonis* on 2026-11-17. `play_detail_live.ex:63-68` calls `Catalogue.update_play_from_form/2` (`catalogue.ex:328`), which logs nothing. Fix: `LiveHelpers.log_activity` (used in `play_performances_live.ex`) after `{:ok, _}`.
-2. **Word importer reads XML with regexes** - `<w:t>` text split by `<w:tab/>` or `<w:br/>` is lost, and only five entities decode. `word_parser.ex:56-59`, `unescape_xml` at :28. Fix: parse with Saxy as `TeiParser` does.
-3. **Word import writes no activity log** - it replaces a play's whole text with no row, unlike the TEI import. `WordParser.import_content/2` has no `ActivityLog` call (grep empty). Fix: log it as the TEI import does.
+## Top 3 features (clear to implement, verified in code)
+1. **Word import writes no activity log** - `WordParser.import_content/2` (`lib/playcode/import/word_parser.ex:758`) has no `ActivityLog` call, unlike the other importers (`bibliography.ex:169`). Fix: log one row per import.
+2. **Word importer reads document.xml with regexes** - `word_parser.ex:56-59` (`Regex.scan` on `<w:p>`/`<w:t>`) loses text split by `<w:tab/>`/`<w:br/>`; `unescape_xml` (`:28`) lacks numeric entities. Fix: parse with Saxy.
+3. **Import page writes each file twice** - `lib/playcode_web/live/admin/import_live.ex:93` calls `preview_import(path)` whose `numbering/1` (`tei_import.ex:183`) writes the file in a rolled-back transaction (4.2 s vs 4.1 s). Fix: `numbering: false` there / show the rule after import.
 
-Candidates skipped: "aside in a stage" refusal (`element.ex:314-327`) is real, but the fix is not stated beyond "the test should not see a marker inside `<<…>>`"; the first Next items wait on UV or on a choice. Stale in backlog: none found.
+Stale in backlog: none found among the candidates checked.
 
 ## Speed win
-- `lib/playcode/catalogue.ex:563` (`preload_record/1`): load only visible characters (`where: not c.is_hidden`) and drop the `not c.is_hidden` filter at `static_site/records.ex:111`.
-- Faster: the catalogue rebuild stops loading hidden characters for 400+ plays. The gain is small (one query, fewer rows), so measure rows loaded and `Records.entries/2` time on dev.
-- Risk: low, but other `preload_record` callers must not need hidden characters. Searched: statistics (`statistics.ex:31-70`) already cached by `content_version`; the catalogue's repeated reads (`static_site.ex:166,517`) were measured and rejected (`docs/static-site-improvements.md:197`). No bigger win found within the read budget.
+- `lib/playcode_web/live/admin/import_live.ex:93`: pass `numbering: false` (`tei_import.ex:181`) to the preview when the page does not print the numbering rule.
+- Faster: halves the work of an admin import (a 4 s preview per file, so ~4 s saved per file; a 37-file batch saves ~2.5 min on a shared CPU). Measure: time `start_or_confirm` on a batch in dev.
+- Risk: low; the preview's other fields (existing, bibliography, split verses) do not depend on numbering. Differs from yesterday's catalogue item.
