@@ -11,10 +11,14 @@ defmodule Playcode.Import.BibliographyTest do
 
   @dump "test/fixtures/filemaker/ctce_dades"
 
-  setup do
+  setup_all do
+    {:ok, data} = Bibliography.load(@dump)
+    %{data: data}
+  end
+
+  setup %{data: data} do
     hamlet = play_fixture(%{"code" => "EMOTHE0010_Hamlet"})
     antony = play_fixture(%{"code" => "EMOTHE0038_AntonyAndCleopatra"})
-    {:ok, data} = Bibliography.load(@dump)
 
     %{plan: Bibliography.plan(data, [hamlet, antony]), hamlet: hamlet, antony: antony}
   end

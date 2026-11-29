@@ -19,6 +19,9 @@ defmodule PlaycodeWeb.ConnCase do
 
   using do
     quote do
+      # A test runs once: Erlang's optimiser took half of the time a test module compiles in.
+      @compile :no_ssa_opt
+
       # The default endpoint for testing
       @endpoint PlaycodeWeb.Endpoint
 

@@ -15,7 +15,11 @@ config :playcode, Playcode.Repo,
   # Production's (config/runtime.exs). A TEI import is one transaction, and the timeout
   # covers the Elixir work inside it too: a big play sharing the CPU with the rest of the
   # suite passed the default 15 s.
-  timeout: 60_000
+  timeout: 60_000,
+  # A test's processes share its one connection, and parallel preloads queue for it: with
+  # the CPU busy, a wait passed the default 50 ms and the request was dropped.
+  queue_target: 5_000,
+  queue_interval: 10_000
 
 # We don't run a server during test. If one is required,
 # you can enable the server option below.
@@ -66,10 +70,14 @@ config :phoenix,
 # Pin ADMIN_EMAILS empty so a stray environment variable cannot alter tests
 config :playcode, admin_emails: []
 
+# What the tests write to disk stays in this checkout: two checkouts running the suite at
+# once shared the system's temporary directory, and each deleted the other's site.
+test_tmp = Path.expand("../tmp/test#{System.get_env("MIX_TEST_PARTITION")}", __DIR__)
+
 # No Chrome in test: PDFs come from a stub, are kept apart from the developer's, and a
 # render counts as long once it has taken half a second.
 config :playcode, :pdf_renderer, Playcode.PdfRendererStub
-config :playcode, :pdf_cache_dir, Path.join(System.tmp_dir!(), "playcode-test-pdf")
+config :playcode, :pdf_cache_dir, Path.join(test_tmp, "pdf")
 config :playcode, :pdf_wait, 500
 
 # The async tests download PDFs at once through the one PdfCache, so one render at a time
@@ -78,7 +86,7 @@ config :playcode, :pdf_wait, 500
 config :playcode, :pdf_max_renders, 24
 
 # The export page builds here, never into the developer's own _site/
-config :playcode, :static_site_dir, Path.join(System.tmp_dir!(), "playcode-test-site")
+config :playcode, :static_site_dir, Path.join(test_tmp, "site")
 
 # The publish server Deploy calls is a Req.Test stub in test.
 config :playcode, :static_site_publish_req, plug: {Req.Test, Playcode.Export.StaticSite.Deployer}

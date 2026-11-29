@@ -20,11 +20,15 @@ defmodule Playcode.Import.PerformancesTest do
   # The versions the sample holds; 83 stays out, for the version we do not hold.
   @held ~w(0010 0038 0209 0274 0304 0309 0313 0373 0379 0420 0472 0491 0644 0671 0675 0714)
 
+  setup_all do
+    {:ok, data} = Import.load(@dump)
+    %{data: data}
+  end
+
   setup do
     plays = for code <- @held, do: play_fixture(%{"code" => "EMOTHE#{code}_Play"})
 
-    {:ok, data} = Import.load(@dump)
-    %{plays: plays, data: data}
+    %{plays: plays}
   end
 
   defp plan(%{plays: plays, data: data}), do: Import.plan(data, plays)
