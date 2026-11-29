@@ -412,11 +412,14 @@ defmodule PlaycodeWeb.Admin.PlayTextLiveTest do
                t("The browser could not keep this review: reloading the page would lose it.")
     end
 
+    # The new text used to replace the review at once; since 2026-11-29 it waits for a yes
+    # while the review holds a bookmark or a reviewed piece ("a second text").
     test "a new text starts with no bookmarks", %{conn: conn, play: play} do
       lv = conn |> open_page(play) |> paste("{e}Escena 1\n{p}FEBO {v}Uno.")
       lv |> element("#row-2 button[aria-label='#{t("Bookmark")}']") |> render_click()
 
       paste(lv, "{e}Escena 1\n{p}RICARDO {v}Otro.")
+      lv |> element("#text-waiting button", t("Replace the review")) |> render_click()
 
       assert_push_event(lv, "text:keep", %{corrections: [], bookmarks: []})
     end
@@ -843,6 +846,78 @@ defmodule PlaycodeWeb.Admin.PlayTextLiveTest do
     test "is offered only for a play that names its original", %{conn: conn, play: play} do
       lv = conn |> open_page(play) |> paste("{e}Escena 1\n{p}FEBO {v}Uno.")
       refute has_element?(lv, "#text-panes button", "Original")
+    end
+  end
+
+  describe "a second text" do
+    @first "{e}Escena 1\n{p}FEBO {v}Uno.\n{v}Dos."
+    @second "{e}Escena 1\n{p}RICARDO {v}Otro."
+
+    defp with_a_bookmark(lv) do
+      lv |> element("#row-2 button[aria-label='#{t("Bookmark")}']") |> render_click()
+      lv
+    end
+
+    test "waits while the review holds work, saying what would be lost",
+         %{conn: conn, play: play} do
+      lv = conn |> open_page(play) |> paste(@first)
+      render_hook(lv, "open", %{"id" => 2})
+      lv |> element("#text-fine") |> render_click()
+      lv |> with_a_bookmark() |> paste(@second)
+
+      waiting = lv |> element("#text-waiting") |> render()
+      assert waiting =~ t("The pasted text")
+      assert waiting =~ n("1 reviewed piece", "%{count} reviewed pieces", 1)
+      assert waiting =~ n("1 bookmark", "%{count} bookmarks", 1)
+      assert has_element?(piece(lv, "Uno."))
+      refute has_element?(piece(lv, "Otro."))
+    end
+
+    test "waits for a reviewed piece alone, with no bookmark", %{conn: conn, play: play} do
+      lv = conn |> open_page(play) |> paste(@first)
+      render_hook(lv, "open", %{"id" => 2})
+      lv |> element("#text-fine") |> render_click()
+
+      paste(lv, @second)
+
+      assert has_element?(lv, "#text-waiting")
+    end
+
+    test "is dropped when the researcher keeps reviewing", %{conn: conn, play: play} do
+      lv = conn |> open_page(play) |> paste(@first) |> with_a_bookmark() |> paste(@second)
+
+      lv |> element("#text-waiting button", t("Keep reviewing")) |> render_click()
+
+      refute has_element?(lv, "#text-waiting")
+      assert has_element?(piece(lv, "Uno."))
+      assert has_element?(lv, "#row-2 button[aria-pressed=true]")
+    end
+
+    test "replaces the review when the researcher says so", %{conn: conn, play: play} do
+      lv = conn |> open_page(play) |> paste(@first) |> with_a_bookmark() |> paste(@second)
+
+      lv |> element("#text-waiting button", t("Replace the review")) |> render_click()
+
+      refute has_element?(lv, "#text-waiting")
+      assert has_element?(piece(lv, "Otro."))
+      refute has_element?(piece(lv, "Uno."))
+    end
+
+    test "from a .docx waits under the file's name", %{conn: conn, play: play} do
+      lv = conn |> open_page(play) |> paste(@first) |> with_a_bookmark()
+
+      drop(lv, docx(["{e}Escena 1", "{p}RICARDO {v}Otro."]), "revisado.docx")
+
+      assert has_element?(lv, "#text-waiting", "revisado.docx")
+      assert has_element?(piece(lv, "Uno."))
+    end
+
+    test "replaces at once a review with nothing reviewed or bookmarked",
+         %{conn: conn, play: play} do
+      lv = conn |> open_page(play) |> paste(@first) |> paste(@second)
+
+      refute has_element?(lv, "#text-waiting")
+      assert has_element?(piece(lv, "Otro."))
     end
   end
 
