@@ -216,6 +216,16 @@ defmodule Playcode.Import.WordDraftTest do
              ]
   end
 
+  test "the summary counts a speaker's speeches under one name, whatever the case typed" do
+    draft =
+      draft!(
+        ["{e}Escena 1", "{p}FEBO {v}Uno.", "{p}Febo {v}Dos.", "{p}ANA {v}Tres."],
+        play_fixture()
+      )
+
+    assert draft.summary.speakers == [{"FEBO", 2}, {"ANA", 1}]
+  end
+
   test "the summary's acts leave out the prologue, the induction and the epilogue" do
     draft = draft!(file_paragraphs(@bartholomew), play_fixture())
     assert %{acts: 5, scenes: 30} = draft.summary

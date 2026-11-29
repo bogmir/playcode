@@ -371,6 +371,19 @@ defmodule Playcode.Import.WordParserTest do
                ["##{ids["FEBO"]}", "##{ids["RICARDO"]}"]
     end
 
+    # Decided 2026-11-29: the corpus's files write one speaker in two cases (KENT and Kent
+    # in Le Roi Lear), never two speakers.
+    test "a name tagged {p} in another case is the same character, each speech as typed" do
+      xml =
+        import_word(["{e}Escena 1", "{p}FEBO {v}Uno.", "{p}Febo {v}Dos.", "{p}[febo] {v}Tres."])
+
+      assert [{%{"xml:id" => id}, "FEBO"}] = xml_elements(xml, "role")
+      assert xml_texts(xml, "speaker") == ["FEBO", "Febo", "[febo]"]
+
+      assert for({attrs, _} <- xml_elements(xml, "sp"), do: attrs["who"]) ==
+               List.duplicate("##{id}", 3)
+    end
+
     # A character's xml:id is what every <sp who> cites. It keeps the name's letters
     # without their accents and puts a leading number last, as the corpus's editors do
     # ("1º Senatore" is senatore_1): an XML id may not start with a digit. A name with

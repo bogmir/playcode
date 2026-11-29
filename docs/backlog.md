@@ -27,7 +27,6 @@ done, dead or only a note of what was measured does not stay here: `docs/history
 - [ ] **"NAME, *direction*" on one line** - a speaker's name followed by a direction in italics on its line is read as a stage direction (`:name_with_text`, the cast list of The Jew of Malta); kept out of stage 1 so that Saint Genest stays a file the rules were not fitted to
 - [ ] **A second .docx drop replaces the edited text without asking** - the review kept in the browser is overwritten by the new file's; a confirm, or a word of what is lost, before it
 - [ ] **Joining prose is not warned of** - an untagged paragraph that reads as nothing else is joined onto the prose before it silently; a design choice, revisit if the review log shows wrong joins
-- [ ] **"Febo" and "FEBO", both tagged `{p}`, make two characters** - only a name mended from words takes the first spelling; tagged names are kept as typed
 
 ## Round trip (2026-10-11)
 
