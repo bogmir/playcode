@@ -726,6 +726,23 @@ defmodule PlaycodeWeb.Admin.PlayTextLiveTest do
     refute has_element?(lv, "#text-rows")
   end
 
+  test "a .docx that declares its text smaller than it unpacks is refused all the same",
+       %{conn: conn, play: play} do
+    path = docx_body(String.duplicate("<w:p/>", 9_000_000))
+    File.write!(path, path |> File.read!() |> declaring_size(1_000))
+    lv = conn |> open_page(play) |> drop(path)
+
+    assert render(lv) =~ t("The text in this .docx is too large to read.")
+    refute has_element?(lv, "#text-rows")
+  end
+
+  # The size of the one entry, in the zip's central directory: 24 bytes into its record.
+  defp declaring_size(zip, size) do
+    {at, _length} = zip |> :binary.matches("PK\x01\x02") |> List.last()
+    <<before::binary-size(at + 24), _declared::32, rest::binary>> = zip
+    <<before::binary, size::little-32, rest::binary>>
+  end
+
   test "the .docx is dropped on a zone named in the page's language", %{conn: conn, play: play} do
     lv = open_page(conn, play)
     assert has_element?(lv, "#text-upload label", t("Drop or choose the .docx"))

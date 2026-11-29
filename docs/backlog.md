@@ -29,7 +29,6 @@ done, dead or only a note of what was measured does not stay here: `docs/history
 - [ ] **An act split into scene pages prints its trailer before its scenes** (before the merge) - the static site's act page (`Edition.page_divisions`, `split: true`) holds the act's trailers and comes before the scene pages
 - [ ] **Joining prose is not warned of** - an untagged paragraph that reads as nothing else is joined onto the prose before it silently; a design choice, revisit if the review log shows wrong joins
 - [ ] **"Febo" and "FEBO", both tagged `{p}`, make two characters** - only a name mended from words takes the first spelling; tagged names are kept as typed
-- [ ] **The .docx size check trusts the size the file declares** - `Import.Docx` reads the central directory; a forged size still inflates in full. A streamed inflate with a cap would not trust it
 
 ## Round trip (2026-10-11)
 
