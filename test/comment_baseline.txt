@@ -106,7 +106,8 @@ lib/playcode_web/live/admin/play_notes_live.ex 11
 lib/playcode_web/live/admin/play_performances_live.ex 62
 lib/playcode_web/live/admin/play_places_live.ex 14
 lib/playcode_web/live/admin/play_sources_live.ex 3
-lib/playcode_web/live/admin/play_text_live.ex 2
+lib/playcode_web/live/admin/play_text_live.ex 4
+lib/playcode_web/live/admin/play_text_row.ex 2
 lib/playcode_web/live/admin/play_witnesses_live.ex 4
 lib/playcode_web/live/admin/user_list_live.ex 6
 lib/playcode_web/live/play_comparison.ex 2

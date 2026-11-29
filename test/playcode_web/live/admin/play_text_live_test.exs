@@ -89,6 +89,12 @@ defmodule PlaycodeWeb.Admin.PlayTextLiveTest do
 
   defp piece(lv, text), do: element(lv, "#text-rows button", text)
 
+  # A choice shows at once; the play it makes follows from an async task.
+  defp choose(lv, kind) do
+    lv |> element("#text-editor button", kind) |> render_click()
+    render_async(lv)
+  end
+
   defp tag_of(lv, text) do
     lv
     |> render()
@@ -210,6 +216,7 @@ defmodule PlaycodeWeb.Admin.PlayTextLiveTest do
              )
 
       lv |> element("#text-fix") |> render_click()
+      render_async(lv)
       refute has_element?(lv, "#text-rows [data-warning]")
     end
 
@@ -365,9 +372,9 @@ defmodule PlaycodeWeb.Admin.PlayTextLiveTest do
       assert numbered?(lv, 5, "3")
 
       piece(lv, "Uno,") |> render_click()
-      lv |> element("#text-editor button", t("initial part")) |> render_click()
+      choose(lv, t("initial part"))
       piece(lv, "dos.") |> render_click()
-      lv |> element("#text-editor button", t("final part")) |> render_click()
+      choose(lv, t("final part"))
 
       assert numbered?(lv, 5, "2")
     end
@@ -404,7 +411,7 @@ defmodule PlaycodeWeb.Admin.PlayTextLiveTest do
       lv |> element("#text-goto button", "I.2") |> render_click()
       assert has_element?(lv, "#text-editor code", "{e}Escena 2")
 
-      lv |> element("#text-editor button", t("verse")) |> render_click()
+      choose(lv, t("verse"))
       assert chips(lv) == ["Prólogo", "I", "I.1 1", "II", "II.1"]
     end
 
@@ -486,6 +493,16 @@ defmodule PlaycodeWeb.Admin.PlayTextLiveTest do
       |> render_click()
 
       assert has_element?(row(lv, "Verso 5"))
+    end
+
+    test "a line just reviewed stays in view, so a review does not fold the play again",
+         %{conn: conn, play: play} do
+      lv = conn |> open_page(play) |> paste(Enum.join(@long, "\n")) |> fold()
+
+      lv |> element("#text-next") |> render_click()
+      choose(lv, t("verse"))
+
+      assert has_element?(piece(lv, "Sin marca"))
     end
 
     test "a bookmarked line is not folded, and every line can be shown",
@@ -572,7 +589,7 @@ defmodule PlaycodeWeb.Admin.PlayTextLiveTest do
       lv |> element("#text-next") |> render_click()
       assert has_element?(lv, "#text-editor code", @tush)
 
-      lv |> element("#text-editor button", t("prose")) |> render_click()
+      choose(lv, t("prose"))
 
       assert has_element?(lv, "#text-editor code", "I go.")
       assert has_element?(lv, "#text-summary", n("1 doubt", "%{count} doubts", 1))
@@ -592,12 +609,12 @@ defmodule PlaycodeWeb.Admin.PlayTextLiveTest do
       assert tag_of(lv, @tush) == "?TI"
     end
 
-    test "a choice says what it changed, and how many verse numbers moved",
+    test "a choice says what it changed, and how many line numbers moved",
          %{conn: conn, play: play} do
       lv = conn |> open_page(play) |> paste("{e}Escena 1\n{p}FEBO {v}Uno.\n{v}Dos.\n{v}Tres.")
 
       piece(lv, "Uno.") |> render_click()
-      lv |> element("#text-editor button", t("prose")) |> render_click()
+      choose(lv, t("prose"))
 
       assert tag_of(lv, "Uno.") == "PR"
 
@@ -610,8 +627,13 @@ defmodule PlaycodeWeb.Admin.PlayTextLiveTest do
       assert has_element?(
                lv,
                "#text-said",
-               n("1 verse number changed.", "%{count} verse numbers changed.", 2)
+               n("1 line number changed.", "%{count} line numbers changed.", 2)
              )
+
+      assert has_element?(lv, "#text-rows [data-reading] [data-number]", ~r/^\s*1\s*$/)
+      assert has_element?(lv, "#text-rows [data-changed]", "Dos.")
+      assert has_element?(lv, "#text-rows [data-changed]", "Uno.")
+      refute has_element?(lv, "#text-rows [data-changed]", "FEBO")
     end
 
     test "It is fine confirms the proposal", %{conn: conn, play: play} do
@@ -630,6 +652,7 @@ defmodule PlaycodeWeb.Admin.PlayTextLiveTest do
 
       piece(lv, "Go tell 'em") |> render_click()
       lv |> element("#text-aside") |> render_click()
+      render_async(lv)
       import_text(lv)
 
       {:ok, public, _html} = live(conn, ~p"/plays/#{play.code}")
@@ -688,7 +711,7 @@ defmodule PlaycodeWeb.Admin.PlayTextLiveTest do
     test "is imported with its review logged", %{conn: conn, play: play} do
       lv = conn |> open_page(play) |> drop_lines(@scene)
       lv |> element("#text-next") |> render_click()
-      lv |> element("#text-editor button", t("prose")) |> render_click()
+      choose(lv, t("prose"))
 
       import_text(lv)
       assert_redirect(lv, ~p"/admin/plays/#{play.id}")

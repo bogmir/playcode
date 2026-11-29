@@ -1,11 +1,11 @@
 defmodule PlaycodeWeb.Admin.PlayTextRow do
   @moduledoc """
   One row of the Text from Word page (`PlayTextLive`): the bookmark, the piece, its
-  reading view and, when it is open, the editor. A component of its own, so a review
-  re-renders only the rows it changes; its events go to the page.
+  reading view and, when it is open, the editor. The page streams the rows and sends one
+  again only when what it shows changed; its events go to the page.
   """
 
-  use PlaycodeWeb, :live_component
+  use PlaycodeWeb, :html
 
   import PlaycodeWeb.Components.PlayText, only: [inline_content: 1]
 
@@ -232,7 +232,7 @@ defmodule PlaycodeWeb.Admin.PlayTextRow do
         data-tag
         title={kind_label(@piece.kind)}
         class={[
-          "w-9 shrink-0 rounded border text-center font-mono text-[11px] leading-[18px]",
+          "w-10 shrink-0 rounded border text-center font-mono text-xs leading-5",
           tag_class(@piece.kind, @doubt)
         ]}
       >
@@ -353,13 +353,27 @@ defmodule PlaycodeWeb.Admin.PlayTextRow do
     end
   end
 
-  @impl true
-  def mount(socket), do: {:ok, assign(socket, :open, nil)}
+  attr :piece, :map, required: true
+  attr :pane, :atom, required: true
+  attr :bookmarked, :boolean, required: true
+  attr :doubt, :boolean, required: true
+  attr :original, :map, default: nil
+  attr :warning, :boolean, required: true
+  attr :warnings, :list, required: true
+  attr :errors, :list, required: true
+  attr :number, :integer, default: nil
+  attr :lead, :map, default: nil
+  attr :open, :map, default: nil, doc: "the editor's runs and initial, when the row is open"
+  attr :changed, :integer, default: nil, doc: "the review that last changed the row"
 
-  @impl true
-  def render(assigns) do
+  def row(assigns) do
     ~H"""
-    <div id={"row-#{@piece.id}"} class="contents">
+    <%!-- A grid per row, skipped off screen: in one grid of the whole play (5,000 cells for
+    The Jew of Malta) every change the page made cost 200 ms of layout. --%>
+    <div
+      id={"row-#{@piece.id}"}
+      class="grid grid-cols-[1.5rem_minmax(0,1fr)] [contain-intrinsic-size:auto_1.75rem] [content-visibility:auto] lg:grid-cols-[1.5rem_minmax(0,1fr)_minmax(0,1fr)]"
+    >
       <button
         type="button"
         phx-click="bookmark"
@@ -373,10 +387,14 @@ defmodule PlaycodeWeb.Admin.PlayTextRow do
       >
         ★
       </button>
-      <div class={[
-        "min-w-0 lg:border-r lg:border-base-300 lg:pr-2",
-        @pane != :review && "max-lg:hidden"
-      ]}>
+      <div
+        data-changed={@changed}
+        class={[
+          "min-w-0 lg:border-r lg:border-base-300 lg:pr-2",
+          @pane != :review && "max-lg:hidden",
+          changed_class(@changed)
+        ]}
+      >
         <.piece
           piece={@piece}
           open={@open != nil}
@@ -395,7 +413,12 @@ defmodule PlaycodeWeb.Admin.PlayTextRow do
       <div
         :if={@pane != :original}
         data-reading
-        class={["play-text min-w-0 pl-3 text-base", @pane == :review && "max-lg:hidden"]}
+        data-changed={@changed}
+        class={[
+          "play-text min-w-0 pl-3 text-base",
+          @pane == :review && "max-lg:hidden",
+          changed_class(@changed)
+        ]}
       >
         <.reading
           piece={@piece}
@@ -416,6 +439,10 @@ defmodule PlaycodeWeb.Admin.PlayTextRow do
     </div>
     """
   end
+
+  # Two names for one animation: a row changed twice in a row changes class, so it flashes again.
+  defp changed_class(nil), do: nil
+  defp changed_class(review), do: "row-changed-#{rem(review, 2)}"
 
   attr :item, :map, required: true
 

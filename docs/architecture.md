@@ -112,7 +112,7 @@ lib/
     │       ├── play_form_live.ex     # Admin: /admin/plays/new|:id/edit
     │       ├── play_detail_live.ex   # Admin: /admin/plays/:id - detail + exports
     │       ├── play_text_live.ex     # Admin: /admin/plays/:id/text - Text from Word: a .docx or pasted text as pieces, reviewed and imported
-    │       ├── play_text_row.ex      # Its rows, one LiveComponent each: the piece, the Reading view or Original cell, the editor
+    │       ├── play_text_row.ex      # One row, streamed by the page: the piece with its tag, the Reading view or Original cell, the editor
     │       ├── import_live.ex        # Admin: /admin/plays/import - TEI file import
     │       ├── activity_log_live.ex  # Admin: /admin/activity-log - activity audit log
     │       ├── export_site_live.ex   # Admin: /admin/export - static site generation UI
