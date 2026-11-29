@@ -21,10 +21,10 @@ export function keyAction(event, open) {
 
 // Rows off screen are drawn at an estimated height (content-visibility), so one scroll to a
 // far line lands where the line was before the rows on the way took their real height.
-export function scrollUntilStill(el, nextFrame = requestAnimationFrame, frames = 20) {
+export function scrollUntilStill(el, nextFrame = requestAnimationFrame, frames = 20, scroll = (el) => el.scrollIntoView({block: "nearest"})) {
   let last = null
   const step = (left, still) => {
-    el.scrollIntoView({block: "nearest"})
+    scroll(el)
     const top = el.getBoundingClientRect().top
     still = top === last ? still + 1 : 0
     if (still === 3 || left === 0) return
@@ -35,6 +35,14 @@ export function scrollUntilStill(el, nextFrame = requestAnimationFrame, frames =
 }
 
 // The page keeps one #text-editor and moves it from row to row, so a jump is an update.
+// A heading to the top of the rows' box, scrolling the box alone: scrolling the page too put
+// the bar under the admin header.
+export function toTop(row) {
+  const box = row.closest("#text-rows")
+  box.scrollIntoView({block: "nearest"})
+  box.scrollTop += row.getBoundingClientRect().top - box.getBoundingClientRect().top
+}
+
 export const TextEditor = {
   mounted() { this.show() },
   updated() { this.show() },
@@ -69,6 +77,10 @@ export const TextReview = {
     else if (old?.paste) this.pushEvent("paste", {text: old.paste})
     this.handleEvent("text:keep", (kept) => this.keep(kept))
     this.handleEvent("text:clear", () => stored(() => localStorage.removeItem(this.key)))
+    this.el.addEventListener("click", (event) => {
+      const row = document.getElementById(event.target.closest("[data-goto]")?.dataset.goto)
+      if (row) scrollUntilStill(row, requestAnimationFrame, 20, toTop)
+    })
     this.onKey = (event) => this.keydown(event)
     document.addEventListener("keydown", this.onKey)
   },

@@ -927,8 +927,7 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
               <button
                 :for={{heading, label, count} <- @chips}
                 type="button"
-                phx-click="open"
-                phx-value-id={heading.id}
+                data-goto={"row-#{heading.id}"}
                 class="badge badge-outline badge-sm cursor-pointer whitespace-nowrap"
               >
                 {label}
