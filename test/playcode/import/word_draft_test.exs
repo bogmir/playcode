@@ -1,12 +1,15 @@
 defmodule Playcode.Import.WordDraftTest do
   @moduledoc """
   The draft of a premarked text, `WordParser.draft/2`: the play as the Word import would
-  store it, built in memory for the premarked page's preview. The import inserts exactly
+  store it, built in memory for Text from Word's preview. The import inserts exactly
   these rows, so the draft is compared with what the import then stored.
   """
   use Playcode.DataCase, async: true
 
   import Playcode.TestFixtures
+
+  import Playcode.ImportHelpers,
+    only: [export_tei: 1, in_order?: 2, xml_elements: 2, xml_texts: 2, xml_texts: 3]
 
   alias Playcode.{Catalogue, Outline, PlayContent}
   alias Playcode.Catalogue.Paratext
@@ -28,8 +31,7 @@ defmodule Playcode.Import.WordDraftTest do
     draft
   end
 
-  defp assert_draft_is_stored(paragraphs) do
-    play = play_fixture()
+  defp assert_draft_is_stored(paragraphs, play \\ play_fixture()) do
     draft = draft!(paragraphs, play)
     assert {:ok, _} = WordParser.import_content(play.id, paragraphs)
 
@@ -219,8 +221,8 @@ defmodule Playcode.Import.WordDraftTest do
     assert %{acts: 5, scenes: 30} = draft.summary
   end
 
-  # The premarked page re-drafts on every edit; rows keeping their ids is what lets it send
-  # only the rows that changed.
+  # A row's id comes from its play and its paragraph's place, not from its text. The
+  # premarked page, which sent only the rows an edit changed, relied on it; no page does now.
   test "an edit to one paragraph leaves the other rows' ids as they were" do
     play = play_fixture()
     paragraphs = file_paragraphs(@ejercicio)
@@ -271,68 +273,73 @@ defmodule Playcode.Import.WordDraftTest do
     assert draft.lines[dos.id] == 3
   end
 
+  # What the text became is read from the play's TEI, once the draft is known to be what
+  # the import stored.
   describe "what the import mends" do
-    defp spoken(draft) do
-      for {type, content, _n, _part, label, _aside, _continues, _position, _speakers} <-
-            rows(draft.divisions),
-          type in ~w(speech prose verse_line),
-          do: if(type == "speech", do: {:speech, label}, else: content)
+    defp mended(paragraphs) do
+      play = play_fixture()
+      draft = assert_draft_is_stored(paragraphs, play)
+      {export_tei(play), Enum.map(draft.warnings, &{&1.line, &1.kind})}
     end
 
-    defp mended(paragraphs) do
-      draft = assert_draft_is_stored(paragraphs)
-      {spoken(draft), Enum.map(draft.warnings, &{&1.line, &1.kind})}
+    defp speeches(xml), do: xml_texts(xml, "sp")
+
+    # Each aside's words and its place in its aside: seg1 opens one, seg2 goes on with it.
+    defp asides(xml) do
+      for {attrs, words} <- xml_elements(xml, "seg"),
+          do: {words, attrs["xml:id"] |> String.split("-") |> List.last()}
     end
 
     test "an untagged paragraph after prose in a speech is the rest of that prose" do
-      assert mended(["{e}Escena 1", "{p}FEBO {pr}Uno, que", "llega tarde.", "más."]) ==
-               {[{:speech, "FEBO"}, "Uno, que llega tarde. más."], []}
+      {xml, warnings} = mended(["{e}Escena 1", "{p}FEBO {pr}Uno, que", "llega tarde.", "más."])
+
+      assert xml_texts(xml, "p", within: "sp") == ["Uno, que llega tarde. más."]
+      assert warnings == []
     end
 
     test "an untagged act heading after prose opens its act" do
-      paragraphs = [
-        "JORNADA PRIMERA",
-        "{e}Escena 1",
-        "{p}JUAN {pr}Hablo en prosa.",
-        "JORNADA SEGUNDA",
-        "{e}Escena 1",
-        "{p}PEDRO {pr}Y yo."
-      ]
+      {xml, _warnings} =
+        mended([
+          "JORNADA PRIMERA",
+          "{e}Escena 1",
+          "{p}JUAN {pr}Hablo en prosa.",
+          "JORNADA SEGUNDA",
+          "{e}Escena 1",
+          "{p}PEDRO {pr}Y yo."
+        ])
 
-      draft = assert_draft_is_stored(paragraphs)
-      assert ["JORNADA PRIMERA", "JORNADA SEGUNDA"] -- Enum.map(draft.divisions, & &1.title) == []
+      assert xml_texts(xml, "head", within: "body") ==
+               ["JORNADA PRIMERA", "Escena 1", "JORNADA SEGUNDA", "Escena 1"]
     end
 
     test "an aside cut by such a paragraph break closes" do
-      assert {_spoken, []} =
+      assert {_xml, []} =
                mended(["{e}Escena 1", "{p}FEBO {pr}Hola ((aparte que", "sigue)) y fin."])
     end
 
     test "a speaker's name under another tag, before the speech's own, is the speaker" do
-      assert mended([
-               "{e}Escena 1",
-               "{p}MOONCALF {pr}Uno.",
-               "{pr} MOONCALF {pr}Dos.",
-               "{R} MOONCALF {v}Tres."
-             ]) ==
-               {[
-                  {:speech, "MOONCALF"},
-                  "Uno.",
-                  {:speech, "MOONCALF"},
-                  "Dos.",
-                  {:speech, "MOONCALF"},
-                  "Tres."
-                ], []}
+      {xml, warnings} =
+        mended([
+          "{e}Escena 1",
+          "{p}MOONCALF {pr}Uno.",
+          "{pr} MOONCALF {pr}Dos.",
+          "{R} MOONCALF {v}Tres."
+        ])
+
+      assert speeches(xml) == ["MOONCALF Uno.", "MOONCALF Dos.", "MOONCALF Tres."]
+      assert warnings == []
     end
 
     test "a tag with spaces inside its braces, and a speaker's name in braces" do
-      assert mended(["{e}Escena 1", "{p}COKES {PR }Uno.", "{p} {COKES}{pr}Dos."]) ==
-               {[{:speech, "COKES"}, "Uno.", {:speech, "COKES"}, "Dos."], []}
+      {xml, warnings} = mended(["{e}Escena 1", "{p}COKES {PR }Uno.", "{p} {COKES}{pr}Dos."])
+
+      assert speeches(xml) == ["COKES Uno.", "COKES Dos."]
+      assert warnings == []
     end
 
     test "an aside a paragraph break cuts is one aside, across a stage direction too" do
-      draft =
-        assert_draft_is_stored([
+      {xml, warnings} =
+        mended([
           "{e}Escena 1",
           "{p}FEBO {pr}Hola ((aparte",
           "{pr}que sigue)) y fin.",
@@ -341,26 +348,19 @@ defmodule Playcode.Import.WordDraftTest do
           "{p}BRISTLE {pr}Dos."
         ])
 
-      assert draft.warnings == []
+      assert warnings == []
+      assert asides(xml) == [{"aparte", "seg1"}, {"que sigue", "seg2"}, {"Uno.", "seg1"}]
 
-      asides =
-        for {_type, content, _n, _part, _label, true, continues, _position, _speakers} <-
-              rows(draft.divisions),
-            do: {content, continues}
+      assert xml_texts(xml, "p", within: "sp") ==
+               ["Hola aparte", "que sigue y fin.", "Uno.", "Dos."]
 
-      assert asides == [
-               {"Hola <aside>aparte</aside>", false},
-               {"<aside>que sigue</aside> y fin.", true},
-               {"<aside>Uno.</aside>", false}
-             ]
-
-      assert "Se mueve." in Enum.map(rows(draft.divisions), &elem(&1, 1))
+      assert "Se mueve." in xml_texts(xml, "stage")
     end
 
     # As the TEI import reads a last scene holding only closing words (tei_roundtrip_test).
     test "closing words that end an act are its trailer, tagged {e} or not" do
-      draft =
-        assert_draft_is_stored([
+      {xml, warnings} =
+        mended([
           "{a}Acto I",
           "{e}Escena 1",
           "{p}FEBO {pr}Uno.",
@@ -371,90 +371,81 @@ defmodule Playcode.Import.WordDraftTest do
           "FIN."
         ])
 
-      assert draft.warnings == []
-
-      assert for(
-               act <- draft.divisions,
-               e <- act.loaded_elements,
-               e.type == "trailer",
-               do: {act.title, e.content}
-             ) == [{"Acto I", "FIN DEL PRIMER ACTO"}, {"Acto II", "FIN."}]
+      assert warnings == []
+      assert xml_texts(xml, "trailer") == ["FIN DEL PRIMER ACTO", "FIN."]
+      assert in_order?(xml, ["Acto I", "FIN DEL PRIMER ACTO", "Acto II", "FIN."])
     end
 
     test "closing words with more of the act after them close nothing" do
-      draft =
-        assert_draft_is_stored([
+      {xml, _warnings} =
+        mended([
           "{e}FIN DE LA PRIMERA PARTE",
           "{e}Escena 2",
           "{p}FEBO {pr}Uno, ya",
           "fine words."
         ])
 
-      assert "Uno, ya fine words." in spoken(draft)
-
-      assert for(d <- draft.divisions, e <- d.loaded_elements, do: e.type)
-             |> Enum.all?(&(&1 != "trailer"))
+      assert xml_texts(xml, "p", within: "sp") == ["Uno, ya fine words."]
+      assert xml_texts(xml, "trailer") == []
     end
 
     test "what cannot be told apart stays as typed, and warned" do
-      assert {_spoken, [{2, :untagged}]} = mended(["{e}Escena 1", "{p}FEBO {v}Uno,", "dos."])
+      assert {_xml, [{2, :untagged}]} = mended(["{e}Escena 1", "{p}FEBO {v}Uno,", "dos."])
 
-      assert {_spoken, [{3, :untagged}]} =
+      assert {_xml, [{3, :untagged}]} =
                mended(["{e}Escena 1", "{p}FEBO {pr}Uno.", "{ac}Vase.", "Nota."])
 
-      assert {_spoken, [{1, :untagged}]} = mended(["{e}Escena 1", "JOHN LITTLEWIT a proctor"])
+      assert {_xml, [{1, :untagged}]} = mended(["{e}Escena 1", "JOHN LITTLEWIT a proctor"])
     end
   end
 
   describe "what can be read more than one way" do
-    defp spoken_rows(draft) do
-      for {type, content, _n, _part, label, aside, continues, _position, _speakers} <-
-            rows(draft.divisions),
-          type in ~w(speech prose verse_line),
-          do: if(type == "speech", do: {:speech, label}, else: {content, aside, continues})
-    end
-
     test "an untagged paragraph after prose that reads as something else is not joined to it" do
       for other <- ["LAURA", "(Vase.)", "ESCENA II", "FIN DEL PRIMER ACTO"] do
-        assert mended(["{e}Escena 1", "{p}FEBO {pr}Uno.", other, "{p}LAURA {pr}Tres."]) ==
-                 {[{:speech, "FEBO"}, "Uno.", {:speech, "LAURA"}, "Tres."], [{2, :untagged}]},
-               other
+        {xml, warnings} =
+          mended(["{e}Escena 1", "{p}FEBO {pr}Uno.", other, "{p}LAURA {pr}Tres."])
+
+        assert xml_texts(xml, "p", within: "sp") == ["Uno.", "Tres."], other
+        assert xml_texts(xml, "speaker") == ["FEBO", "LAURA"], other
+        assert warnings == [{2, :untagged}], other
       end
     end
 
     test "an aside around words in parentheses keeps them whole" do
-      {spoken, []} =
+      {xml, []} =
         mended(["{e}Scène 1", "{p}BARABAS {ap}(À part) {pr}(((Baptisé ! Que résoudre ?)))"])
 
-      assert spoken == [
-               {:speech, "BARABAS"},
-               ~s|<stage type="delivery">(À part)</stage> <aside>(Baptisé ! Que résoudre ?)</aside>|
-             ]
+      assert [{%{"type" => "delivery"}, "(À part)"}] = xml_elements(xml, "stage")
+      assert xml_texts(xml, "seg") == ["(Baptisé ! Que résoudre ?)"]
+      assert xml_texts(xml, "p", within: "sp") == ["(À part) (Baptisé ! Que résoudre ?)"]
 
-      assert {[_, "<aside>a</aside> b <aside>c</aside>"], []} =
-               mended(["{e}Escena 1", "{p}FEBO {v}((a)) b ((c))"])
+      {xml, []} = mended(["{e}Escena 1", "{p}FEBO {v}((a)) b ((c))"])
+
+      assert xml_texts(xml, "seg") == ["a", "c"]
+      assert xml_texts(xml, "l") == ["a b c"]
     end
 
     test "a speaker's name typed in another case is the same speaker" do
       paragraphs = ["{e}Escena 1", "{p}FEBO {v}Uno.", "{pr}Febo {v}Dos."]
+      {xml, warnings} = mended(paragraphs)
 
-      assert mended(paragraphs) ==
-               {[{:speech, "FEBO"}, "Uno.", {:speech, "FEBO"}, "Dos."], []}
-
+      assert speeches(xml) == ["FEBO Uno.", "FEBO Dos."]
+      assert warnings == []
       assert draft!(paragraphs, play_fixture()).summary.speakers == [{"FEBO", 2}]
     end
 
     test "a speaker tag with no name makes no speaker of what follows" do
-      draft =
-        assert_draft_is_stored([
+      {xml, _warnings} =
+        mended([
           "{e}Escena 1",
           "{p}FEBO {v}Uno.",
           "{p} {v}Sin nombre.",
           "{ap}{v}Un aparte."
         ])
 
-      assert [{:speech, "FEBO"}, _uno, {:speech, nil}, _sin, {"Un aparte.", true, false}] =
-               spoken_rows(draft)
+      assert speeches(xml) == ["FEBO Uno.", "Sin nombre. Un aparte."]
+      assert xml_texts(xml, "speaker") == ["FEBO"]
+      assert asides(xml) == [{"Un aparte.", "seg1"}]
     end
 
     test "a closing with more of the act after it is no scene" do
@@ -475,28 +466,29 @@ defmodule Playcode.Import.WordDraftTest do
     end
 
     test "words said aside inside typed italics" do
-      assert {[_, "<<Hola >><aside><<adiós>></aside><< fin>>"], []} =
-               mended(["{e}Escena 1", "{p}FEBO {v}<<Hola ((adiós)) fin>>"])
+      {xml, []} = mended(["{e}Escena 1", "{p}FEBO {v}<<Hola ((adiós)) fin>>"])
 
-      assert {[_, "Hola <aside><<adiós>></aside> fin"], []} =
-               mended(["{e}Escena 1", "{p}FEBO {v}Hola <<((adiós))>> fin"])
+      assert xml_texts(xml, "emph") == ["Hola", "adiós", "fin"]
+      assert xml_texts(xml, "emph", within: "seg") == ["adiós"]
+      assert xml_texts(xml, "seg", within: "emph") == []
+
+      {xml, []} = mended(["{e}Escena 1", "{p}FEBO {v}Hola <<((adiós))>> fin"])
+
+      assert xml_texts(xml, "emph", within: "seg") == ["adiós"]
+      assert xml_texts(xml, "l") == ["Hola adiós fin"]
     end
 
     test "an aside a break cuts does not run on past the words after its close" do
-      draft =
-        assert_draft_is_stored([
+      {xml, _warnings} =
+        mended([
           "{e}Escena 1",
           "{p}FEBO {v}Uno ((dos",
           "{v}tres)) cuatro",
           "{ap}{v}cinco"
         ])
 
-      assert [
-               _,
-               {"Uno <aside>dos</aside>", true, false},
-               {"<aside>tres</aside> cuatro", true, true},
-               {"cinco", true, false}
-             ] = spoken_rows(draft)
+      assert asides(xml) == [{"dos", "seg1"}, {"tres", "seg2"}, {"cinco", "seg1"}]
+      assert xml_texts(xml, "l") == ["Uno dos", "tres cuatro", "cinco"]
     end
 
     test "a number typed at a line's start is stored with it" do
