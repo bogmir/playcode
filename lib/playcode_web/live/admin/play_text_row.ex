@@ -9,8 +9,10 @@ defmodule PlaycodeWeb.Admin.PlayTextRow do
 
   import PlaycodeWeb.Components.PlayText, only: [inline_content: 1]
 
-  alias Playcode.Import.UnmarkedText
+  alias Playcode.Import.Piece
   alias Playcode.PlayContent.InlineMarkup
+
+  require Piece
 
   defp kind_label(:speaker), do: gettext("speaker")
   defp kind_label(:v), do: gettext("verse")
@@ -24,7 +26,7 @@ defmodule PlaycodeWeb.Admin.PlayTextRow do
   defp kind_label(:act), do: gettext("act")
   defp kind_label(:stanza), do: gettext("stanza")
 
-  defp tag(kind), do: "{#{UnmarkedText.tag(kind)}}"
+  defp tag(kind), do: "{#{Piece.tag(kind)}}"
 
   defp warning(:untagged), do: gettext("A line with no tag, stored as unrecognised")
 
@@ -243,7 +245,7 @@ defmodule PlaycodeWeb.Admin.PlayTextRow do
     do: "mt-2 pl-10 font-sans text-xs font-semibold tracking-wider text-primary"
 
   defp piece_class(:stage, false), do: "my-1 text-center italic text-base-content/80"
-  defp piece_class(kind, _crowded) when kind in [:stage, :mark], do: "pl-8 italic"
+  defp piece_class(kind, _crowded) when Piece.is_stage(kind), do: "pl-8 italic"
   defp piece_class(kind, _crowded) when kind in [:vm, :vf], do: "pl-24"
   defp piece_class(_kind, _crowded), do: "pl-8"
 
@@ -292,7 +294,7 @@ defmodule PlaycodeWeb.Admin.PlayTextRow do
       </p>
       <div class="flex flex-wrap gap-1" role="group" aria-label={gettext("Kind")}>
         <button
-          :for={{kind, key} <- Enum.zip(UnmarkedText.kinds(), ~w(1 2 3 4 5 6 7 8 9 0))}
+          :for={{kind, key} <- Enum.zip(Piece.kinds(), ~w(1 2 3 4 5 6 7 8 9 0))}
           type="button"
           data-kind={kind}
           phx-click="choose"
@@ -312,7 +314,7 @@ defmodule PlaycodeWeb.Admin.PlayTextRow do
         <button id="text-fine" type="button" phx-click="fine" class="btn btn-primary btn-xs">
           {gettext("It is fine")} <kbd class="kbd kbd-xs text-base-content">↵</kbd>
         </button>
-        <label :if={UnmarkedText.spoken?(@piece.kind)} class="flex items-center gap-1">
+        <label :if={Piece.is_spoken(@piece.kind)} class="flex items-center gap-1">
           <input
             id="text-aside"
             type="checkbox"
@@ -446,7 +448,7 @@ defmodule PlaycodeWeb.Admin.PlayTextRow do
     """
   end
 
-  defp reading(%{piece: %{kind: kind}} = assigns) when kind in [:act, :scene] do
+  defp reading(%{piece: %{kind: kind}} = assigns) when Piece.is_heading(kind) do
     ~H"""
     <p class={["text-center font-semibold", if(@piece.kind == :act, do: "mt-3", else: "mt-2")]}>
       <.inline_content text={@piece.text} />
@@ -460,7 +462,7 @@ defmodule PlaycodeWeb.Admin.PlayTextRow do
     """
   end
 
-  defp reading(%{piece: %{kind: kind}} = assigns) when kind in [:stage, :mark] do
+  defp reading(%{piece: %{kind: kind}} = assigns) when Piece.is_stage(kind) do
     ~H"""
     <p class="stage-direction pl-4"><.inline_content text={@piece.text} /></p>
     """

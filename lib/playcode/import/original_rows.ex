@@ -11,7 +11,8 @@ defmodule Playcode.Import.OriginalRows do
   languages.
   """
 
-  alias Playcode.Import.UnmarkedText
+  alias Playcode.Import.{Piece, WordParser}
+  require Piece
   alias Playcode.PlayContent.{Division, InlineMarkup}
 
   @doc """
@@ -35,7 +36,7 @@ defmodule Playcode.Import.OriginalRows do
       |> Enum.map_reduce({nil, nil, %{}}, fn piece, {key, act, seen} ->
         case piece.kind do
           :act ->
-            kind = act_kind(piece.text)
+            kind = piece.text |> WordParser.division_type() |> Division.sync_kind()
             place = Map.get(seen, kind, 0)
             act = "#{kind}-#{place}"
             {{act, nil}, {act, act, seen |> Map.put(kind, place + 1) |> Map.put(:scene, 0)}}
@@ -57,20 +58,10 @@ defmodule Playcode.Import.OriginalRows do
     end)
   end
 
-  defp act_kind(text) do
-    cond do
-      text =~ ~r/pr[oó]log/iu -> "prologue"
-      text =~ ~r/[eé]p[ií]log/iu -> "epilogue"
-      true -> "act"
-    end
-  end
-
   defp class(:speaker), do: :speaker
-  defp class(kind) when kind in [:stage, :mark], do: :stage
-
-  defp class(kind) do
-    if UnmarkedText.spoken?(kind), do: :speech
-  end
+  defp class(kind) when Piece.is_stage(kind), do: :stage
+  defp class(kind) when Piece.is_spoken(kind), do: :speech
+  defp class(_kind), do: nil
 
   defp original_scenes(divisions) do
     for {division, key} <- Enum.zip(divisions, Division.sync_keys(divisions)),

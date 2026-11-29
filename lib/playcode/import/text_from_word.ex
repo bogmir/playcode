@@ -1,66 +1,24 @@
-defmodule Playcode.Import.UnmarkedText do
+defmodule Playcode.Import.TextFromWord do
   @moduledoc """
   The review of a play's text from Word, typed with no tags or premarked, and the premarked
-  text it all comes to, as `WordParser` reads it. An unmarked file's pieces are what
-  `LayoutGuesser` proposes (`propose/1`); a premarked file's are its tagged segments
+  text it all comes to, as `WordParser` reads it. An unmarked file's pieces (`Piece`) are
+  what `LayoutGuesser` proposes (`propose/1`); a premarked file's are its tagged segments
   (`tagged/1`).
 
-  A piece is `%{id, line, text, kind, aside, sure, reasons, reviewed, front_matter,
-  proposed_kind, proposed_aside, source}`: `id` is its place in the list, `line` the paragraph
-  it came from, the proposed kind and aside tell a correction from a confirmation, and
-  `source` says what gave its kind: `:rules`, a `:tag`, or the rules for text typed with no
-  tag in a premarked file (`:untagged`). What comes before the first heading is front matter,
-  written as typed and never a doubt; a review can move the first heading, so it is worked
-  out again after each. Words said aside in parentheses of their own are written
-  `(( (…) ))`: `WordParser` would end `(((…)))` at the first `))`, so a premarked file's
-  `(((…)))` stays in the text as typed.
-
-  The review lives in the browser until it is imported: `kept/1` is what the browser keeps
-  of it, and `restore/3` checks what the browser gives back, every field, before reading the
-  paragraphs again and putting back each correction whose piece still has the same text.
+  A review can move the first heading, so what is front matter is worked out again after
+  each. Words said aside in parentheses of their own are written `(( (…) ))`: `WordParser`
+  would end `(((…)))` at the first `))`, so a premarked file's `(((…)))` stays in the text
+  as typed. Until it is imported the review lives in the browser (`KeptReview`).
   """
 
-  alias Playcode.Import.{LayoutGuesser, WordParser}
+  alias Playcode.Import.{LayoutGuesser, Piece, WordParser}
+  require Piece
 
-  @kinds ~w(speaker v vi vm vf pr stage mark scene act)a
-  @spoken ~w(v vi vm vf pr)a
-  @headings ~w(act scene)a
-  @tags %{
-    speaker: "P",
-    v: "V",
-    vi: "TI",
-    vm: "TM",
-    vf: "TF",
-    pr: "PR",
-    stage: "AC",
-    mark: "AP",
-    scene: "E",
-    act: "A",
-    stanza: "M"
-  }
-  @segment_kinds %{
-    scene: :scene,
-    stage_direction: :stage,
-    aside: :mark,
-    speaker: :speaker,
-    verse: :v,
-    verse_initial: :vi,
-    verse_middle: :vm,
-    verse_final: :vf,
-    prose: :pr,
-    stanza: :stanza,
-    act: :act
-  }
   @wrapped_prose 100
-  @max_paragraphs 50_000
   @max_bytes 5_000_000
 
-  @doc "The kinds a piece can be given, in the order the page offers them."
-  def kinds, do: @kinds
-
-  def spoken?(kind), do: kind in @spoken
-
-  def tag(kind), do: Map.fetch!(@tags, kind)
+  @doc "The most text, in bytes, a review reads."
+  def max_bytes, do: @max_bytes
 
   def propose(paragraphs) do
     paragraphs
@@ -68,15 +26,17 @@ defmodule Playcode.Import.UnmarkedText do
     |> Enum.with_index()
     |> Enum.flat_map(fn {pieces, line} -> Enum.map(pieces, &Map.put(&1, :line, line)) end)
     |> Enum.with_index(fn piece, id ->
-      piece
-      |> Map.merge(%{
-        id: id,
-        reviewed: false,
-        front_matter: false,
-        proposed_kind: piece.kind,
-        proposed_aside: piece.aside,
-        source: :rules
-      })
+      struct!(
+        Piece,
+        Map.merge(piece, %{
+          id: id,
+          reviewed: false,
+          front_matter: false,
+          proposed_kind: piece.kind,
+          proposed_aside: piece.aside,
+          source: :rules
+        })
+      )
     end)
     |> mark_front_matter()
   end
@@ -115,8 +75,12 @@ defmodule Playcode.Import.UnmarkedText do
 
     segments
     |> Enum.with_index(fn {line, tag, words}, id ->
-      tagged_piece(tag, words, Map.get(proposals, line))
-      |> Map.merge(%{id: id, line: line, sure: true, reviewed: false, front_matter: false})
+      piece = tagged_piece(tag, words, Map.get(proposals, line))
+
+      struct!(
+        Piece,
+        Map.merge(piece, %{id: id, line: line, sure: true, reviewed: false, front_matter: false})
+      )
     end)
     |> mark_front_matter()
   end
@@ -136,8 +100,8 @@ defmodule Playcode.Import.UnmarkedText do
   end
 
   defp tagged_piece(tag, words, _proposal) do
-    kind = Map.fetch!(@segment_kinds, tag)
-    {aside, words} = if spoken?(kind), do: aside_words(words), else: {false, words}
+    kind = Piece.of_segment(tag)
+    {aside, words} = if Piece.is_spoken(kind), do: aside_words(words), else: {false, words}
 
     %{
       text: words,
@@ -172,14 +136,12 @@ defmodule Playcode.Import.UnmarkedText do
     |> Map.new(fn {pieces, line} -> {line, List.first(pieces)} end)
   end
 
-  def doubt?(piece), do: not (piece.sure or piece.reviewed or piece.front_matter)
-
   @doc "Gives the piece `kind:` and/or `aside:`, and marks it reviewed; `[]` confirms it."
   def review(pieces, id, changes) when is_integer(id) and id >= 0 and id < length(pieces) do
     pieces
     |> List.update_at(id, fn piece ->
       kind = Keyword.get(changes, :kind, piece.kind)
-      aside = spoken?(kind) and Keyword.get(changes, :aside, piece.aside)
+      aside = Piece.is_spoken(kind) and Keyword.get(changes, :aside, piece.aside)
       source = if piece.source == :untagged, do: :tag, else: piece.source
       %{piece | kind: kind, aside: aside, reviewed: true, source: source}
     end)
@@ -189,7 +151,7 @@ defmodule Playcode.Import.UnmarkedText do
   def review(pieces, _id, _changes), do: pieces
 
   defp mark_front_matter(pieces) do
-    first = Enum.find_index(pieces, &(&1.kind in @headings))
+    first = Enum.find_index(pieces, &Piece.is_heading(&1.kind))
     Enum.map(pieces, &%{&1 | front_matter: first != nil and &1.id < first})
   end
 
@@ -247,7 +209,7 @@ defmodule Playcode.Import.UnmarkedText do
     |> Enum.chunk_while(
       [],
       fn piece, acc ->
-        if piece.kind in @headings or Enum.any?(acc, &(&1.kind in @headings)),
+        if Piece.is_heading(piece.kind) or Enum.any?(acc, &Piece.is_heading(&1.kind)),
           do: {:cont, Enum.reverse(acc), [piece]},
           else: {:cont, [piece | acc]}
       end,
@@ -260,7 +222,7 @@ defmodule Playcode.Import.UnmarkedText do
     {lines, left} =
       Enum.flat_map_reduce(lines, [], fn line, carried ->
         cond do
-          Enum.any?(line, &spoken?(&1.kind)) ->
+          Enum.any?(line, &Piece.is_spoken(&1.kind)) ->
             {[carried ++ line], []}
 
           Enum.any?(line, &(&1.kind == :mark)) ->
@@ -287,7 +249,7 @@ defmodule Playcode.Import.UnmarkedText do
 
   defp premarked_line(line, _before), do: Enum.map_join(line, " ", &with_tag/1)
 
-  defp with_tag(piece), do: "{#{tag(piece.kind)}}" <> words(piece)
+  defp with_tag(piece), do: "{#{Piece.tag(piece.kind)}}" <> words(piece)
 
   defp words(%{aside: true, text: "(" <> _ = text}), do: "(( #{text} ))"
   defp words(%{aside: true, text: text}), do: "((#{text}))"
@@ -325,95 +287,4 @@ defmodule Playcode.Import.UnmarkedText do
 
   defp reason_name({name, _value}), do: to_string(name)
   defp reason_name(name), do: to_string(name)
-
-  @doc "What the browser keeps of a review besides the paragraphs: the pieces reviewed."
-  def kept(pieces) do
-    for piece <- pieces, piece.reviewed, piece.kind in @kinds do
-      %{id: piece.id, text: piece.text, kind: piece.kind, aside: piece.aside, reviewed: true}
-    end
-  end
-
-  @doc """
-  The paragraphs and corrections a browser kept, checked, as `{:ok, paragraphs, pieces}`;
-  `:error` if anything in them is not what `WordLayout` and `kept/1` give.
-  """
-  def restore(format, paragraphs, corrections) when format in [:premarked, :unmarked] do
-    with {:ok, paragraphs} <- paragraphs(paragraphs),
-         {:ok, corrections} <- corrections(corrections) do
-      {:ok, paragraphs, read(format, paragraphs, corrections)}
-    end
-  end
-
-  @doc "The paragraphs read as `format`, with each correction (`kept/1`'s) whose piece is the same."
-  def read(format, paragraphs, corrections) do
-    Enum.reduce(corrections, read(format, paragraphs), fn correction, pieces ->
-      case Enum.at(pieces, correction.id) do
-        %{text: text} when text == correction.text ->
-          pieces
-          |> review(correction.id, kind: correction.kind, aside: correction.aside)
-          |> List.update_at(correction.id, &%{&1 | reviewed: correction.reviewed})
-
-        _ ->
-          pieces
-      end
-    end)
-  end
-
-  defp paragraphs(list) when is_list(list) and length(list) <= @max_paragraphs do
-    paragraphs = Enum.map(list, &paragraph/1)
-
-    if Enum.all?(paragraphs) and text_bytes(paragraphs) <= @max_bytes,
-      do: {:ok, paragraphs},
-      else: :error
-  end
-
-  defp paragraphs(_list), do: :error
-
-  defp paragraph(%{
-         "runs" => runs,
-         "indent" => indent,
-         "first_line" => first_line,
-         "align" => align
-       })
-       when is_list(runs) and is_integer(indent) and is_integer(first_line) and
-              (is_nil(align) or (is_binary(align) and byte_size(align) <= 20)) do
-    runs = Enum.map(runs, &run/1)
-
-    if Enum.all?(runs),
-      do: %{runs: runs, indent: indent, first_line: first_line, align: align}
-  end
-
-  defp paragraph(_paragraph), do: nil
-
-  defp run(%{"text" => text, "italic" => italic}) when is_binary(text) and is_boolean(italic),
-    do: if(String.valid?(text), do: %{text: text, italic: italic})
-
-  defp run(_run), do: nil
-
-  defp text_bytes(paragraphs),
-    do: paragraphs |> Enum.flat_map(& &1.runs) |> Enum.map(&byte_size(&1.text)) |> Enum.sum()
-
-  defp corrections(list) when is_list(list) and length(list) <= @max_paragraphs * 10 do
-    corrections = Enum.map(list, &correction/1)
-    if Enum.all?(corrections), do: {:ok, corrections}, else: :error
-  end
-
-  defp corrections(_list), do: :error
-
-  defp correction(%{
-         "id" => id,
-         "text" => text,
-         "kind" => kind,
-         "aside" => aside,
-         "reviewed" => reviewed
-       })
-       when is_integer(id) and id >= 0 and is_binary(text) and is_boolean(aside) and
-              is_boolean(reviewed) do
-    case Enum.find(@kinds, &(Atom.to_string(&1) == kind)) do
-      nil -> nil
-      kind -> %{id: id, text: text, kind: kind, aside: aside, reviewed: reviewed}
-    end
-  end
-
-  defp correction(_correction), do: nil
 end

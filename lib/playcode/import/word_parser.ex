@@ -393,9 +393,11 @@ defmodule Playcode.Import.WordParser do
 
   @division_heading ~r/^[\[⸢]?(?:\w+\s+)?(?:JORNADA|ACTO?|ACTE|ATTO|PR[OÓ]LOG(?:O|UE)|EP[IÍ]LOG(?:O|UE)|INDUCTION)\b/iu
 
-  defp division_heading?(text), do: Regex.match?(@division_heading, String.trim(text))
+  @doc "True when `text` heads an act, a prologue, an epilogue or an induction."
+  def division_heading?(text), do: Regex.match?(@division_heading, String.trim(text))
 
-  defp detect_act_type(text) do
+  @doc "The division type a heading names: `\"acto\"`, `\"jornada\"`, `\"prologo\"`…"
+  def division_type(text) do
     cond do
       Regex.match?(~r/\bJORNADA\b/iu, text) -> "jornada"
       Regex.match?(~r/\bPR[OÓ]LOG(O|UE)\b/iu, text) -> "prologo"
@@ -407,7 +409,7 @@ defmodule Playcode.Import.WordParser do
 
   defp detect_act_heading([{:text, text}]) do
     heading = String.trim(text)
-    if division_heading?(heading), do: {:ok, detect_act_type(heading), heading}, else: :not_act
+    if division_heading?(heading), do: {:ok, division_type(heading), heading}, else: :not_act
   end
 
   defp detect_act_heading(_segments), do: :not_act
@@ -420,11 +422,11 @@ defmodule Playcode.Import.WordParser do
     cond do
       has_tag?(segments, :act) ->
         heading = get_tag_text(segments, :act)
-        {:ok, detect_act_type(heading), heading}
+        {:ok, division_type(heading), heading}
 
       has_tag?(segments, :scene) and division_heading?(scene) and
-          sceneless_type?(detect_act_type(scene)) ->
-        {:ok, detect_act_type(scene), scene}
+          sceneless_type?(division_type(scene)) ->
+        {:ok, division_type(scene), scene}
 
       true ->
         detect_act_heading(segments)

@@ -1,14 +1,15 @@
-defmodule Playcode.Import.UnmarkedTextTest do
+defmodule Playcode.Import.TextFromWordTest do
   @moduledoc """
-  A play's text as a researcher types it, with no premarking tags: the premarked text
-  `UnmarkedText` proposes for it and the pieces it doubts, each rule on the layout that
-  calls for it, and what a review changes. The page is play_text_live_test.exs's.
+  A play's text from Word as a researcher types it, with no premarking tags, or premarked:
+  the premarked text `TextFromWord` proposes for it and the pieces it doubts, each rule on
+  the layout that calls for it, what a review changes, and the review the browser keeps
+  (`KeptReview`). The page is play_text_live_test.exs's.
   """
   use ExUnit.Case, async: true
 
   import Playcode.ImportHelpers, only: [docx_body: 1]
 
-  alias Playcode.Import.{UnmarkedText, WordLayout}
+  alias Playcode.Import.{KeptReview, Piece, TextFromWord, WordLayout}
 
   # Names alone on their lines, verse at the margin opening with a capital, roman stage
   # directions: The Jew of Malta's layout.
@@ -55,12 +56,12 @@ defmodule Playcode.Import.UnmarkedTextTest do
     %{runs: runs, indent: 0, first_line: 0, align: nil}
   end
 
-  defp propose(lines), do: lines |> Enum.map(&paragraph/1) |> UnmarkedText.propose()
+  defp propose(lines), do: lines |> Enum.map(&paragraph/1) |> TextFromWord.propose()
   defp premarked(lines), do: lines |> propose() |> premarked_lines()
-  defp premarked_lines(pieces), do: pieces |> UnmarkedText.premarked() |> String.split("\n")
+  defp premarked_lines(pieces), do: pieces |> TextFromWord.premarked() |> String.split("\n")
 
   defp doubts(lines),
-    do: for(piece <- propose(lines), UnmarkedText.doubt?(piece), do: {piece.text, piece.reasons})
+    do: for(piece <- propose(lines), Piece.doubt?(piece), do: {piece.text, piece.reasons})
 
   describe "the premarked text proposed" do
     test "a name alone on its line opens the speech below it, under its scene" do
@@ -198,11 +199,11 @@ defmodule Playcode.Import.UnmarkedTextTest do
       pieces = propose(@scene)
       reply = Enum.find(pieces, &(&1.text == "I go."))
 
-      reviewed = UnmarkedText.review(pieces, reply.id, kind: :pr)
+      reviewed = TextFromWord.review(pieces, reply.id, kind: :pr)
 
       assert List.last(premarked_lines(reviewed)) == "{PR}I go."
 
-      assert for(piece <- reviewed, UnmarkedText.doubt?(piece), do: piece.text) ==
+      assert for(piece <- reviewed, Piece.doubt?(piece), do: piece.text) ==
                ["Tush, who amongst 'em knows not Barabas?"]
     end
 
@@ -210,21 +211,21 @@ defmodule Playcode.Import.UnmarkedTextTest do
       pieces = propose(@scene)
       verse = Enum.find(pieces, &(&1.text == "Go tell 'em the Jew of Malta sent thee, man;"))
 
-      reviewed = UnmarkedText.review(pieces, verse.id, aside: true)
+      reviewed = TextFromWord.review(pieces, verse.id, aside: true)
 
       assert "{V}((Go tell 'em the Jew of Malta sent thee, man;))" in premarked_lines(reviewed)
     end
 
     test "counts what was corrected, by whether it carried a doubt" do
       pieces = propose(@scene)
-      doubted = Enum.find(pieces, &UnmarkedText.doubt?/1)
+      doubted = Enum.find(pieces, &Piece.doubt?/1)
       verse = Enum.find(pieces, &(&1.text == "Go tell 'em the Jew of Malta sent thee, man;"))
 
       summary =
         pieces
-        |> UnmarkedText.review(doubted.id, [])
-        |> UnmarkedText.review(verse.id, kind: :pr)
-        |> UnmarkedText.summary()
+        |> TextFromWord.review(doubted.id, [])
+        |> TextFromWord.review(verse.id, kind: :pr)
+        |> TextFromWord.summary()
 
       assert %{pieces: 28, doubted: 2, doubted_corrected: 0, undoubted_corrected: 1} = summary
 
@@ -239,15 +240,15 @@ defmodule Playcode.Import.UnmarkedTextTest do
 
     test "comes back as it was left" do
       paragraphs = Enum.map(@scene, &paragraph/1)
-      pieces = UnmarkedText.propose(paragraphs)
+      pieces = TextFromWord.propose(paragraphs)
       reply = Enum.find(pieces, &(&1.text == "I go."))
-      reviewed = UnmarkedText.review(pieces, reply.id, kind: :pr)
+      reviewed = TextFromWord.review(pieces, reply.id, kind: :pr)
 
       assert {:ok, ^paragraphs, restored} =
-               UnmarkedText.restore(
+               KeptReview.restore(
                  :unmarked,
                  through_json(paragraphs),
-                 through_json(UnmarkedText.kept(reviewed))
+                 through_json(KeptReview.corrections(reviewed))
                )
 
       assert restored == reviewed
@@ -255,7 +256,7 @@ defmodule Playcode.Import.UnmarkedTextTest do
 
     test "drops a correction whose piece no longer has its text" do
       paragraphs = Enum.map(@scene, &paragraph/1)
-      pieces = UnmarkedText.propose(paragraphs)
+      pieces = TextFromWord.propose(paragraphs)
       reply = Enum.find(pieces, &(&1.text == "I go."))
 
       kept = [
@@ -269,7 +270,7 @@ defmodule Playcode.Import.UnmarkedTextTest do
       ]
 
       assert {:ok, _paragraphs, ^pieces} =
-               UnmarkedText.restore(:unmarked, through_json(paragraphs), kept)
+               KeptReview.restore(:unmarked, through_json(paragraphs), kept)
     end
 
     test "is refused when a field is not what it should be" do
@@ -292,7 +293,7 @@ defmodule Playcode.Import.UnmarkedTextTest do
             {List.update_at(paragraphs, 0, &%{&1 | "indent" => "0"}), []},
             {%{}, []}
           ] do
-        assert UnmarkedText.restore(:unmarked, paragraphs, kept) == :error
+        assert KeptReview.restore(:unmarked, paragraphs, kept) == :error
       end
     end
   end
@@ -317,7 +318,7 @@ defmodule Playcode.Import.UnmarkedTextTest do
     @play_id Ecto.UUID.generate()
 
     defp tagged(lines),
-      do: lines |> Enum.join("\n") |> WordLayout.paragraphs_from_text() |> UnmarkedText.tagged()
+      do: lines |> Enum.join("\n") |> WordLayout.paragraphs_from_text() |> TextFromWord.tagged()
 
     defp draft(text) do
       {:ok, draft} =
@@ -339,7 +340,7 @@ defmodule Playcode.Import.UnmarkedTextTest do
                %{kind: :v, text: "Uno.", line: 1}
              ] = tagged(["{e}Escena 1\n{p}FEBO {v}Uno."])
 
-      refute Enum.any?(tagged(["{e}Escena 1\n{p}FEBO {v}Uno."]), &UnmarkedText.doubt?/1)
+      refute Enum.any?(tagged(["{e}Escena 1\n{p}FEBO {v}Uno."]), &Piece.doubt?/1)
     end
 
     test "text with no tag is a piece of its own, kind proposed by the rules, left untagged" do
@@ -349,14 +350,14 @@ defmodule Playcode.Import.UnmarkedTextTest do
                Enum.find(pieces, &(&1.text == "Enter BARABAS."))
 
       assert %{source: :untagged} = Enum.find(pieces, &(&1.text == "Nota"))
-      assert pieces |> UnmarkedText.premarked() =~ "\nEnter BARABAS."
+      assert pieces |> TextFromWord.premarked() =~ "\nEnter BARABAS."
     end
 
     test "words wholly said aside are an aside piece; a stanza keeps its tag" do
       assert [_, _, %{kind: :v, text: "Dos", aside: true}, %{kind: :stanza}] =
                tagged(["{e}Escena 1\n{p}FEBO {v}((Dos))\n{m}"])
 
-      assert tagged(["{e}Escena 1\n{p}FEBO {v}((Dos))\n{m}"]) |> UnmarkedText.premarked() ==
+      assert tagged(["{e}Escena 1\n{p}FEBO {v}((Dos))\n{m}"]) |> TextFromWord.premarked() ==
                "{E}Escena 1\n{P}FEBO {V}((Dos))\n{M}"
     end
 
@@ -364,7 +365,7 @@ defmodule Playcode.Import.UnmarkedTextTest do
       pieces = tagged(["{e}Escena 1", "Enter BARABAS."])
       stage = Enum.find(pieces, &(&1.text == "Enter BARABAS."))
 
-      assert pieces |> UnmarkedText.review(stage.id, []) |> UnmarkedText.premarked() =~
+      assert pieces |> TextFromWord.review(stage.id, []) |> TextFromWord.premarked() =~
                "\n{AC}Enter BARABAS."
     end
 
@@ -372,11 +373,11 @@ defmodule Playcode.Import.UnmarkedTextTest do
       {:ok, paragraphs} = WordLayout.paragraphs("test/fixtures/word_files/ejercicio.docx")
 
       for text <- [
-            Enum.map_join(paragraphs, "\n", &UnmarkedText.text/1),
+            Enum.map_join(paragraphs, "\n", &TextFromWord.text/1),
             Enum.join(@every_kind, "\n"),
             "{e}Escena 1\n{p}FEBO {ap}(Aparte) {pr}(((Baptisé ! Que résoudre ?)))"
           ] do
-        again = text |> WordParser.paragraphs_from_text() |> tagged() |> UnmarkedText.premarked()
+        again = text |> WordParser.paragraphs_from_text() |> tagged() |> TextFromWord.premarked()
         assert draft(again) == draft(text)
       end
     end
@@ -384,14 +385,14 @@ defmodule Playcode.Import.UnmarkedTextTest do
     test "keeps its blank lines, so every line keeps its number" do
       assert ["", "{E}Escena 1", "", "{P}FEBO {V}Uno."] ==
                tagged(["", "{e}Escena 1", "", "{p}FEBO {v}Uno."])
-               |> UnmarkedText.premarked()
+               |> TextFromWord.premarked()
                |> String.split("\n")
     end
 
     test "is told from an unmarked one by its tags" do
-      assert UnmarkedText.format(Enum.map(@scene, &paragraph/1)) == {:unmarked, 0}
+      assert TextFromWord.format(Enum.map(@scene, &paragraph/1)) == {:unmarked, 0}
 
-      assert UnmarkedText.format(WordLayout.paragraphs_from_text("{e}Uno\n{p}FEBO {V}Dos.")) ==
+      assert TextFromWord.format(WordLayout.paragraphs_from_text("{e}Uno\n{p}FEBO {V}Dos.")) ==
                {:premarked, 3}
     end
   end
@@ -401,7 +402,7 @@ defmodule Playcode.Import.UnmarkedTextTest do
     verse = Enum.find(pieces, &(&1.text == "Go tell 'em the Jew of Malta sent thee, man;"))
 
     assert %{corrections: [%{from: "v", to: "v aside", doubted: false}]} =
-             pieces |> UnmarkedText.review(verse.id, aside: true) |> UnmarkedText.summary()
+             pieces |> TextFromWord.review(verse.id, aside: true) |> TextFromWord.summary()
   end
 
   test "a .docx is read with the layout its reader sees: italics, tabs, indents, centring" do

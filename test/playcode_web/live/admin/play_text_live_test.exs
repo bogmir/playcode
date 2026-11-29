@@ -2,7 +2,7 @@ defmodule PlaycodeWeb.Admin.PlayTextLiveTest do
   @moduledoc """
   /admin/plays/:id/text: a play's .docx, premarked or typed with no tags, read into pieces,
   the rules' doubts and the import's warnings on their rows, the review, and the import. The
-  rules and the premarked text are unmarked_text_test.exs's, the draft word_draft_test.exs's.
+  rules and the premarked text are text_from_word_test.exs's, the draft word_draft_test.exs's.
   """
   use PlaycodeWeb.ConnCase, async: true
 

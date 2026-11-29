@@ -1,7 +1,7 @@
 defmodule PlaycodeWeb.Admin.PlayTextLive do
   @moduledoc """
   /admin/plays/:id/text, Text from Word: a play's .docx, premarked or typed with no tags,
-  or its pasted text, read into pieces (`UnmarkedText`), each on a row of its own. The
+  or its pasted text, read into pieces (`TextFromWord`), each on a row of its own. The
   rules' doubts and the import's warnings (`PieceDraft`) mark their rows; a click opens any
   piece to correct it, and the import replaces the play's text with the premarked text the
   pieces come to. Only while the play is a draft.
@@ -12,13 +12,22 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
   use PlaycodeWeb, :live_view
 
   alias Playcode.{ActivityLog, Catalogue, PlayContent}
-  alias Playcode.Import.{OriginalRows, PieceDraft, UnmarkedText, WordLayout, WordParser}
+
+  alias Playcode.Import.{
+    KeptReview,
+    OriginalRows,
+    Piece,
+    PieceDraft,
+    TextFromWord,
+    WordLayout,
+    WordParser
+  }
+
+  require Piece
   alias Playcode.PlayContent.InlineMarkup
   alias PlaycodeWeb.Admin.PlayTextRow
 
   import PlaycodeWeb.Components.PlayText, only: [inline_content: 1]
-
-  @max_bytes 5_000_000
 
   @impl true
   def mount(%{"id" => id}, _session, socket) do
@@ -76,12 +85,12 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
   end
 
   defp read(socket, paragraphs) do
-    {format, tags} = UnmarkedText.format(paragraphs)
+    {format, tags} = TextFromWord.format(paragraphs)
 
     socket
     |> assign(paragraphs: paragraphs, format: format, tags: tags, open: nil, too_long?: false)
     |> assign(bookmarks: MapSet.new(), unfolded: MapSet.new())
-    |> assign_pieces(UnmarkedText.read(format, paragraphs))
+    |> assign_pieces(TextFromWord.read(format, paragraphs))
     |> push_event("text:keep", %{
       format: format,
       paragraphs: paragraphs,
@@ -104,9 +113,9 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
       crowded: crowded,
       review: review,
       beside: beside(pieces, socket.assigns.original),
-      doubts: Enum.count(pieces, &UnmarkedText.doubt?/1),
+      doubts: Enum.count(pieces, &Piece.doubt?/1),
       warnings: Enum.count(pieces, &PieceDraft.to_correct?(review, &1)),
-      to_look_at: Enum.count(pieces, &to_look_at?(review, &1))
+      to_look_at: Enum.count(pieces, &PieceDraft.to_look_at?(review, &1))
     )
   end
 
@@ -120,7 +129,7 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
 
   defp event("paste", %{"text" => text}, socket) when is_binary(text) do
     cond do
-      byte_size(text) > @max_bytes -> {:noreply, assign(socket, :too_long?, true)}
+      byte_size(text) > TextFromWord.max_bytes() -> {:noreply, assign(socket, :too_long?, true)}
       String.trim(text) == "" -> {:noreply, socket}
       true -> {:noreply, read(socket, WordLayout.paragraphs_from_text(text))}
     end
@@ -138,9 +147,9 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
     format = String.to_existing_atom(format)
     marks = for %{"id" => id, "text" => text} <- List.wrap(params["bookmarks"]), do: {id, text}
 
-    case UnmarkedText.restore(format, paragraphs, corrections) do
+    case KeptReview.restore(format, paragraphs, corrections) do
       {:ok, paragraphs, pieces} ->
-        {_format, tags} = UnmarkedText.format(paragraphs)
+        {_format, tags} = TextFromWord.format(paragraphs)
 
         {:noreply,
          socket
@@ -160,14 +169,14 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
     format = String.to_existing_atom(format)
     %{paragraphs: paragraphs, pieces: pieces} = socket.assigns
     marks = for id <- socket.assigns.bookmarks, do: {id, Enum.at(pieces, id).text}
-    pieces = UnmarkedText.read(format, paragraphs, UnmarkedText.kept(pieces))
+    pieces = KeptReview.read(format, paragraphs, KeptReview.corrections(pieces))
 
     {:noreply,
      socket
      |> assign(format: format, open: nil, unfolded: MapSet.new())
      |> assign(:bookmarks, bookmarked(pieces, marks))
      |> assign_pieces(pieces)
-     |> push_event("text:keep", %{format: format, corrections: UnmarkedText.kept(pieces)})}
+     |> push_event("text:keep", %{format: format, corrections: KeptReview.corrections(pieces)})}
   end
 
   defp event("read_as", _params, socket), do: {:noreply, socket}
@@ -230,7 +239,7 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
     do: {:noreply, assign(socket, :open, next_open(socket.assigns, socket.assigns.open))}
 
   defp event("choose", %{"kind" => kind}, socket) do
-    case Enum.find(UnmarkedText.kinds(), &(Atom.to_string(&1) == kind)) do
+    case Enum.find(Piece.kinds(), &(Atom.to_string(&1) == kind)) do
       nil -> {:noreply, socket}
       kind -> {:noreply, settle(socket, kind: kind)}
     end
@@ -246,11 +255,9 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
   defp event("aside", _params, socket), do: {:noreply, socket}
 
   defp event("fix", _params, %{assigns: %{open: id}} = socket) when id != nil do
-    case orphan_part_initial(
-           socket.assigns.review,
-           socket.assigns.pieces,
-           Enum.at(socket.assigns.pieces, id)
-         ) do
+    %{review: review, pieces: pieces} = socket.assigns
+
+    case PieceDraft.initial_for(review, pieces, Enum.at(pieces, id)) do
       nil ->
         {:noreply, socket}
 
@@ -265,7 +272,7 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
   defp event("import", _params, %{assigns: %{review: %{draft: draft}}} = socket)
        when draft != nil do
     %{play: play, pieces: pieces} = socket.assigns
-    paragraphs = pieces |> UnmarkedText.premarked() |> WordParser.paragraphs_from_text()
+    paragraphs = pieces |> TextFromWord.premarked() |> WordParser.paragraphs_from_text()
 
     case WordParser.import_content(play.id, paragraphs) do
       {:ok, _play} ->
@@ -293,7 +300,7 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
       action: "review",
       resource_type: "play",
       resource_id: play.id,
-      metadata: Map.put(UnmarkedText.summary(socket.assigns.pieces), :format, "unmarked text")
+      metadata: Map.put(TextFromWord.summary(socket.assigns.pieces), :format, "unmarked text")
     })
   end
 
@@ -309,9 +316,6 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
        do: id
 
   defp piece_id(_socket, _id), do: nil
-
-  defp to_look_at?(review, piece),
-    do: UnmarkedText.doubt?(piece) or PieceDraft.to_correct?(review, piece)
 
   defp bookmarked(pieces, marks) do
     pieces = List.to_tuple(pieces)
@@ -351,7 +355,7 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
 
     %{
       runs: Enum.at(paragraphs, piece.line).runs,
-      initial: orphan_part_initial(review, pieces, piece)
+      initial: PieceDraft.initial_for(review, pieces, piece)
     }
   end
 
@@ -388,18 +392,18 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
   end
 
   defp shown?(assigns, piece) do
-    piece.kind in [:act, :scene] or piece.id == assigns.open or piece.id in assigns.bookmarks or
-      piece.id in assigns.unfolded or to_look_at?(assigns.review, piece)
+    Piece.is_heading(piece.kind) or piece.id == assigns.open or piece.id in assigns.bookmarks or
+      piece.id in assigns.unfolded or PieceDraft.to_look_at?(assigns.review, piece)
   end
 
   defp chips(assigns) do
     {counts, _heading} =
       Enum.reduce(assigns.pieces, {%{}, nil}, fn piece, {counts, heading} ->
         cond do
-          piece.kind in [:act, :scene] and not piece.front_matter ->
+          Piece.is_heading(piece.kind) and not piece.front_matter ->
             {Map.put(counts, piece.id, 0), piece.id}
 
-          heading && to_look_at?(assigns.review, piece) ->
+          heading && PieceDraft.to_look_at?(assigns.review, piece) ->
             {Map.update!(counts, heading, &(&1 + 1)), heading}
 
           true ->
@@ -441,8 +445,8 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
     from = from || -1
 
     found =
-      Enum.find(assigns.pieces, &(&1.id > from and to_look_at?(assigns.review, &1))) ||
-        Enum.find(assigns.pieces, &to_look_at?(assigns.review, &1))
+      Enum.find(assigns.pieces, &(&1.id > from and PieceDraft.to_look_at?(assigns.review, &1))) ||
+        Enum.find(assigns.pieces, &PieceDraft.to_look_at?(assigns.review, &1))
 
     found && found.id
   end
@@ -450,30 +454,19 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
   defp settle(%{assigns: %{open: nil}} = socket, _changes), do: socket
 
   defp settle(%{assigns: %{open: id}} = socket, changes) do
-    to_look_at? = to_look_at?(socket.assigns.review, Enum.at(socket.assigns.pieces, id))
+    to_look_at? =
+      PieceDraft.to_look_at?(socket.assigns.review, Enum.at(socket.assigns.pieces, id))
+
     socket = review(socket, id, changes)
     assign(socket, :open, if(to_look_at?, do: next_open(socket.assigns, id)))
   end
 
   defp review(socket, id, changes) do
-    pieces = UnmarkedText.review(socket.assigns.pieces, id, changes)
+    pieces = TextFromWord.review(socket.assigns.pieces, id, changes)
 
     socket
     |> assign_pieces(pieces)
-    |> push_event("text:keep", %{corrections: UnmarkedText.kept(pieces)})
-  end
-
-  defp orphan_part_initial(review, pieces, piece) do
-    if :part_without_initial in Map.get(review.warnings, piece.id, []) do
-      pieces
-      |> Enum.take(piece.id)
-      |> Enum.reverse()
-      |> Enum.find(&UnmarkedText.spoken?(&1.kind))
-      |> case do
-        %{kind: :v} = verse -> verse
-        _other -> nil
-      end
-    end
+    |> push_event("text:keep", %{corrections: KeptReview.corrections(pieces)})
   end
 
   attr :items, :list, required: true
@@ -495,12 +488,8 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
             pane={@pane}
             bookmarked={piece.id in @bookmarks}
             crowded={MapSet.member?(@crowded, piece.line)}
-            doubt={UnmarkedText.doubt?(piece)}
-            warning={PieceDraft.open_warning?(@review, piece)}
-            warnings={Map.get(@review.warnings, piece.id, [])}
-            errors={Map.get(@review.errors, piece.id, [])}
-            number={@review.numbers[piece.id]}
-            lead={@review.leads[piece.id]}
+            doubt={Piece.doubt?(piece)}
+            {PieceDraft.on_piece(@review, piece)}
             original={@beside[piece.id]}
           />
         <% {:fold, [first | _] = run} -> %>
