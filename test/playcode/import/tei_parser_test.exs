@@ -42,6 +42,7 @@ defmodule Playcode.Import.TeiParserTest do
     {Playcode.PlayContent.Division, :body_types, 0},
     # strings only: a performance's text is squeezed as the changeset squeezes it
     {Playcode.Text, :squeeze, 1},
+    {Playcode.Text, :replace_where, 4},
     {Playcode.Witnesses, :type_from_tei, 2}
   ]
 

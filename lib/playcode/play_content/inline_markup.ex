@@ -429,7 +429,11 @@ defmodule Playcode.PlayContent.InlineMarkup do
   italic run or a stage, its closing marker still to come, loses its opening one too,
   which `plain/1`, reading whole markers, leaves.
   """
-  def strip(text), do: String.replace(text, @any_marker, "")
+  def strip(text) do
+    if String.contains?(text, ["<", ">>"]),
+      do: String.replace(text, @any_marker, ""),
+      else: text
+  end
 
   @doc "An aside's markers, `{open, close}`."
   def aside_marker, do: {"<aside>", "</aside>"}

@@ -13,6 +13,11 @@ defmodule Playcode.Import.WitnessesTest do
 
   @dump "test/fixtures/filemaker/witnesses"
 
+  setup_all do
+    {:ok, data} = Import.load(@dump)
+    %{data: data}
+  end
+
   setup do
     plays =
       for {code, author} <- [
@@ -29,8 +34,7 @@ defmodule Playcode.Import.WitnessesTest do
           into: %{},
           do: {code, play_fixture(%{"code" => code, "author_name" => author})}
 
-    {:ok, data} = Import.load(@dump)
-    %{plays: plays, data: data}
+    %{plays: plays}
   end
 
   defp plan(%{plays: plays, data: data}), do: Import.plan(data, Map.values(plays))

@@ -1,18 +1,14 @@
 defmodule Playcode.Export.TeiValidatorTest do
   use Playcode.DataCase, async: true
 
-  # Each xmllint compiles the TEI RelaxNG schema first, about 11 s of CPU. Tests of one module
-  # run one after the other, so the other two xmllint calls have modules of their own
-  # (`tei_validator_errors_test.exs`, `tei_validator_all_test.exs`) and run beside this one.
-  # Excluded by default, see test_helper.exs.
+  # xmllint compiles the TEI RelaxNG schema before it validates anything, 14 s of CPU, so
+  # the module runs it once, over every document its tests ask about. Excluded by default,
+  # see test_helper.exs.
   @moduletag :slow
-
-  # Building nine plays and validating them takes about 35 s alone, and the slow suite runs
-  # it beside the corpus sweep, which keeps every core busy.
-  @moduletag timeout: 180_000
 
   import Playcode.ImportHelpers, only: [export_tei: 1, import_tei!: 1, outline_xml: 0]
 
+  alias Ecto.Adapters.SQL.Sandbox
   alias Playcode.Export.TeiValidator
   alias Playcode.Catalogue
 
@@ -26,36 +22,69 @@ defmodule Playcode.Export.TeiValidatorTest do
                          __DIR__
                        )
 
-  describe "validate/1" do
-    # Every shape below is built in this one test, so that one xmllint compiles the schema
-    # (11 s of CPU) once for all of them; each shape's own checks stay in its builder.
-    test "every shape of play exports as schema-valid TEI" do
-      shapes = [
-        {"a bibliography with every publication type", &bibliography/0},
-        {"an imported corpus play", &corpus_play/0},
-        {"stage directions inside the lines", &inline_stages/0},
-        {"line breaks and prose line numbers", &line_breaks/0},
-        {"witnesses of every type", &witnesses/0},
-        {"a historical time", &historical_time/0},
-        {"a form a researcher chose", &chosen_form/0},
-        {"places with a historical state", &historical_state/0},
-        {"an original cast", &original_cast/0},
-        {"a scene of the action", &scene_of_the_action/0},
-        {"a translation naming its original, after the edition's notes", &translation/0},
-        {"performances", &performances/0},
-        {"cast lists and paratexts before, inside, between and after the acts", &outline/0},
-        {"a play without a text", &without_text/0}
-      ]
+  @valid """
+  <?xml version="1.0"?>
+  <TEI xmlns="http://www.tei-c.org/ns/1.0"><teiHeader><fileDesc>
+    <titleStmt><title>T</title></titleStmt><publicationStmt><p>P</p></publicationStmt>
+    <sourceDesc><p>S</p></sourceDesc>
+  </fileDesc></teiHeader><text><body><p>Texto.</p></body></text></TEI>
+  """
 
-      xmls = Enum.map(shapes, fn {_shape, build} -> build.() end)
+  @malformed ~s(<?xml version="1.0"?>\n<TEI xmlns="http://www.tei-c.org/ns/1.0"><bad></TEI>)
+  @invalid String.replace(@valid, "<p>Texto.</p>", "<sp>Texto.</sp><bogus/>")
 
-      invalid =
-        for {{shape, _build}, result} <- Enum.zip(shapes, TeiValidator.validate_all(xmls)),
-            result != {:ok, :valid},
-            do: {shape, result}
+  # The shapes are built here, each with its own checks in its builder, in a transaction
+  # of the module's own that ends before xmllint starts.
+  setup_all do
+    shapes = [
+      {"a bibliography with every publication type", &bibliography/0},
+      {"an imported corpus play", &corpus_play/0},
+      {"stage directions inside the lines", &inline_stages/0},
+      {"line breaks and prose line numbers", &line_breaks/0},
+      {"witnesses of every type", &witnesses/0},
+      {"a historical time", &historical_time/0},
+      {"a form a researcher chose", &chosen_form/0},
+      {"places with a historical state", &historical_state/0},
+      {"an original cast", &original_cast/0},
+      {"a scene of the action", &scene_of_the_action/0},
+      {"a translation naming its original, after the edition's notes", &translation/0},
+      {"performances", &performances/0},
+      {"cast lists and paratexts before, inside, between and after the acts", &outline/0},
+      {"a play without a text", &without_text/0}
+    ]
 
-      assert invalid == []
-    end
+    owner = Sandbox.start_owner!(Playcode.Repo)
+    xmls = Enum.map(shapes, fn {_shape, build} -> build.() end)
+    Sandbox.stop_owner(owner)
+
+    {of_shapes, of_documents} =
+      (xmls ++ [@valid, @malformed, @valid, @invalid])
+      |> TeiValidator.validate_all()
+      |> Enum.split(length(shapes))
+
+    %{shapes: Enum.zip(Enum.map(shapes, &elem(&1, 0)), of_shapes), documents: of_documents}
+  end
+
+  test "every shape of play exports as schema-valid TEI", %{shapes: shapes} do
+    assert for({shape, result} <- shapes, result != {:ok, :valid}, do: {shape, result}) == []
+  end
+
+  test "each document gets its own result, its errors its own", %{documents: documents} do
+    assert [
+             {:ok, :valid},
+             {:error, [_ | _] = malformed_errors},
+             {:ok, :valid},
+             {:error, [_ | _] = invalid_errors}
+           ] = documents
+
+    assert Enum.any?(malformed_errors, &(&1 =~ "bad"))
+    refute Enum.any?(malformed_errors, &(&1 =~ "bogus"))
+    assert Enum.any?(invalid_errors, &(&1 =~ "bogus"))
+    refute Enum.any?(invalid_errors, &(&1 =~ "bad"))
+    # A line naming the document names it "TEI-XML", never xmllint's temporary file.
+    assert ["TEI-XML:" <> _ | _] = malformed_errors
+    assert ["TEI-XML:" <> _ | _] = invalid_errors
+    refute Enum.any?(malformed_errors ++ invalid_errors, &(&1 =~ ".xml"))
   end
 
   # --- The shapes ---

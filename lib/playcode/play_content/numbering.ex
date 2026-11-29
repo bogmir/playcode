@@ -171,7 +171,12 @@ defmodule Playcode.PlayContent.Numbering do
   # A padded number is the same number ("0001" is "1", as problem 1 stores a verse's): a
   # paragraph's markers may still be padded as their file wrote them, and stay so.
   defp unpadded(nil), do: nil
-  defp unpadded(text), do: Regex.replace(~r/(?<=\A|n=")0+(?=\d+(?:\z|"))/, text, "")
+
+  defp unpadded(text) do
+    if String.starts_with?(text, "0") or String.contains?(text, ~s(n="0)),
+      do: Regex.replace(~r/(?<=\A|n=")0+(?=\d+(?:\z|"))/, text, ""),
+      else: text
+  end
 
   @doc "`rows` with their numbers as the rule of `type` and `restart` counts them."
   def expected(rows, type, restart) do
