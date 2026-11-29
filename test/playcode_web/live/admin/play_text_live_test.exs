@@ -405,6 +405,13 @@ defmodule PlaycodeWeb.Admin.PlayTextLiveTest do
       assert has_element?(lv, "#text-editor code", "{v}Dos.")
     end
 
+    test "a review the browser could not keep is said", %{conn: conn, play: play} do
+      lv = conn |> open_page(play) |> paste("{e}Escena 1\n{p}FEBO {v}Uno.")
+
+      assert render_hook(lv, "not_kept", %{}) =~
+               t("The browser could not keep this review: reloading the page would lose it.")
+    end
+
     test "a new text starts with no bookmarks", %{conn: conn, play: play} do
       lv = conn |> open_page(play) |> paste("{e}Escena 1\n{p}FEBO {v}Uno.")
       lv |> element("#row-2 button[aria-label='#{t("Bookmark")}']") |> render_click()

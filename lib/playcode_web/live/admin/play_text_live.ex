@@ -170,6 +170,15 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
 
   defp event("restore", _params, socket), do: {:noreply, socket}
 
+  defp event("not_kept", _params, socket) do
+    {:noreply,
+     put_flash(
+       socket,
+       :error,
+       gettext("The browser could not keep this review: reloading the page would lose it.")
+     )}
+  end
+
   defp event("read_as", %{"format" => format}, %{assigns: %{paragraphs: [_ | _]}} = socket)
        when format in ["premarked", "unmarked"] do
     format = String.to_existing_atom(format)
