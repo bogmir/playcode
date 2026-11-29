@@ -19,6 +19,7 @@ done, dead or only a note of what was measured does not stay here: `docs/history
 - [ ] **A second reader** - stage 1 is the rules alone: a model reading the text (Jev, measured in `tmp/guessing/`) would doubt what it reads otherwise, catching some of the ~36 wrong-and-unflagged pieces per 1,000 lines. Wait for the corrections the activity log's `review` entries collect
 - [ ] **Verse numbers on the unmarked page** - the page draws its own rows and applies no numbering rule; a reader cannot cite "v. 230" while reviewing
 - [ ] **Split-verse parts by syllable count** - the rules join a short reply to the verse before by its length in characters (`:fits_measure`), which doubts many a one-line reply ("I go." in The Jew of Malta)
+- [ ] **Abbreviated speakers written out** - the page keeps a name as typed ("NEB." in The Coffer's file, "Cle." in Philaster's), while the published texts write it out: 95.5% of the corpus's speakers are cast-list words ("NEBBIA", "Cleremont"), a few plays keep their source's abbreviations (Il Pastor Fido, Les Abusez). Offer, once per name, the cast-list name it begins (NEB → NEBBIA), confirmed by the researcher, never applied silently; a play with no cast list yet has nothing to offer
 - [ ] **"NAME, *direction*" on one line** - a speaker's name followed by a direction in italics on its line is read as a stage direction (`:name_with_text`, the cast list of The Jew of Malta); kept out of stage 1 so that Saint Genest stays a file the rules were not fitted to
 
 ## Round trip (2026-10-11)
