@@ -59,7 +59,13 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
        |> stream_configure(:front_rows, dom_id: & &1.id)
        |> stream_configure(:body_rows, dom_id: & &1.id)
        |> assign(:too_long?, false)
-       |> assign(pane: :review, bookmarks: MapSet.new(), unfolded: MapSet.new(), fold?: false)
+       |> assign(
+         pane: :review,
+         bookmarks: %{},
+         noting: false,
+         unfolded: MapSet.new(),
+         fold?: false
+       )
        |> assign(:original, original(play))
        |> assign_pieces([])
        |> sync_rows()
@@ -116,7 +122,7 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
       too_long?: false,
       said: nil
     )
-    |> assign(bookmarks: MapSet.new(), unfolded: MapSet.new(), fold?: false)
+    |> assign(bookmarks: %{}, noting: false, unfolded: MapSet.new(), fold?: false)
     |> assign_pieces(TextFromWord.read(format, paragraphs))
     |> push_event("text:keep", %{
       format: format,
@@ -169,7 +175,10 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
        )
        when format in ["premarked", "unmarked"] do
     format = String.to_existing_atom(format)
-    marks = for %{"id" => id, "text" => text} <- List.wrap(params["bookmarks"]), do: {id, text}
+
+    marks =
+      for %{"id" => id, "text" => text} = mark <- List.wrap(params["bookmarks"]),
+          do: {id, text, note(mark["note"])}
 
     case KeptReview.restore(format, paragraphs, corrections) do
       {:ok, paragraphs, pieces} ->
@@ -186,7 +195,7 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
            said: nil,
            fold?: false
          )
-         |> assign(bookmarks: bookmarked(pieces, marks), unfolded: MapSet.new())
+         |> assign(bookmarks: bookmarked(pieces, marks), noting: false, unfolded: MapSet.new())
          |> assign_pieces(pieces)}
 
       :error ->
@@ -209,22 +218,23 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
         {:noreply, socket}
 
       id ->
-        bookmarks = socket.assigns.bookmarks
-
-        bookmarks =
-          if id in bookmarks, do: MapSet.delete(bookmarks, id), else: MapSet.put(bookmarks, id)
-
-        kept =
-          for id <- Enum.sort(bookmarks),
-              do: %{id: id, text: Enum.at(socket.assigns.pieces, id).text}
-
-        {:noreply,
-         socket |> assign(:bookmarks, bookmarks) |> push_event("text:keep", %{bookmarks: kept})}
+        if Map.has_key?(socket.assigns.bookmarks, id),
+          do: {:noreply, keep_bookmarks(socket, Map.delete(socket.assigns.bookmarks, id))},
+          else: {:noreply, assign(socket, :noting, id == socket.assigns.open)}
     end
   end
 
+  defp event("keep_bookmark", %{"note" => note}, %{assigns: %{open: id}} = socket)
+       when is_integer(id) do
+    {:noreply, keep_bookmarks(socket, Map.put(socket.assigns.bookmarks, id, note(note)))}
+  end
+
+  defp event("keep_bookmark", _params, socket), do: {:noreply, socket}
+
+  defp event("cancel_note", _params, socket), do: {:noreply, assign(socket, :noting, false)}
+
   defp event("next_bookmark", _params, socket) do
-    marks = Enum.sort(socket.assigns.bookmarks)
+    marks = socket.assigns.bookmarks |> Map.keys() |> Enum.sort()
     from = place(socket.assigns) || -1
     {:noreply, open_line(socket, Enum.find(marks, &(&1 > from)) || List.first(marks))}
   end
@@ -248,7 +258,7 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
      if(pane in panes(socket.assigns.original), do: assign(socket, :pane, pane), else: socket)}
   end
 
-  defp event("close", _params, socket), do: {:noreply, assign(socket, :open, nil)}
+  defp event("close", _params, socket), do: {:noreply, open_line(socket, nil)}
 
   defp event("next", _params, socket),
     do: {:noreply, open_line(socket, next_open(socket.assigns, place(socket.assigns)))}
@@ -338,11 +348,24 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
   defp bookmarked(pieces, marks) do
     pieces = List.to_tuple(pieces)
 
-    for {id, text} <- Enum.take(marks, 10_000),
+    for {id, text, note} <- Enum.take(marks, 10_000),
         is_integer(id) and id >= 0 and id < tuple_size(pieces),
         elem(pieces, id).text == text,
-        into: MapSet.new(),
-        do: id
+        into: %{},
+        do: {id, note}
+  end
+
+  defp note(note) when is_binary(note), do: note |> String.trim() |> String.slice(0, 200)
+  defp note(_note), do: ""
+
+  defp keep_bookmarks(socket, bookmarks) do
+    kept =
+      for {id, note} <- Enum.sort(bookmarks),
+          do: %{id: id, text: Enum.at(socket.assigns.pieces, id).text, note: note}
+
+    socket
+    |> assign(bookmarks: bookmarks, noting: false)
+    |> push_event("text:keep", %{bookmarks: kept})
   end
 
   # A row is sent to the browser again only when what it shows changed: Next, a review or
@@ -383,7 +406,7 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
       %{
         piece: piece,
         pane: assigns.pane,
-        bookmarked: piece.id in assigns.bookmarks,
+        bookmark: assigns.bookmarks[piece.id],
         doubt: Piece.doubt?(piece),
         original: assigns.beside[piece.id],
         open: if(piece.id == assigns.open, do: opened(assigns, piece.id))
@@ -421,12 +444,13 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
 
   defp changed(item, _socket), do: item
 
-  defp opened(%{pieces: pieces, paragraphs: paragraphs, review: review}, id) do
+  defp opened(%{pieces: pieces, paragraphs: paragraphs, review: review, noting: noting}, id) do
     piece = Enum.at(pieces, id)
 
     %{
       runs: Enum.at(paragraphs, piece.line).runs,
-      initial: PieceDraft.initial_for(review, pieces, piece)
+      initial: PieceDraft.initial_for(review, pieces, piece),
+      noting: noting
     }
   end
 
@@ -464,7 +488,7 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
 
   defp shown?(assigns, piece) do
     Piece.is_heading(piece.kind) or piece.reviewed or piece.id == assigns.open or
-      piece.id in assigns.bookmarks or piece.id in assigns.unfolded or
+      Map.has_key?(assigns.bookmarks, piece.id) or piece.id in assigns.unfolded or
       PieceDraft.to_look_at?(assigns.review, piece)
   end
 
@@ -525,7 +549,7 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
 
     places = List.to_tuple(places)
 
-    for id <- Enum.sort(assigns.bookmarks) do
+    for {id, note} <- Enum.sort(assigns.bookmarks) do
       where =
         places
         |> elem(id)
@@ -533,7 +557,7 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
         |> Enum.reject(&is_nil/1)
         |> Enum.map_join(" · ", &InlineMarkup.plain(&1.text))
 
-      {Enum.at(assigns.pieces, id), where}
+      {Enum.at(assigns.pieces, id), where, note}
     end
   end
 
@@ -547,8 +571,8 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
     found && found.id
   end
 
-  defp open_line(socket, nil), do: assign(socket, :open, nil)
-  defp open_line(socket, id), do: assign(socket, open: id, at: id)
+  defp open_line(socket, nil), do: assign(socket, open: nil, noting: false)
+  defp open_line(socket, id), do: assign(socket, open: id, at: id, noting: false)
 
   defp place(assigns), do: assigns.open || assigns.at
 
@@ -794,12 +818,12 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
               </button>
               <details id="text-bookmarks" class="dropdown">
                 <summary class="btn btn-xs">
-                  ★ {ngettext("1 bookmark", "%{count} bookmarks", MapSet.size(@bookmarks))}
+                  ★ {ngettext("1 bookmark", "%{count} bookmarks", map_size(@bookmarks))}
                   <kbd class="kbd kbd-xs text-base-content">'</kbd>
                 </summary>
                 <div class="dropdown-content z-10 mt-1 grid w-80 max-w-[80vw] gap-1 rounded-box border border-base-300 bg-base-100 p-2 shadow">
                   <button
-                    :for={{piece, where} <- @bookmark_list}
+                    :for={{piece, where, note} <- @bookmark_list}
                     type="button"
                     phx-click="open"
                     phx-value-id={piece.id}
@@ -807,6 +831,7 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
                   >
                     <span :if={where != ""} class="text-xs text-base-content/70">{where}</span>
                     <span class="truncate">{InlineMarkup.plain(piece.text)}</span>
+                    <span :if={note != ""} class="text-xs text-primary">{note}</span>
                   </button>
                   <p class="px-2 text-xs text-base-content/70">
                     {gettext("On the open piece: M. To the next bookmark: '")}

@@ -200,6 +200,8 @@ defmodule PlaycodeWeb.Admin.PlayTextRow do
   attr :warning, :boolean, required: true
   attr :error, :boolean, required: true
 
+  attr :bookmark, :string, default: nil
+
   defp piece(assigns) do
     ~H"""
     <button
@@ -250,6 +252,10 @@ defmodule PlaycodeWeb.Admin.PlayTextRow do
         <span :if={@piece.source == :untagged} class="badge badge-sm badge-outline ml-1 font-sans">
           {gettext("no tag")}
         </span>
+        <span :if={@bookmark} class="sr-only">{gettext("Bookmarked:")}</span>
+        <span :if={@bookmark} class="ml-2 font-sans text-xs not-italic text-primary">
+          {@bookmark}
+        </span>
       </span>
     </button>
     """
@@ -270,8 +276,17 @@ defmodule PlaycodeWeb.Admin.PlayTextRow do
   attr :warnings, :list, required: true
   attr :errors, :list, required: true
   attr :initial, :map, default: nil
+  attr :bookmark, :string, default: nil
+  attr :noting, :boolean, default: false
 
   defp editor(assigns) do
+    {kinds, more} = Enum.split(Enum.zip(Piece.kinds(), ~w(1 2 3 4 5 6 7 8 9 0)), 7)
+
+    more_shown? =
+      Enum.any?([assigns.piece.kind, assigns.piece.proposed_kind], &(&1 in [:mark, :scene, :act]))
+
+    assigns = assign(assigns, kinds: kinds, more: more, more_shown?: more_shown?)
+
     ~H"""
     <div
       id="text-editor"
@@ -305,21 +320,18 @@ defmodule PlaycodeWeb.Admin.PlayTextRow do
         </button>
       </p>
       <div class="flex flex-wrap gap-1" role="group" aria-label={gettext("Kind")}>
+        <.kind :for={{kind, key} <- @kinds} kind={kind} key={key} chosen={@piece.kind} />
+        <span id="text-more" hidden={not @more_shown?} class="contents">
+          <.kind :for={{kind, key} <- @more} kind={kind} key={key} chosen={@piece.kind} />
+        </span>
         <button
-          :for={{kind, key} <- Enum.zip(Piece.kinds(), ~w(1 2 3 4 5 6 7 8 9 0))}
+          :if={not @more_shown?}
           type="button"
-          data-kind={kind}
-          phx-click="choose"
-          phx-value-kind={kind}
-          aria-pressed={to_string(@piece.kind == kind)}
-          class={[
-            "btn btn-xs gap-1",
-            if(@piece.kind == kind, do: "btn-primary", else: "btn-ghost border-base-300")
-          ]}
+          phx-click={JS.remove_attribute("hidden", to: "#text-more") |> JS.hide()}
+          class="btn btn-ghost btn-xs gap-1 border-dashed border-base-300"
         >
-          <kbd class="kbd kbd-xs text-base-content">{key}</kbd>
-          {kind_label(kind)}
-          <span class="font-mono">{tag(kind)}</span>
+          {gettext("more…")}
+          <kbd :for={{_kind, key} <- @more} class="kbd kbd-xs text-base-content">{key}</kbd>
         </button>
       </div>
       <div class="flex flex-wrap items-center gap-3">
@@ -336,6 +348,41 @@ defmodule PlaycodeWeb.Admin.PlayTextRow do
           />
           {gettext("said aside")} <span class="font-mono">((…))</span>
         </label>
+        <form
+          :if={@noting}
+          id="text-bookmark-note"
+          phx-submit="keep_bookmark"
+          class="flex items-center gap-1"
+        >
+          <input
+            type="text"
+            name="note"
+            maxlength="200"
+            aria-label={gettext("Why come back to it (optional)")}
+            placeholder={gettext("Why come back to it (optional)")}
+            phx-mounted={JS.focus()}
+            phx-keydown="cancel_note"
+            phx-key="Escape"
+            class="input input-xs w-64"
+          />
+          <button type="submit" class="btn btn-primary btn-outline btn-xs">
+            ★ {gettext("Keep")} <kbd class="kbd kbd-xs text-base-content">↵</kbd>
+          </button>
+        </form>
+        <button
+          :if={not @noting}
+          id="text-bookmark"
+          type="button"
+          phx-click="bookmark"
+          phx-value-id={@piece.id}
+          aria-pressed={to_string(@bookmark != nil)}
+          class="btn btn-ghost btn-xs border-base-300"
+        >
+          {if @bookmark,
+            do: "★ " <> gettext("Remove bookmark"),
+            else: "☆ " <> gettext("To come back to")}
+          <kbd class="kbd kbd-xs text-base-content">M</kbd>
+        </button>
         <button id="text-close" type="button" phx-click="close" class="btn btn-ghost btn-xs">
           {gettext("Close")} <kbd class="kbd kbd-xs text-base-content">Esc</kbd>
         </button>
@@ -347,6 +394,30 @@ defmodule PlaycodeWeb.Admin.PlayTextRow do
     """
   end
 
+  attr :kind, :atom, required: true
+  attr :key, :string, required: true
+  attr :chosen, :atom, required: true
+
+  defp kind(assigns) do
+    ~H"""
+    <button
+      type="button"
+      data-kind={@kind}
+      phx-click="choose"
+      phx-value-kind={@kind}
+      aria-pressed={to_string(@chosen == @kind)}
+      class={[
+        "btn btn-xs gap-1",
+        if(@chosen == @kind, do: "btn-primary", else: "btn-ghost border-base-300")
+      ]}
+    >
+      <kbd class="kbd kbd-xs text-base-content">{@key}</kbd>
+      {kind_label(@kind)}
+      <span class="font-mono">{tag(@kind)}</span>
+    </button>
+    """
+  end
+
   defp typed_parts(runs) do
     for run <- runs, {part, i} <- Enum.with_index(String.split(run.text, "\t")) do
       {i > 0, part, run.italic}
@@ -355,7 +426,7 @@ defmodule PlaycodeWeb.Admin.PlayTextRow do
 
   attr :piece, :map, required: true
   attr :pane, :atom, required: true
-  attr :bookmarked, :boolean, required: true
+  attr :bookmark, :string, default: nil, doc: "why the line is bookmarked; nil when it is not"
   attr :doubt, :boolean, required: true
   attr :original, :map, default: nil
   attr :warning, :boolean, required: true
@@ -372,21 +443,12 @@ defmodule PlaycodeWeb.Admin.PlayTextRow do
     The Jew of Malta) every change the page made cost 200 ms of layout. --%>
     <div
       id={"row-#{@piece.id}"}
+      data-bookmark={@bookmark != nil}
       class="grid grid-cols-[1.5rem_minmax(0,1fr)] [contain-intrinsic-size:auto_1.75rem] [content-visibility:auto] lg:grid-cols-[1.5rem_minmax(0,1fr)_minmax(0,1fr)]"
     >
-      <button
-        type="button"
-        phx-click="bookmark"
-        phx-value-id={@piece.id}
-        aria-label={gettext("Bookmark")}
-        aria-pressed={to_string(@bookmarked)}
-        class={[
-          "cursor-pointer self-start pt-0.5 text-center font-sans text-sm",
-          if(@bookmarked, do: "text-primary", else: "text-base-content/25 hover:text-primary")
-        ]}
-      >
-        ★
-      </button>
+      <span aria-hidden="true" class="self-start pt-0.5 text-center font-sans text-sm text-primary">
+        {if @bookmark, do: "★"}
+      </span>
       <div
         data-changed={@changed}
         class={[
@@ -397,6 +459,7 @@ defmodule PlaycodeWeb.Admin.PlayTextRow do
       >
         <.piece
           piece={@piece}
+          bookmark={@bookmark}
           open={@open != nil}
           doubt={@doubt}
           warning={@warning}
@@ -434,6 +497,8 @@ defmodule PlaycodeWeb.Admin.PlayTextRow do
           warnings={@warnings}
           errors={@errors}
           initial={@open.initial}
+          bookmark={@bookmark}
+          noting={@open.noting}
         />
       </div>
     </div>
