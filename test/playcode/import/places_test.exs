@@ -12,6 +12,11 @@ defmodule Playcode.Import.PlacesTest do
 
   @dump "test/fixtures/filemaker/places"
 
+  setup_all do
+    {:ok, data} = Import.load(@dump)
+    %{data: data}
+  end
+
   setup do
     plays =
       for code <- ~w(
@@ -28,8 +33,7 @@ defmodule Playcode.Import.PlacesTest do
           ),
           do: play_fixture(%{"code" => code})
 
-    {:ok, data} = Import.load(@dump)
-    %{plays: plays, data: data}
+    %{plays: plays}
   end
 
   defp plan(%{plays: plays, data: data}), do: Import.plan(data, plays)
