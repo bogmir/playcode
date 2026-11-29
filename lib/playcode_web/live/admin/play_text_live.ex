@@ -170,23 +170,6 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
 
   defp event("restore", _params, socket), do: {:noreply, socket}
 
-  defp event("read_as", %{"format" => format}, %{assigns: %{paragraphs: [_ | _]}} = socket)
-       when format in ["premarked", "unmarked"] do
-    format = String.to_existing_atom(format)
-    %{paragraphs: paragraphs, pieces: pieces} = socket.assigns
-    marks = for id <- socket.assigns.bookmarks, do: {id, Enum.at(pieces, id).text}
-    pieces = KeptReview.read(format, paragraphs, KeptReview.corrections(pieces))
-
-    {:noreply,
-     socket
-     |> assign(format: format, open: nil, unfolded: MapSet.new())
-     |> assign(:bookmarks, bookmarked(pieces, marks))
-     |> assign_pieces(pieces)
-     |> push_event("text:keep", %{format: format, corrections: KeptReview.corrections(pieces)})}
-  end
-
-  defp event("read_as", _params, socket), do: {:noreply, socket}
-
   defp event("open", %{"id" => id}, socket) do
     case piece_id(socket, id) do
       nil -> {:noreply, socket}
@@ -577,27 +560,13 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
           <p :if={@too_long?} role="alert" class="text-error">
             {gettext("The text is too long to read.")}
           </p>
-          <p :if={@paragraphs} id="text-read-as" class="flex flex-wrap items-center gap-2">
-            <span>
-              {if @tags == 0,
-                do: gettext("No tags found."),
-                else: ngettext("1 tag found.", "%{count} tags found.", @tags)}
-            </span>
-            <span>{gettext("Read as:")}</span>
-            <span class="join">
-              <button
-                :for={
-                  {format, label} <- [premarked: gettext("Premarked"), unmarked: gettext("Unmarked")]
-                }
-                type="button"
-                phx-click="read_as"
-                phx-value-format={format}
-                aria-pressed={to_string(@format == format)}
-                class={["btn btn-xs join-item", @format == format && "btn-primary"]}
-              >
-                {label}
-              </button>
-            </span>
+          <p :if={@paragraphs} id="text-format">
+            <%= if @format == :premarked do %>
+              {gettext("Premarked: every line as you tagged it.")}
+              <span class="text-base-content/70">{ngettext("1 tag", "%{count} tags", @tags)}</span>
+            <% else %>
+              {gettext("No tags: Playcode tagged it with its rules.")}
+            <% end %>
           </p>
         </section>
 

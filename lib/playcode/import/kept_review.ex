@@ -28,8 +28,7 @@ defmodule Playcode.Import.KeptReview do
     end
   end
 
-  @doc "The paragraphs read as `format`, with each correction (`corrections/1`'s) whose piece is the same."
-  def read(format, paragraphs, corrections) do
+  defp read(format, paragraphs, corrections) do
     Enum.reduce(corrections, TextFromWord.read(format, paragraphs), fn correction, pieces ->
       case Enum.at(pieces, correction.id) do
         %{text: text} when text == correction.text ->

@@ -124,8 +124,8 @@ defmodule PlaycodeWeb.Admin.PlayTextLiveTest do
       before = stored(play)
       lv = conn |> open_page(play) |> drop(@ejercicio) |> every_line()
 
-      assert has_element?(lv, "#text-read-as", t("Read as:"))
-      assert has_element?(lv, "#text-read-as button[aria-pressed=true]", t("Premarked"))
+      assert has_element?(lv, "#text-format", t("Premarked: every line as you tagged it."))
+      refute has_element?(lv, "#text-format button")
       assert has_element?(lv, "#text-rows button", "Será remedio casarte.")
       assert has_element?(lv, "#text-summary", "RICARDO")
       assert has_element?(lv, "#text-summary", t("No warnings."))
@@ -138,7 +138,7 @@ defmodule PlaycodeWeb.Admin.PlayTextLiveTest do
       lv = conn |> open_page(play) |> paste("{e}Escena 1\n{p}FEBO {v}Uno.")
 
       assert has_element?(lv, "#text-rows button", "Uno.")
-      assert has_element?(lv, "#text-read-as", n("1 tag found.", "%{count} tags found.", 3))
+      assert has_element?(lv, "#text-format", n("1 tag", "%{count} tags", 3))
     end
 
     test "shows each warning on the row of its line", %{conn: conn, play: play} do
@@ -492,8 +492,8 @@ defmodule PlaycodeWeb.Admin.PlayTextLiveTest do
          %{conn: conn, play: play} do
       lv = conn |> open_page(play) |> drop_lines(@scene) |> every_line()
 
-      assert has_element?(lv, "#text-read-as", t("No tags found."))
-      assert has_element?(lv, "#text-read-as button[aria-pressed=true]", t("Unmarked"))
+      assert has_element?(lv, "#text-format", t("No tags: Playcode tagged it with its rules."))
+      refute has_element?(lv, "#text-format button")
       assert has_element?(lv, "#text-rows button", "So that of thus much that return was made;")
       assert has_element?(lv, "#text-summary", n("1 doubt", "%{count} doubts", 2))
 
@@ -513,19 +513,6 @@ defmodule PlaycodeWeb.Admin.PlayTextLiveTest do
         paragraphs: [_ | _],
         corrections: []
       })
-    end
-
-    test "can be read as premarked instead, and back", %{conn: conn, play: play} do
-      lv = conn |> open_page(play) |> drop_lines(@scene)
-
-      lv |> element("#text-read-as button", t("Premarked")) |> render_click()
-      assert has_element?(lv, "#text-read-as button[aria-pressed=true]", t("Premarked"))
-      assert has_element?(lv, "#text-rows button", t("no tag"))
-      refute has_element?(lv, "#text-rows [data-doubt]")
-      assert_push_event(lv, "text:keep", %{format: :premarked})
-
-      lv |> element("#text-read-as button", t("Unmarked")) |> render_click()
-      assert has_element?(lv, "#text-summary", n("1 doubt", "%{count} doubts", 2))
     end
 
     test "a click on a piece opens it with the line as typed and why it is proposed",
@@ -639,7 +626,6 @@ defmodule PlaycodeWeb.Admin.PlayTextLiveTest do
 
       render_hook(lv, "choose", %{"kind" => "verse"})
       render_hook(lv, "choose", %{"kind" => "stanza"})
-      render_hook(lv, "read_as", %{"format" => "tei"})
       render_hook(lv, "fix", %{})
       assert render(lv) == html
     end
