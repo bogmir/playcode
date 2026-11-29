@@ -2,7 +2,7 @@
 // `node --test`.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { TextReview, keyAction, takeOldReview } from '../../assets/js/text_review.mjs';
+import { TextReview, keyAction, scrollUntilStill, takeOldReview } from '../../assets/js/text_review.mjs';
 
 const elements = {
   body: { tagName: 'BODY' },
@@ -111,4 +111,29 @@ test('a review the browser keeps says nothing', () => {
 
   assert.deepEqual(hook.pushed, []);
   assert.equal(store['playcode.text.p1'], '{"corrections":[]}');
+});
+
+function movingLine(tops) {
+  let calls = 0;
+  const line = {
+    scrollIntoView() { calls += 1; },
+    getBoundingClientRect() { return { top: tops[Math.min(calls, tops.length) - 1] }; },
+  };
+  return { line, calls: () => calls };
+}
+
+const now = (step) => step();
+
+test('a far line is scrolled to again until it holds still for three frames', () => {
+  const { line, calls } = movingLine([48684, 2310, 182, 182, 182, 182]);
+  scrollUntilStill(line, now);
+  assert.equal(calls(), 6);
+});
+
+test('a line that never settles is scrolled to a bounded number of times', () => {
+  let top = 0;
+  let calls = 0;
+  const line = { scrollIntoView() { calls += 1; }, getBoundingClientRect() { top += 10; return { top }; } };
+  scrollUntilStill(line, now);
+  assert.equal(calls, 21);
 });

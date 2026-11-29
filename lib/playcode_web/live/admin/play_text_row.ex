@@ -321,7 +321,7 @@ defmodule PlaycodeWeb.Admin.PlayTextRow do
     ~H"""
     <div
       id="text-editor"
-      phx-hook=".Editor"
+      phx-hook="TextEditor"
       class="my-2 ml-3 grid cursor-default gap-2 rounded-box border-2 border-primary bg-base-100 p-3 font-sans text-sm"
     >
       <div class="grid gap-1">
@@ -419,9 +419,6 @@ defmodule PlaycodeWeb.Admin.PlayTextRow do
         </button>
       </div>
     </div>
-    <script :type={Phoenix.LiveView.ColocatedHook} name=".Editor">
-      export default {mounted() { this.el.scrollIntoView({block: "nearest"}) }}
-    </script>
     """
   end
 
