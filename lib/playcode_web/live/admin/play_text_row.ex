@@ -236,7 +236,7 @@ defmodule PlaycodeWeb.Admin.PlayTextRow do
           tag_class(@piece.kind, @doubt)
         ]}
       >
-        {if @doubt, do: "?"}{Piece.tag(@piece.kind)}
+        {if @doubt or @piece.source == :untagged, do: "?"}{Piece.tag(@piece.kind)}
       </span>
       <span class={[
         "min-w-0",

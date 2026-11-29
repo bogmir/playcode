@@ -415,6 +415,19 @@ defmodule PlaycodeWeb.Admin.PlayTextLiveTest do
       assert chips(lv) == ["Prólogo", "I", "I.1 1", "II", "II.1"]
     end
 
+    test "Next goes on from the line last opened, after the editor is closed",
+         %{conn: conn, play: play} do
+      lv = conn |> open_page(play) |> paste("{e}Escena 1\nUno\nDos\nTres")
+
+      lv |> element("#text-next") |> render_click()
+      lv |> element("#text-next") |> render_click()
+      assert has_element?(lv, "#text-editor code", "Dos")
+
+      lv |> element("#text-close") |> render_click()
+      lv |> element("#text-next") |> render_click()
+      assert has_element?(lv, "#text-editor code", "Tres")
+    end
+
     test "Go to keeps a prologue's and an epilogue's words: they are not acts",
          %{conn: conn, play: play} do
       lv =
@@ -620,6 +633,14 @@ defmodule PlaycodeWeb.Admin.PlayTextLiveTest do
       assert tag_of(lv, "MERCHANT") == "P"
       assert tag_of(lv, "So that of thus much") == "V"
       assert tag_of(lv, @tush) == "?TI"
+    end
+
+    test "a line a premarked file left untagged shows the rules' guess with a question mark",
+         %{conn: conn, play: play} do
+      lv = conn |> open_page(play) |> paste("ACTO PRIMERO\n{e}Escena 1\n{p}FEBO {v}Uno.")
+
+      assert tag_of(lv, "ACTO PRIMERO") == "?A"
+      assert tag_of(lv, "Escena 1") == "E"
     end
 
     test "a choice says what it changed, and how many line numbers moved",

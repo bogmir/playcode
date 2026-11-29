@@ -50,6 +50,7 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
          format: :unmarked,
          tags: 0,
          open: nil,
+         at: nil,
          said: nil,
          flash?: false,
          flashes: 0,
@@ -111,6 +112,7 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
       format: format,
       tags: tags,
       open: nil,
+      at: nil,
       too_long?: false,
       said: nil
     )
@@ -180,6 +182,7 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
            format: format,
            tags: tags,
            open: nil,
+           at: nil,
            said: nil,
            fold?: format == :unmarked
          )
@@ -196,7 +199,7 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
   defp event("open", %{"id" => id}, socket) do
     case piece_id(socket, id) do
       nil -> {:noreply, socket}
-      id -> {:noreply, assign(socket, :open, id)}
+      id -> {:noreply, open_line(socket, id)}
     end
   end
 
@@ -222,8 +225,8 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
 
   defp event("next_bookmark", _params, socket) do
     marks = Enum.sort(socket.assigns.bookmarks)
-    from = socket.assigns.open || -1
-    {:noreply, assign(socket, :open, Enum.find(marks, &(&1 > from)) || List.first(marks))}
+    from = place(socket.assigns) || -1
+    {:noreply, open_line(socket, Enum.find(marks, &(&1 > from)) || List.first(marks))}
   end
 
   defp event("unfold", %{"from" => from, "to" => to}, socket) do
@@ -248,7 +251,7 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
   defp event("close", _params, socket), do: {:noreply, assign(socket, :open, nil)}
 
   defp event("next", _params, socket),
-    do: {:noreply, assign(socket, :open, next_open(socket.assigns, socket.assigns.open))}
+    do: {:noreply, open_line(socket, next_open(socket.assigns, place(socket.assigns)))}
 
   defp event("choose", %{"kind" => kind}, socket) do
     case Enum.find(Piece.kinds(), &(Atom.to_string(&1) == kind)) do
@@ -275,7 +278,7 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
 
       initial ->
         socket = socket |> review(initial.id, kind: :vi) |> review(id, [])
-        {:noreply, assign(socket, :open, next_open(socket.assigns, id))}
+        {:noreply, open_line(socket, next_open(socket.assigns, id))}
     end
   end
 
@@ -544,6 +547,11 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
     found && found.id
   end
 
+  defp open_line(socket, nil), do: assign(socket, :open, nil)
+  defp open_line(socket, id), do: assign(socket, open: id, at: id)
+
+  defp place(assigns), do: assigns.open || assigns.at
+
   defp settle(%{assigns: %{open: nil}} = socket, _changes), do: socket
 
   defp settle(%{assigns: %{open: id}} = socket, changes) do
@@ -551,7 +559,7 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
       PieceDraft.to_look_at?(socket.assigns.review, Enum.at(socket.assigns.pieces, id))
 
     socket = review(socket, id, changes)
-    assign(socket, :open, if(to_look_at?, do: next_open(socket.assigns, id)))
+    open_line(socket, if(to_look_at?, do: next_open(socket.assigns, id)))
   end
 
   # The kind shows at once; the play it makes (numbers, warnings), 300 ms for a long play,
@@ -761,7 +769,7 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
 
         <section
           :if={@pieces != []}
-          class="card flex h-dvh flex-col border border-base-300 bg-base-100 p-3"
+          class="card flex h-[calc(100dvh-3rem)] flex-col border border-base-300 bg-base-100 p-3"
           aria-labelledby="text-rows-label"
         >
           <div
