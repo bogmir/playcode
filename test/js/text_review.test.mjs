@@ -2,7 +2,7 @@
 // `node --test`.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { keyAction, takeOldReview } from '../../assets/js/text_review.mjs';
+import { TextReview, keyAction, takeOldReview } from '../../assets/js/text_review.mjs';
 
 const elements = {
   body: { tagName: 'BODY' },
@@ -87,4 +87,28 @@ test('a broken old review is dropped with its key', () => {
 
   assert.equal(takeOldReview(store, 'p1'), null);
   assert.deepEqual(store.items, {});
+});
+
+function hookOver(localStorage) {
+  Object.defineProperty(globalThis, 'localStorage', { value: localStorage, configurable: true });
+  const pushed = [];
+  return { ...TextReview, key: 'playcode.text.p1', kept: null, pushed, pushEvent: (event) => pushed.push(event) };
+}
+
+test('a review the browser has no room for is said to the page', () => {
+  const hook = hookOver({ setItem() { throw new Error('QuotaExceededError'); } });
+
+  hook.keep({ corrections: [] });
+
+  assert.deepEqual(hook.pushed, ['not_kept']);
+});
+
+test('a review the browser keeps says nothing', () => {
+  const store = { setItem(key, value) { this[key] = value; } };
+  const hook = hookOver(store);
+
+  hook.keep({ corrections: [] });
+
+  assert.deepEqual(hook.pushed, []);
+  assert.equal(store['playcode.text.p1'], '{"corrections":[]}');
 });

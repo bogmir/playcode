@@ -1,31 +1,71 @@
 defmodule Playcode.Import.Docx do
   @moduledoc """
-  A .docx's text, `word/document.xml`, unpacked only when the size the file declares for it
-  is one a play can have (the largest in the corpus is 4 MB): a small, highly compressed
-  file could otherwise unpack into gigabytes.
+  A .docx's text, `word/document.xml`, unpacked up to the size a play can have (the largest
+  in the corpus is 4 MB) and refused past it: a small, highly compressed file could
+  otherwise unpack into gigabytes. The size is counted while unpacking, since the one the
+  file declares is the file's own word.
   """
 
   @document ~c"word/document.xml"
   @max_bytes 50_000_000
+  @stored 0
+  @deflated 8
 
   def document_xml(path) do
-    path = String.to_charlist(path)
-
-    with {:ok, entries} <- :zip.list_dir(path),
-         :ok <- fits(entries),
-         {:ok, [{_name, xml}]} <- :zip.unzip(path, [:memory, {:file_list, [@document]}]) do
-      {:ok, xml}
-    else
-      {:ok, []} -> {:error, {:missing_entry, @document}}
-      {:error, reason} -> {:error, reason}
+    with {:ok, entries} <- :zip.list_dir(String.to_charlist(path)),
+         {:ok, offset, packed_size} <- document_entry(entries),
+         {:ok, file} <- File.open(path, [:read, :binary]) do
+      try do
+        unpack(file, offset, packed_size)
+      after
+        File.close(file)
+      end
     end
   end
 
-  defp fits(entries) do
-    case for({:zip_file, @document, info, _comment, _offset, _size} <- entries, do: elem(info, 1)) do
-      [size] when size <= @max_bytes -> :ok
-      [_size] -> {:error, :too_large}
-      [] -> {:error, {:missing_entry, @document}}
+  defp document_entry(entries) do
+    case for({:zip_file, @document, _info, _comment, offset, size} <- entries, do: {offset, size}) do
+      [{offset, packed_size}] -> {:ok, offset, packed_size}
+      _none_or_several -> {:error, {:missing_entry, @document}}
+    end
+  end
+
+  defp unpack(file, offset, packed_size) do
+    with {:ok,
+          <<"PK\x03\x04", _version_and_flags::32, method::little-16, _times_and_sizes::128,
+            name_length::little-16, extra_length::little-16>>} <- :file.pread(file, offset, 30),
+         {:ok, packed} <- :file.pread(file, offset + 30 + name_length + extra_length, packed_size) do
+      inflate(method, packed)
+    else
+      _unreadable -> {:error, :bad_zip}
+    end
+  end
+
+  defp inflate(@stored, text) when byte_size(text) > @max_bytes, do: {:error, :too_large}
+  defp inflate(@stored, text), do: {:ok, text}
+
+  defp inflate(@deflated, packed) do
+    zlib = :zlib.open()
+
+    try do
+      :ok = :zlib.inflateInit(zlib, -15)
+      inflate_within_limit(zlib, :zlib.safeInflate(zlib, packed), [], 0)
+    rescue
+      ErlangError -> {:error, :bad_zip}
+    after
+      :zlib.close(zlib)
+    end
+  end
+
+  defp inflate(_method, _packed), do: {:error, :bad_zip}
+
+  defp inflate_within_limit(zlib, {status, chunk}, text, size) do
+    size = size + IO.iodata_length(chunk)
+
+    cond do
+      size > @max_bytes -> {:error, :too_large}
+      status == :finished -> {:ok, IO.iodata_to_binary([text, chunk])}
+      true -> inflate_within_limit(zlib, :zlib.safeInflate(zlib, []), [text, chunk], size)
     end
   end
 end

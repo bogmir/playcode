@@ -173,4 +173,51 @@ defmodule Playcode.Export.StaticSitePlayLongDivisionsTest do
     assert in_order?(text.("act-1.html"), ["Figuras del acto", "Salen todos"])
     refute text.("act-1-s1.html") =~ "Figuras del acto"
   end
+
+  # As the full text and an act on one page print them: after the act's scenes.
+  describe "a long act's closing words" do
+    setup do
+      words = String.duplicate("palabra ", 9_000)
+
+      {play, dir} =
+        publish!("""
+        <div1 type="acto" n="1"><head>Acto I</head>
+          <div2 type="escena" n="1"><head>Escena 1</head><sp><speaker>A</speaker><p>#{words}uno</p></sp></div2>
+          <div2 type="escena" n="2"><head>Escena 2</head><sp><speaker>A</speaker><p>#{words}dos<note n="1" type="editor"><p>De la escena dos.</p></note></p></sp></div2>
+          <trailer>Fin del acto primero<note n="2" type="editor"><p>Del cierre.</p></note></trailer>
+        </div1>
+        """)
+
+      %{play: play, dir: dir}
+    end
+
+    test "print after its last scene, on that scene's page alone", %{play: play, dir: dir} do
+      text = &(page(dir, play, &1) |> LazyHTML.query(".division") |> LazyHTML.text())
+
+      last_words = "act-1-s2.html" |> text.() |> squish() |> String.slice(-40..-1//1)
+      assert in_order?(last_words, ["palabra dos", "Fin del acto primero"])
+      refute text.("act-1.html") =~ "Fin del acto primero"
+      refute text.("act-1-s1.html") =~ "Fin del acto primero"
+      assert occurrences(text.("text.html"), "Fin del acto primero") == 1
+    end
+
+    test "have their note listed there, after the scene's", %{play: play, dir: dir} do
+      listed = fn file ->
+        page(dir, play, file) |> LazyHTML.query("li[popover]") |> LazyHTML.attribute("id")
+      end
+
+      assert listed.("act-1.html") == []
+      assert listed.("act-1-s2.html") == ["note-1", "note-2"]
+    end
+
+    test "have their note found by the search on the page that prints it",
+         %{play: play, dir: dir} do
+      {"lines", _, %{"lines" => notes}} = load_js!(dir, "search/lines/#{play.code}/n0.js")
+
+      assert Enum.map(notes, &Enum.take(&1, 2)) == [
+               ["act-1-s2", "nref-1"],
+               ["act-1-s2", "nref-2"]
+             ]
+    end
+  end
 end

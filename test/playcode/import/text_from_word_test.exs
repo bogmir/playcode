@@ -326,7 +326,7 @@ defmodule Playcode.Import.TextFromWordTest do
   describe "a premarked text" do
     alias Playcode.Import.WordParser
 
-    # What the premarked page's tests use: a line of every kind the import warns of.
+    # As in play_text_live_test.exs: a line of every kind the import warns of.
     @every_kind [
       "{e}Escena 1",
       "{p}FEBO {v}Uno.",

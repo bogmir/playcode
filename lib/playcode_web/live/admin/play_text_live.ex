@@ -45,7 +45,7 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
        |> assign(:play, play)
        |> assign(:play_context, %{play: play, active_tab: :text})
        |> assign(paragraphs: nil, format: :unmarked, tags: 0, open: nil, sent_open: nil)
-       |> assign(:too_long?, false)
+       |> assign(too_long?: false, waiting: nil)
        |> assign(pane: :review, bookmarks: MapSet.new(), unfolded: MapSet.new(), fold?: true)
        |> assign(:original, original(play))
        |> assign_pieces([])
@@ -76,7 +76,7 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
 
       case result do
         {:ok, paragraphs} ->
-          {:noreply, socket |> read(paragraphs) |> sync_rows()}
+          {:noreply, socket |> offer(paragraphs, entry.client_name) |> sync_rows()}
 
         {:error, :too_large} ->
           {:noreply,
@@ -90,11 +90,20 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
     end
   end
 
+  defp offer(socket, paragraphs, name) do
+    if reviewed(socket.assigns.pieces) > 0 or MapSet.size(socket.assigns.bookmarks) > 0,
+      do: assign(socket, :waiting, %{name: name, paragraphs: paragraphs}),
+      else: read(socket, paragraphs)
+  end
+
+  defp reviewed(pieces), do: Enum.count(pieces, & &1.reviewed)
+
   defp read(socket, paragraphs) do
     {format, tags} = TextFromWord.format(paragraphs)
 
     socket
     |> assign(paragraphs: paragraphs, format: format, tags: tags, open: nil, too_long?: false)
+    |> assign(:waiting, nil)
     |> assign(bookmarks: MapSet.new(), unfolded: MapSet.new())
     |> assign_pieces(TextFromWord.read(format, paragraphs))
     |> push_event("text:keep", %{
@@ -135,13 +144,25 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
 
   defp event("paste", %{"text" => text}, socket) when is_binary(text) do
     cond do
-      byte_size(text) > TextFromWord.max_bytes() -> {:noreply, assign(socket, :too_long?, true)}
-      String.trim(text) == "" -> {:noreply, socket}
-      true -> {:noreply, read(socket, WordLayout.paragraphs_from_text(text))}
+      byte_size(text) > TextFromWord.max_bytes() ->
+        {:noreply, assign(socket, :too_long?, true)}
+
+      String.trim(text) == "" ->
+        {:noreply, socket}
+
+      true ->
+        {:noreply,
+         offer(socket, WordLayout.paragraphs_from_text(text), gettext("The pasted text"))}
     end
   end
 
   defp event("paste", _params, socket), do: {:noreply, socket}
+
+  defp event("replace", _params, %{assigns: %{waiting: %{paragraphs: paragraphs}}} = socket),
+    do: {:noreply, read(socket, paragraphs)}
+
+  defp event("replace", _params, socket), do: {:noreply, socket}
+  defp event("keep", _params, socket), do: {:noreply, assign(socket, :waiting, nil)}
 
   defp event(
          "restore",
@@ -169,6 +190,15 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
   end
 
   defp event("restore", _params, socket), do: {:noreply, socket}
+
+  defp event("not_kept", _params, socket) do
+    {:noreply,
+     put_flash(
+       socket,
+       :error,
+       gettext("The browser could not keep this review: reloading the page would lose it.")
+     )}
+  end
 
   defp event("read_as", %{"format" => format}, %{assigns: %{paragraphs: [_ | _]}} = socket)
        when format in ["premarked", "unmarked"] do
@@ -577,6 +607,29 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
           <p :if={@too_long?} role="alert" class="text-error">
             {gettext("The text is too long to read.")}
           </p>
+          <div
+            :if={@waiting}
+            id="text-waiting"
+            role="alert"
+            class="grid gap-2 rounded-sm border-l-4 border-warning bg-warning/10 p-2"
+          >
+            <p>
+              {gettext(
+                "%{name} would replace the text you are reviewing. Its review would be lost: %{reviewed}, %{bookmarks}.",
+                name: @waiting.name,
+                reviewed: ngettext("1 reviewed piece", "%{count} reviewed pieces", reviewed(@pieces)),
+                bookmarks: ngettext("1 bookmark", "%{count} bookmarks", MapSet.size(@bookmarks))
+              )}
+            </p>
+            <p class="flex flex-wrap gap-2">
+              <button type="button" phx-click="replace" class="btn btn-sm btn-outline btn-error">
+                {gettext("Replace the review")}
+              </button>
+              <button type="button" phx-click="keep" class="btn btn-sm btn-primary">
+                {gettext("Keep reviewing")}
+              </button>
+            </p>
+          </div>
           <p :if={@paragraphs} id="text-read-as" class="flex flex-wrap items-center gap-2">
             <span>
               {if @tags == 0,
@@ -621,7 +674,7 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
             </span>
             <span :if={@warnings == 0} class="text-success">{gettext("No warnings.")}</span>
             <span>
-              {ngettext("1 reviewed", "%{count} reviewed", Enum.count(@pieces, & &1.reviewed))}
+              {ngettext("1 reviewed", "%{count} reviewed", reviewed(@pieces))}
             </span>
           </p>
           <p :if={@format == :unmarked} class="border-l-4 border-info pl-2">

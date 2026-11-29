@@ -42,6 +42,10 @@ defmodule PlaycodeWeb.Admin.PlayTextRow do
   defp warning(:empty_scene), do: gettext("A scene with nothing but its heading")
   defp warning(:speaker_as_words), do: gettext("A speaker's name tagged as words")
   defp warning(:unclosed_aside), do: gettext("(( with no )): the aside is not read")
+
+  defp warning(:unpaired_aside),
+    do: gettext("(( or )) parted from its pair by a tag: the aside is not read")
+
   defp warning(:refused), do: gettext("Markup Playcode cannot store: correct it to import")
 
   defp warning(:closing_inside_act),
