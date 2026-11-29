@@ -2137,12 +2137,18 @@ defmodule Playcode.Import.TeiParser do
   defp squeeze(pieces) do
     pieces
     |> join_pieces()
-    |> String.replace(~r/<<(\s+)/, "\\1<<")
-    |> String.replace(~r/(\s+)>>/, ">>\\1")
-    |> String.replace(~r/\s+/, " ")
-    |> String.replace(~r/ ?\x{E002} ?/u, @break)
-    |> String.replace(~r/(<lb n="[^"]*"\/>) /, "\\1")
+    |> replace_where("<<", ~r/<<(\s+)/, "\\1<<")
+    |> replace_where(">>", ~r/(\s+)>>/, ">>\\1")
+    |> replace_where(["\n", "\t", "\r", "\v", "\f", "  "], ~r/\s+/, " ")
+    |> replace_where(@break, ~r/ ?\x{E002} ?/u, @break)
+    |> replace_where(~s(<lb n="), ~r/(<lb n="[^"]*"\/>) /, "\\1")
     |> String.trim()
+  end
+
+  defp replace_where(text, needed, pattern, replacement) do
+    if String.contains?(text, needed),
+      do: String.replace(text, pattern, replacement),
+      else: text
   end
 
   @folio_tag_first ~r/\A\s*<\/?folio(?: part="[IMF]")?>/
@@ -2254,6 +2260,8 @@ defmodule Playcode.Import.TeiParser do
     end
   end
 
+  @note_mark_start "\u{E000}"
+
   # Where a note was in the text being read: "\u{E000}<key><s|n>\u{E001}". The key finds
   # the note again among the element's (take_notes/2); "s" records that the source had
   # whitespace beside the note, so the words either side stay apart, and "n" that it had
@@ -2265,7 +2273,7 @@ defmodule Playcode.Import.TeiParser do
     spaced =
       (is_binary(before) and before =~ ~r/\s\z/u) or (is_binary(next) and next =~ ~r/\A\s/u)
 
-    "\u{E000}#{:erlang.phash2(note)}#{if spaced, do: "s", else: "n"}\u{E001}"
+    "#{@note_mark_start}#{:erlang.phash2(note)}#{if spaced, do: "s", else: "n"}\u{E001}"
   end
 
   @note_mark ~r/ ?\x{E000}(\d+)([sn])\x{E001} ?/u
@@ -2288,22 +2296,9 @@ defmodule Playcode.Import.TeiParser do
           do: attr_value(attrs, "n")
 
     {text, found} =
-      @note_mark
-      |> Regex.split(marked, include_captures: true)
-      |> Enum.reduce({"", []}, fn piece, {text, found} ->
-        case Regex.run(@note_mark, piece) do
-          [_, key, spaced] ->
-            space =
-              if spaced == "s" and text != "" and not String.ends_with?(text, @break),
-                do: " ",
-                else: ""
-
-            {text <> space, [{plain_length(text), Map.fetch!(by_key, key)} | found]}
-
-          nil ->
-            {text <> piece, found}
-        end
-      end)
+      if String.contains?(marked, @note_mark_start),
+        do: cut_at_note_marks(marked, by_key),
+        else: {marked, []}
 
     text = text |> String.trim_trailing() |> String.replace(@break, "\n")
     last = plain_length(text)
@@ -2315,6 +2310,25 @@ defmodule Playcode.Import.TeiParser do
        offset = min(offset, last)
        parse_note(note, offset) ++ Enum.flat_map(strays(note, own), &parse_note(&1, offset))
      end)}
+  end
+
+  defp cut_at_note_marks(marked, by_key) do
+    @note_mark
+    |> Regex.split(marked, include_captures: true)
+    |> Enum.reduce({"", []}, fn piece, {text, found} ->
+      case Regex.run(@note_mark, piece) do
+        [_, key, spaced] ->
+          space =
+            if spaced == "s" and text != "" and not String.ends_with?(text, @break),
+              do: " ",
+              else: ""
+
+          {text <> space, [{plain_length(text), Map.fetch!(by_key, key)} | found]}
+
+        nil ->
+          {text <> piece, found}
+      end
+    end)
   end
 
   # The <app>s inside a note that copy none of its element's entries (`own`, their `n`s):
