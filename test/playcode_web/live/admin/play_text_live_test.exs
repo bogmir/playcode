@@ -494,9 +494,19 @@ defmodule PlaycodeWeb.Admin.PlayTextLiveTest do
 
       assert chips(lv) == ["Prólogo", "I", "I.1 1", "I.2", "II", "II.1"]
 
-      lv |> element("#text-goto button", "I.2") |> render_click()
-      assert has_element?(lv, "#text-editor code", "{e}Escena 2")
+      # Since 2026-11-29 Go to only scrolls, in the browser: opening the heading's editor was
+      # in the way of reading the scene.
+      [row] =
+        lv
+        |> element("#text-goto button", "I.2")
+        |> render()
+        |> LazyHTML.from_fragment()
+        |> LazyHTML.attribute("data-goto")
 
+      assert has_element?(lv, "##{row} button", "Escena 2")
+      refute has_element?(lv, "#text-goto [phx-click]")
+
+      piece(lv, "Escena 2") |> render_click()
       choose(lv, t("verse"))
       assert chips(lv) == ["Prólogo", "I", "I.1 1", "II", "II.1"]
     end

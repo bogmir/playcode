@@ -2,7 +2,7 @@
 // `node --test`.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { TextReview, keyAction, scrollUntilStill, takeOldReview } from '../../assets/js/text_review.mjs';
+import { TextReview, keyAction, scrollUntilStill, takeOldReview, toTop } from '../../assets/js/text_review.mjs';
 
 const elements = {
   body: { tagName: 'BODY' },
@@ -136,4 +136,11 @@ test('a line that never settles is scrolled to a bounded number of times', () =>
   const line = { scrollIntoView() { calls += 1; }, getBoundingClientRect() { top += 10; return { top }; } };
   scrollUntilStill(line, now);
   assert.equal(calls, 21);
+});
+
+test('a heading goes to the top of the rows box, which alone scrolls', () => {
+  const box = { scrollTop: 1000, scrollIntoView() {}, getBoundingClientRect: () => ({ top: 135 }) };
+  const row = { closest: () => box, getBoundingClientRect: () => ({ top: 135 + 4200 - (box.scrollTop - 1000) }) };
+  scrollUntilStill(row, now, 20, toTop);
+  assert.equal(box.scrollTop, 5200);
 });
