@@ -17,7 +17,7 @@ defmodule Playcode.Import.LayoutGuesser do
   The survey reads the whole file before any line: the short line openings that come back
   again and again are its speakers' names ("And   I would…", a word that opens many lines and
   is seldom set apart, is none), and its entrances say whether its stage directions are set
-  in italics. The act heading is WordParser's `@division_heading`, which reads it untagged.
+  in italics. The act heading is `WordParser.division_heading?/1`'s, which reads it untagged.
 
   Each paragraph is then read alone. The speaker's name at its start, set apart by a tab or a
   wide gap or alone on its line, is a name when the file repeats it or it is in capitals
@@ -51,6 +51,8 @@ defmodule Playcode.Import.LayoutGuesser do
   speech of one line, which the layout does not decide, is what the speeches around it are.
   """
 
+  alias Playcode.Import.WordParser
+
   @wraps 70
   @continues 2
   @clearly_continues 6
@@ -60,8 +62,6 @@ defmodule Playcode.Import.LayoutGuesser do
   @metre_window 15
   @sure_run 3
 
-  @act ~r/^[\[⸢]?(?:\w+\s+)?(?:JORNADA|ACTO?|ACTE|ATTO|PR[OÓ]LOG(?:O|UE)|EP[IÍ]LOG(?:O|UE)|INDUCTION)\b/iu
-  @scene ~r/^(?:(?:escena|scena|scène|scene)\b|\[?\s*(?:\d+\.\s?\d+|[IVX]+\.\s?[ivx]+)\.?\s*\]?$)/iu
   @gap ~r/\t[\t ]*| {2,}[\t ]*/u
   @recurs 3
   @name_shape ~r/^[\p{Lu}\d][^,;!?¿¡()\[\]]*$/u
@@ -154,7 +154,8 @@ defmodule Playcode.Import.LayoutGuesser do
   defp name_shaped?(name, head) do
     name != "" and String.length(name) <= 30 and length(String.split(name)) <= 4 and
       name =~ @name_shape and (name == head or name == String.upcase(name)) and
-      not (name =~ @entrance) and not (name =~ @act) and not (name =~ @scene)
+      not (name =~ @entrance) and not WordParser.division_heading?(name) and
+      not WordParser.scene_heading?(name)
   end
 
   defp name_key(name), do: name |> String.downcase() |> squeeze()
@@ -206,17 +207,17 @@ defmodule Playcode.Import.LayoutGuesser do
       plain == "" ->
         line
 
-      capital? and head =~ @act and stage_like?(rest) ->
+      capital? and WordParser.division_heading?(head) and stage_like?(rest) ->
         %{
           line
           | heading: true,
             pieces: [piece(:act, head, true, :act_heading) | after_heading.()]
         }
 
-      capital? and plain =~ @act ->
+      capital? and WordParser.division_heading?(plain) ->
         %{line | heading: true, pieces: [piece(:act, plain, true, :act_heading)]}
 
-      capital? and head =~ @scene ->
+      capital? and WordParser.scene_heading?(head) ->
         %{
           line
           | heading: true,

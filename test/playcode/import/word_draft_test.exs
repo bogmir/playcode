@@ -406,6 +406,108 @@ defmodule Playcode.Import.WordDraftTest do
     end
   end
 
+  describe "what can be read more than one way" do
+    defp spoken_rows(draft) do
+      for {type, content, _n, _part, label, aside, continues, _position, _speakers} <-
+            rows(draft.divisions),
+          type in ~w(speech prose verse_line),
+          do: if(type == "speech", do: {:speech, label}, else: {content, aside, continues})
+    end
+
+    test "an untagged paragraph after prose that reads as something else is not joined to it" do
+      for other <- ["LAURA", "(Vase.)", "ESCENA II", "FIN DEL PRIMER ACTO"] do
+        assert mended(["{e}Escena 1", "{p}FEBO {pr}Uno.", other, "{p}LAURA {pr}Tres."]) ==
+                 {[{:speech, "FEBO"}, "Uno.", {:speech, "LAURA"}, "Tres."], [{2, :untagged}]},
+               other
+      end
+    end
+
+    test "an aside around words in parentheses keeps them whole" do
+      {spoken, []} =
+        mended(["{e}Scène 1", "{p}BARABAS {ap}(À part) {pr}(((Baptisé ! Que résoudre ?)))"])
+
+      assert spoken == [
+               {:speech, "BARABAS"},
+               ~s|<stage type="delivery">(À part)</stage> <aside>(Baptisé ! Que résoudre ?)</aside>|
+             ]
+
+      assert {[_, "<aside>a</aside> b <aside>c</aside>"], []} =
+               mended(["{e}Escena 1", "{p}FEBO {v}((a)) b ((c))"])
+    end
+
+    test "a speaker's name typed in another case is the same speaker" do
+      paragraphs = ["{e}Escena 1", "{p}FEBO {v}Uno.", "{pr}Febo {v}Dos."]
+
+      assert mended(paragraphs) ==
+               {[{:speech, "FEBO"}, "Uno.", {:speech, "FEBO"}, "Dos."], []}
+
+      assert draft!(paragraphs, play_fixture()).summary.speakers == [{"FEBO", 2}]
+    end
+
+    test "a speaker tag with no name makes no speaker of what follows" do
+      draft =
+        assert_draft_is_stored([
+          "{e}Escena 1",
+          "{p}FEBO {v}Uno.",
+          "{p} {v}Sin nombre.",
+          "{ap}{v}Un aparte."
+        ])
+
+      assert [{:speech, "FEBO"}, _uno, {:speech, nil}, _sin, {"Un aparte.", true, false}] =
+               spoken_rows(draft)
+    end
+
+    test "a closing with more of the act after it is no scene" do
+      draft =
+        assert_draft_is_stored([
+          "{a}ACT V",
+          "{e}Scene 1",
+          "{p}KING {v}Farewell.",
+          "{ac}[Exeunt.]",
+          "{e}THE END",
+          "Printed at London by I. Okes, 1640."
+        ])
+
+      assert draft.summary.scenes == 1
+
+      assert Enum.map(draft.warnings, &{&1.line, &1.kind}) ==
+               [{4, :closing_inside_act}, {5, :untagged}]
+    end
+
+    test "words said aside inside typed italics" do
+      assert {[_, "<<Hola >><aside><<adiós>></aside><< fin>>"], []} =
+               mended(["{e}Escena 1", "{p}FEBO {v}<<Hola ((adiós)) fin>>"])
+
+      assert {[_, "Hola <aside><<adiós>></aside> fin"], []} =
+               mended(["{e}Escena 1", "{p}FEBO {v}Hola <<((adiós))>> fin"])
+    end
+
+    test "an aside a break cuts does not run on past the words after its close" do
+      draft =
+        assert_draft_is_stored([
+          "{e}Escena 1",
+          "{p}FEBO {v}Uno ((dos",
+          "{v}tres)) cuatro",
+          "{ap}{v}cinco"
+        ])
+
+      assert [
+               _,
+               {"Uno <aside>dos</aside>", true, false},
+               {"<aside>tres</aside> cuatro", true, true},
+               {"cinco", true, false}
+             ] = spoken_rows(draft)
+    end
+
+    test "a number typed at a line's start is stored with it" do
+      assert_draft_is_stored([
+        "{e}Escena 1",
+        ~s({ac}<lb n="3"/>Vase.),
+        ~s({p}FEBO {v}<lb n="5"/>Uno.)
+      ])
+    end
+  end
+
   describe "warnings" do
     defp warnings(paragraphs) do
       draft = draft!(paragraphs, play_fixture())
@@ -414,6 +516,22 @@ defmodule Playcode.Import.WordDraftTest do
 
     test "an untagged paragraph after the text starts" do
       assert warnings(["{e}Escena 1", "{p}FEBO {v}Uno.", "OBSERVACIONES:"]) == [{2, :untagged}]
+    end
+
+    test "a speaker's name tagged as words, whatever the numbering" do
+      for type <- ~w(V VP VL S) do
+        draft =
+          draft!(
+            ["{e}Escena 1", "{p}FEBO {v}Uno.", "{pr} FEBO", "{v}¡Qué pronto!"],
+            play_fixture(%{"numbering_type" => type})
+          )
+
+        assert Enum.map(draft.warnings, &{&1.line, &1.kind}) == [{2, :speaker_as_words}], type
+      end
+    end
+
+    test "text before the first tag of a play with no heading" do
+      assert warnings(["Texto suelto antes", "{p}FEBO {v}Uno."]) == [{0, :untagged}]
     end
 
     test "a tag the parser does not know, left as typed" do
@@ -456,8 +574,6 @@ defmodule Playcode.Import.WordDraftTest do
              ]) == [{2, :initial_unfinished}, {5, :part_without_initial}]
     end
 
-    # A name followed by the speech's own tag is read as the speaker ("what the import
-    # mends"); one standing alone is left as typed.
     # As the TEI import keeps a heading-only scene ("ACTO 2", "SCENA MUTA").
     test "a scene with nothing but its heading, kept with it" do
       paragraphs = ["{e}PRIMERA PARTE", "{e}Escena 2", "{p}FEBO {pr}Uno."]
@@ -469,6 +585,8 @@ defmodule Playcode.Import.WordDraftTest do
       assert warnings(paragraphs) == [{0, :empty_scene}]
     end
 
+    # A name followed by the speech's own tag is read as the speaker ("what the import
+    # mends"); one standing alone is left as typed.
     test "a speaker's name tagged as words" do
       assert warnings(["{e}Escena 1", "{p}FEBO {v}Uno.", "{pr} FEBO", "{v}¡Qué pronto!"]) ==
                [{2, :speaker_as_words}]
@@ -527,6 +645,33 @@ defmodule Playcode.Import.WordDraftTest do
     assert [%{line: 1, kind: :refused, text: "{p}FEBO {v}Uno <stage>dos."}] = draft.errors
     assert {:error, {:refused, [%{line: 1}]}} = WordParser.import_content(play.id, paragraphs)
     assert rows(PlayContent.load_play_content(play.id)) == before
+  end
+
+  test "a text with no row in it is not imported" do
+    play = play_fixture()
+
+    assert [%{line: 0, kind: :no_text}] = draft!(["Hello"], play).errors
+    assert {:error, {:refused, _errors}} = WordParser.import_content(play.id, ["Hello"])
+  end
+
+  test "a speaker's name the database cannot hold is refused, not crashed on" do
+    play = play_fixture()
+    long = "{p}FEBO " <> String.duplicate("Señora, ", 42)
+
+    for paragraphs <- [["{e}Escena 1", long], ["{e}Escena 1", "{p}[ ] {v}Uno."]] do
+      assert [%{line: 1, kind: :refused}] = draft!(paragraphs, play).errors
+
+      assert {:error, {:refused, [%{line: 1}]}} =
+               WordParser.import_content(play.id, paragraphs)
+    end
+  end
+
+  test "an editor's bracketed name is the name inside, and only a whole one" do
+    draft =
+      draft!(["{e}Escena 1", "{p}[FEBO] {v}Uno.", "{p}[FEBO] y [LAURA] {v}Dos."], play_fixture())
+
+    assert [cast_list | _] = draft.divisions
+    assert Enum.map(cast_list.entries, & &1.name) == ["FEBO", "[FEBO] y [LAURA]"]
   end
 
   test "a clean text has no errors" do

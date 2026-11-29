@@ -113,15 +113,22 @@ _Avoid_: export (also the TEI file and the static site), the text (the play itse
 
 ### Texts from Word
 
+**Text from Word** (_Texto desde Word_):
+The page that replaces a draft play's text from its .docx, premarked or typed with no tags, or from the text pasted: the researcher reviews it piece by piece beside the play it makes, then imports it.
+_Avoid_: the premarked page, the unmarked page (the two pages it replaced)
+
 **Unmarked text** (_texto sin marcar_):
-A play's text as a researcher typed it in Word, with no premarking tags. Playcode's rules propose what each piece of it is, the researcher reviews the proposal on the unmarked page, and the result is a premarked text, which the premarked page imports.
+A play's text as a researcher typed it in Word, with no premarking tags. Playcode's rules propose what each piece of it is, the researcher reviews the proposal on Text from Word, and the result is a premarked text, which the import reads.
 _Avoid_: raw text, plain text
 
 **Doubt** (_duda_):
-A piece of an unmarked text the rules are not sure of, marked on the page until the researcher confirms or corrects it. A piece without a doubt is not checked either: only the rules have read it.
-_Avoid_: flag, warning (a warning is the premarked page's, about a tagged line)
+A piece the rules are not sure of, marked on the page until the researcher confirms or corrects it. A piece without a doubt is not checked either: only the rules have read it.
+_Avoid_: flag, warning (a warning is the import's, about a line of the premarked text)
 
-**Piece** (of an unmarked text):
+**Warning** (_aviso_, of a text from Word):
+What the import would say about a line of the premarked text the pieces come to (a line with no tag, a final part with no initial one), shown on the piece it is about. It does not stop the import; an error does.
+
+**Piece** (of a text from Word):
 What the review shows as one row and gives one kind: a speaker's name, a verse or a part of one, a prose paragraph, a stage direction, an aside's mark, a heading. Not the piece of an aside.
 
 ### A play's code

@@ -29,15 +29,17 @@ defmodule Playcode.Import.WordDraft do
 
   def build(%{acts: acts, front_matter: front_matter, warnings: warnings}, play) do
     {acts, lines} = identify(acts, play.id)
-    characters = characters(acts, play.id)
+    {characters, refused_names} = characters(acts, play.id)
     cast_list = cast_list(characters, play.id)
     first_act_position = if cast_list, do: 2, else: 1
 
     {act_divisions, refused} = act_divisions(acts, play.id, first_act_position, characters)
     divisions = List.wrap(cast_list) ++ act_divisions
-
-    divisions = number(divisions, play)
+    refused = refused ++ refused_speeches(divisions, refused_names)
     labels = MapSet.new(characters, fn {label, _character} -> String.upcase(label) end)
+    # Before the numbering, which opens a prose row with its <lb n="…"/>.
+    row_warnings = row_warnings(divisions, lines, labels)
+    divisions = number(divisions, play)
 
     %{
       divisions: divisions,
@@ -47,17 +49,20 @@ defmodule Playcode.Import.WordDraft do
         refused
         |> Enum.map(&%{line: Map.fetch!(lines, &1), kind: :refused})
         |> Enum.sort_by(& &1.line),
-      warnings: warnings(warnings, row_warnings(divisions, lines, labels)),
+      warnings: warnings(warnings, row_warnings),
       summary: summary(divisions)
     }
   end
 
   defp warnings(paragraph_warnings, row_warnings) do
-    unknown =
-      for %{kind: :unknown_tag, line: line} <- paragraph_warnings, into: MapSet.new(), do: line
+    said_better =
+      for %{kind: kind, line: line} <- paragraph_warnings,
+          kind in [:unknown_tag, :closing_inside_act],
+          into: MapSet.new(),
+          do: line
 
     (paragraph_warnings ++
-       Enum.reject(row_warnings, &(&1.kind == :untagged and &1.line in unknown)))
+       Enum.reject(row_warnings, &(&1.kind == :untagged and &1.line in said_better)))
     |> Enum.sort_by(& &1.line)
   end
 
@@ -144,6 +149,12 @@ defmodule Playcode.Import.WordDraft do
     |> Enum.filter(&(&1.type == "speech" and &1[:speaker_label] not in [nil, ""]))
     |> Enum.map(&character_name(&1.speaker_label))
     |> Enum.uniq()
+    |> Enum.split_with(&valid_name?(&1, play_id))
+    |> then(fn {names, refused} -> {named(names, play_id), MapSet.new(refused)} end)
+  end
+
+  defp named(names, play_id) do
+    names
     |> Enum.with_index()
     |> Enum.map_reduce(MapSet.new(), fn {label, index}, taken ->
       xml_id = unique_xml_id(character_xml_id(label, index), taken)
@@ -161,8 +172,24 @@ defmodule Playcode.Import.WordDraft do
     |> elem(0)
   end
 
+  defp valid_name?(name, play_id) do
+    Character.changeset(%Character{}, %{
+      name: name,
+      xml_id: character_xml_id(name, 0),
+      play_id: play_id
+    }).valid?
+  end
+
+  defp refused_speeches(divisions, refused_names) do
+    for division <- divisions,
+        element <- all_elements(division),
+        element.type == "speech",
+        character_name(element.speaker_label || "") in refused_names,
+        do: element.id
+  end
+
   # "[MÉNON]" is MÉNON, named by the editor: TEI's <sp who="#menon"><speaker>[MÉNON]</speaker>.
-  defp character_name(label), do: String.replace(label, ~r/^\[(.+)\]$/u, "\\1")
+  defp character_name(label), do: String.replace(label, ~r/^\[([^\]]+)\]$/u, "\\1")
 
   defp unique_xml_id(xml_id, taken) do
     if xml_id in taken,

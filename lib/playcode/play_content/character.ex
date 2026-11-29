@@ -63,6 +63,8 @@ defmodule Playcode.PlayContent.Character do
     |> update_change(:actor, &Text.squeeze/1)
     |> one_correction()
     |> validate_required([:xml_id, :name])
+    |> validate_length(:name, max: 255)
+    |> validate_length(:xml_id, max: 255)
     |> unique_constraint([:play_id, :xml_id],
       error_key: :xml_id,
       message: "is already in use for this play"

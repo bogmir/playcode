@@ -237,6 +237,31 @@ defmodule PlaycodeWeb.Admin.PlayNotesLiveTest do
     assert texts(view, "#notes .note-body p") == ["#H llama · #P3 falta"]
   end
 
+  test "a note on an act's closing words comes after its scenes' notes, as the act prints them",
+       %{conn: conn} do
+    play =
+      import_tei!(
+        tei(
+          body: """
+          <div1 type="acto" n="1"><head>Acto I</head>
+            <div2 type="escena" n="1"><head>Escena 1</head>
+              <sp><speaker>ANA</speaker><l n="1">Primero.<note n="1" type="editor"><p>Uno.</p></note></l></sp>
+            </div2>
+            <trailer>FIN DEL ACTO<note n="2" type="editor"><p>Dos.</p></note></trailer>
+          </div1>
+          """
+        )
+      )
+
+    {:ok, view, _html} =
+      conn
+      |> log_in_user(user_fixture(role: :researcher))
+      |> live(~p"/admin/plays/#{play.id}/notes")
+
+    assert texts(view, "#notes li .note-number") == ["1", "2"]
+    assert texts(view, "#notes li .note-body") == ["Uno.", "Dos."]
+  end
+
   test "the play has a Notes tab beside Content", %{conn: conn, play: play} do
     {:ok, view, _html} =
       conn

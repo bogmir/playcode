@@ -138,13 +138,16 @@ defmodule Playcode.Export.StaticSitePlayTest do
   # Regression: WordParser puts a stanza straight under the division when {m} opens
   # with no speaker; its verses used to get no item, no anchor, and the build raised.
   test "a Word-imported stanza with no speaker is published, and counted" do
-    play = play_fixture(%{"is_complete" => true})
+    # Imported while a draft: Word does not replace a complete play's text.
+    play = play_fixture()
 
     assert {:ok, _} =
              Playcode.Import.WordParser.import_content(
                play.id,
                docx(["{e}Escena 1", "{m}", "{v}uno", "{v}dos"])
              )
+
+    {:ok, play} = Playcode.Catalogue.update_play(play, %{"is_complete" => true})
 
     dir = generate!([play], all: true)
     act = Path.wildcard(Path.join([dir, "plays", play.code, "act-*.html"])) |> hd()
