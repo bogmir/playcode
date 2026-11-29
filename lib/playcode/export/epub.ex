@@ -344,6 +344,13 @@ defmodule Playcode.Export.Epub do
       margin: 0.75em 2em;
     }
 
+    .speaker .stage-direction {
+      margin: 0 0 0 0.35em;
+      font-weight: normal;
+      font-size: 1.25em;
+      text-transform: none;
+    }
+
     .stage { font-style: italic; color: #555; }
 
     /* Hamlet's Folio passages: in grey, between their F's */

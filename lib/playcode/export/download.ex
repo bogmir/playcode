@@ -332,13 +332,15 @@ defmodule Playcode.Export.Download do
 
   defp element(%{type: "speech"} = el, format) do
     aside_class = if el.is_aside, do: " aside", else: ""
+    {opening, children} = Element.split_opening_stage(el)
 
     speaker =
       if el.speaker_label,
-        do: "<div class=\"speaker\">#{inline(el.speaker_label, el.notes, format)}</div>\n",
+        do:
+          "<div class=\"speaker\">#{inline(el.speaker_label, el.notes, format)}#{opening_stage(opening, format)}</div>\n",
         else: ""
 
-    "<div class=\"speech#{aside_class}\">\n#{speaker}#{elements(Map.get(el, :children, []), format)}</div>\n"
+    "<div class=\"speech#{aside_class}\">\n#{speaker}#{elements(children, format)}</div>\n"
   end
 
   # A group's heading ("A Song") centred and in italics, as a closing formula is.
@@ -379,6 +381,12 @@ defmodule Playcode.Export.Download do
     do: "<div class=\"trailer\">#{inline(el.content, el.notes, format)}</div>\n"
 
   defp element(_element, _format), do: ""
+
+  defp opening_stage(nil, _format), do: ""
+
+  defp opening_stage(stage, format),
+    do:
+      " <span class=\"stage-direction\">#{in_parentheses(stage, inline(stage.content, stage.notes, format))}</span>"
 
   # A line all aside is marked as a line; one partly aside marks its words (`NoteMarkup`).
   defp aside_class(element), do: if(Element.whole_aside?(element), do: " aside", else: "")

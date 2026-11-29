@@ -288,6 +288,13 @@ defmodule PlaycodeWeb.Components.PlayText do
   attr :act_key, :string, default: nil
 
   defp render_element(%{element: %{type: "speech"}} = assigns) do
+    {opening, children} = Element.split_opening_stage(assigns.element)
+
+    {open, close} =
+      if opening && Element.needs_parentheses?(opening), do: {"(", ")"}, else: {"", ""}
+
+    assigns = assign(assigns, opening: opening, children: children, open: open, close: close)
+
     ~H"""
     <div
       class={[
@@ -303,9 +310,19 @@ defmodule PlaycodeWeb.Components.PlayText do
         class={["speaker mb-1", InlineMarkup.whole_folio?(@element.speaker_label) && "folio"]}
       >
         <.inline_content text={@element.speaker_label} notes={@element.notes} />
+        <span
+          :if={@opening && @show_stage_directions}
+          data-sd
+          class={[
+            "inline-stage font-serif text-[1.0625rem] font-normal normal-case tracking-normal",
+            Element.folio_only?(@opening) && "folio"
+          ]}
+        >
+          {@open}<.inline_content text={@opening.content} notes={@opening.notes} />{@close}
+        </span>
       </div>
       <div
-        :for={child <- Map.get(@element, :children, [])}
+        :for={child <- @children}
         :key={child.id}
       >
         <.render_element

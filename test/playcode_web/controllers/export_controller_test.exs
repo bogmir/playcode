@@ -325,6 +325,35 @@ defmodule PlaycodeWeb.ExportControllerTest do
     end
   end
 
+  test "the downloads print a speech's opening stage direction on the speaker's line",
+       %{conn: conn} do
+    play =
+      import_tei!(
+        tei(
+          body: """
+          <div1 type="acto" n="1"><head>Acto I</head>
+          <sp><speaker>MARTA</speaker><stage>(A Felipe.)</stage><l n="1">Et avec quelle rapidité</l><stage>Sale.</stage></sp>
+          <sp><stage>Canta.</stage><l n="2">Sin nombre</l></sp></div1>
+          """
+        )
+      )
+      |> Playcode.TestFixtures.mark_complete!()
+
+    html = response(get(conn, ~p"/export/#{play.id}/html"), 200)
+    {:ok, files} = :zip.unzip(response(get(conn, ~p"/export/#{play.id}/epub"), 200), [:memory])
+
+    for {body, where} <- [{html, "HTML"}, {epub_text(files), "EPUB"}] do
+      assert body =~
+               ~s{<div class="speaker">MARTA <span class="stage-direction">(A Felipe.)</span></div>},
+             where
+
+      assert body =~ ~s{<div class="stage-direction">(Sale.)</div>}, where
+      assert body =~ ~s{<div class="stage-direction">(Canta.)</div>}, where
+    end
+
+    assert html =~ ~r/\.speaker \.stage-direction \{[^}]*text-transform: none/
+  end
+
   # A verse's number is the file's text since 2026-11-08 ("3-4"), no longer an integer, so
   # the downloads and the comparison escape it like any other text.
   test "the downloads escape a verse's number", %{conn: conn} do
