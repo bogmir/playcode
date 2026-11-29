@@ -372,6 +372,14 @@ defmodule Playcode.ImportHelpers do
       ["Personas del acto segundo", "LOA", "ACTO SEGUNDO", "EPÍLOGO", "Personas que no hablan"]
   end
 
+  @doc """
+  `xml` parsed, for a test that asks the readers below about one document many times: each
+  takes what this returns where it takes the document.
+  """
+  def parsed(xml), do: parse(xml)
+
+  defp parse({_name, _attrs, _children} = root), do: root
+
   defp parse(xml) do
     {:ok, root} =
       xml |> String.replace(~r/^\s*<\?xml[^?]*\?>/, "") |> Saxy.SimpleForm.parse_string()

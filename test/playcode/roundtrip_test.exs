@@ -67,21 +67,19 @@ defmodule Playcode.RoundtripTest do
 
   defp count_tag(xml, tag), do: Regex.scan(~r/<#{tag}[\s>\/]/, xml) |> length()
 
+  # The body parsed once, for every count and reader below: a play's body is parsed in a
+  # tenth of a second, and they are twenty.
+  defp body_tree(xml), do: ImportHelpers.parsed("<body>" <> extract_body(xml) <> "</body>")
+
   # Count stage directions that the parser actually imports:
   # only <stage> elements that are direct children of div2, sp, or lg
   # (not delivery stages, not inline within <l> or <p>)
-  defp count_stage_dirs(body) do
-    clean = Regex.replace(~r/<\?xml[^?]*\?>/, body, "")
-    {:ok, tree} = Saxy.SimpleForm.parse_string("<root>#{clean}</root>")
-    count_stage_children(tree)
-  end
-
   defp count_stage_children({_name, _attrs, children}) do
     Enum.reduce(children, 0, fn
       {"stage", attrs, _}, acc ->
         if delivery?(attrs), do: acc, else: acc + 1
 
-      {tag, _, _} = el, acc when tag in ~w(root div1 div2 sp lg) ->
+      {tag, _, _} = el, acc when tag in ~w(body div1 div2 sp lg) ->
         acc + count_stage_children(el)
 
       # Don't recurse into l, p, note, etc. — their stages are inline
@@ -156,19 +154,10 @@ defmodule Playcode.RoundtripTest do
   defp own_text(children),
     do: Enum.map_join(children, fn t -> if is_binary(t), do: String.trim(t), else: "" end)
 
-  # Count <head> elements inside div1/div2 (division titles in body)
-  defp count_heads_in_body(body) do
-    clean = Regex.replace(~r/<\?xml[^?]*\?>/, body, "")
-    {:ok, tree} = Saxy.SimpleForm.parse_string("<root>#{clean}</root>")
-    count_head_children(tree)
-  end
-
   # An act's last scene holding only a heading of closing words ("FIN DE CORIOLANO."):
   # the importer reads it as the act's trailer (2026-10-21), so the export has a trailer
   # where the file has a scene and its heading.
-  defp closing_scenes_as_trailers(counts, xml) do
-    clean = Regex.replace(~r/<\?xml[^?]*\?>/, extract_body(xml), "")
-    {:ok, tree} = Saxy.SimpleForm.parse_string("<root>#{clean}</root>")
+  defp closing_scenes_as_trailers(counts, tree) do
     closing = count_closing_scenes(tree)
 
     %{
@@ -192,6 +181,7 @@ defmodule Playcode.RoundtripTest do
   defp count_closing_scenes({_name, _attrs, children}),
     do: children |> Enum.filter(&is_tuple/1) |> Enum.map(&count_closing_scenes/1) |> Enum.sum()
 
+  # Count <head> elements inside div1/div2 (division titles in body)
   defp count_head_children({_name, _attrs, children}) do
     Enum.reduce(children, 0, fn
       # An empty <head></head> (EMOTHE0075, 0341, 0733) carries nothing, and the
@@ -199,7 +189,7 @@ defmodule Playcode.RoundtripTest do
       {"head", _, _} = head, acc ->
         if text_of(head) == "", do: acc, else: acc + 1
 
-      {tag, _, _} = el, acc when tag in ~w(root div1 div2) ->
+      {tag, _, _} = el, acc when tag in ~w(body div1 div2) ->
         acc + count_head_children(el)
 
       _, acc ->
@@ -207,43 +197,38 @@ defmodule Playcode.RoundtripTest do
     end)
   end
 
-  defp structural_counts(xml) do
+  defp structural_counts(xml, tree) do
     body = extract_body(xml)
     front = extract_front(xml)
+    breaks = without_closing_breaks(body)
 
     %{
       verses: count_tag(body, "l"),
       speeches: count_tag(body, "sp"),
-      stage_dirs: count_stage_dirs(body),
+      stage_dirs: count_stage_children(tree),
       line_groups: count_tag(body, "lg"),
       acts: count_tag(xml, "div1"),
       scenes: count_tag(xml, "div2"),
       characters: count_tag(front, "castItem"),
-      asides: count_aside_elements(body),
+      asides: count_aside_leaves(tree),
       split_parts: count_part_attrs(body),
       speaker_refs: count_who_attrs(body, front),
       verse_type_attrs: count_verse_type_attrs(body),
       hidden_chars: count_hidden_chars(front),
-      heads: count_heads_in_body(body),
+      heads: count_head_children(tree),
       trailers: count_tag(body, "trailer"),
       front_paratexts: count_paratext_divs(front),
       back_paratexts: count_paratext_divs(extract_back(xml)),
-      notes: count_notes(xml),
-      inline_stages: count_inline_stages(body),
-      line_breaks: count_line_breaks(body, :bare),
-      line_numbers: count_line_breaks(body, :numbered),
+      notes: count_notes(tree),
+      inline_stages: count_inline_stage_leaves(tree),
+      line_breaks: count_breaks(breaks, :bare),
+      line_numbers: count_breaks(breaks, :numbered),
       paragraph_numbers: length(Regex.scan(~r/<p\b[^>]*\sn="/, body))
     }
   end
 
   # Count <l> and <p> elements that contain at least one <seg type="aside">
   # (matches what the importer stores: one element per <l>/<p> with is_aside=true)
-  defp count_aside_elements(body) do
-    clean = Regex.replace(~r/<\?xml[^?]*\?>/, body, "")
-    {:ok, tree} = Saxy.SimpleForm.parse_string("<root>#{clean}</root>")
-    count_aside_leaves(tree)
-  end
-
   defp count_aside_leaves({_name, _attrs, children}) do
     Enum.reduce(children, 0, fn
       {tag, _attrs, inner}, acc when tag in ~w(l p) ->
@@ -263,25 +248,12 @@ defmodule Playcode.RoundtripTest do
     end)
   end
 
-  # <stage> children of <l> and <p> that the importer keeps, as markers in the line's
-  # text: all but those of a line or paragraph all aside (kept_children/2).
-  defp count_inline_stages(body) do
-    clean = Regex.replace(~r/<\?xml[^?]*\?>/, body, "")
-    {:ok, tree} = Saxy.SimpleForm.parse_string("<root>#{clean}</root>")
-    count_inline_stage_leaves(tree)
-  end
-
   # The <lb>s the importer keeps: all but those of a line all aside by its delivery
   # <stage> alone (kept_children/2), and one that ends a paragraph, which shows nothing and Note.paragraphs/1 trims (10 in the
   # notes of EMOTHE0254, 0730 and 0752; no paragraph of the play text ends with one).
-  defp count_line_breaks(body, kind) do
-    clean =
-      body
-      |> String.replace(~r/<\?xml[^?]*\?>/, "")
-      |> String.replace(~r/<lb\b[^>]*\/>(\s*<\/p>)/, "\\1")
-
-    {:ok, tree} = Saxy.SimpleForm.parse_string("<root>#{clean}</root>")
-    count_breaks(tree, kind)
+  defp without_closing_breaks(body) do
+    body = String.replace(body, ~r/<lb\b[^>]*\/>(\s*<\/p>)/, "\\1")
+    ImportHelpers.parsed("<body>" <> body <> "</body>")
   end
 
   defp count_breaks({"lb", attrs, _}, kind),
@@ -295,6 +267,8 @@ defmodule Playcode.RoundtripTest do
 
   defp count_breaks(_text, _kind), do: 0
 
+  # <stage> children of <l> and <p> that the importer keeps, as markers in the line's
+  # text: all but those of a line or paragraph all aside (kept_children/2).
   defp count_inline_stage_leaves({_name, _attrs, children}) do
     Enum.reduce(children, 0, fn
       {tag, _attrs, inner}, acc when tag in ~w(l p) ->
@@ -343,22 +317,18 @@ defmodule Playcode.RoundtripTest do
     end)
   end
 
-  # The body as a document of its own, for the ImportHelpers readers.
-  defp body_doc(xml), do: "<body>" <> extract_body(xml) <> "</body>"
-
   # Notes with text: an empty <note/> (EMOTHE0010's test file) carries nothing and is
   # rightly not imported.
-  defp count_notes(xml),
-    do: xml |> body_doc() |> ImportHelpers.xml_notes() |> Enum.count(&(&1.text != ""))
+  defp count_notes(tree),
+    do: tree |> ImportHelpers.xml_notes() |> Enum.count(&(&1.text != ""))
 
   # Each note as {the element it sits in, the last 12 non-blank characters before it there,
   # n, type}. Blanks are ignored because the importer joins a line's pieces with spaces
   # where an element splits them (a<emph>b</emph> reads "a b"). Only the last characters,
   # because an aside line's delivery <stage> is not exported, so its text no longer
   # precedes the notes after it.
-  defp note_anchors(xml) do
-    xml
-    |> body_doc()
+  defp note_anchors(tree) do
+    tree
     |> ImportHelpers.xml_notes()
     |> Enum.reject(&(&1.text == ""))
     |> Enum.map(fn note ->
@@ -375,16 +345,14 @@ defmodule Playcode.RoundtripTest do
   # No note's text is left in the text it glosses, the bug these checks came with
   # (Hamlet, act 5: a translator's note pasted after "partes …"). Notes under 30
   # characters are skipped: a short gloss may repeat words of the play.
-  defp assert_no_pasted_notes(code, original_xml, exported_xml) do
-    exported = body_doc(exported_xml)
-
+  defp assert_no_pasted_notes(code, original, exported) do
     text =
       ~w(l p stage speaker head trailer)
       |> Enum.flat_map(&ImportHelpers.reading_texts(exported, &1))
       |> Enum.join()
       |> squash()
 
-    for note <- ImportHelpers.xml_notes(body_doc(original_xml)),
+    for note <- ImportHelpers.xml_notes(original),
         String.length(note.text) >= 30 do
       refute String.contains?(text, squash(note.text)),
              "#{code}: note #{note.n} is pasted into the text"
@@ -655,7 +623,10 @@ defmodule Playcode.RoundtripTest do
   def assert_roundtrip(path) do
     code = Path.basename(path, ".xml")
     original_xml = read_original(path)
-    orig_counts = original_xml |> structural_counts() |> closing_scenes_as_trailers(original_xml)
+    original = body_tree(original_xml)
+
+    orig_counts =
+      original_xml |> structural_counts(original) |> closing_scenes_as_trailers(original)
 
     # TEI's schema lets a split verse's parts out of order through; the corpus is clean of
     # them since 2026-10-22 but for EMOTHE0284's two, waiting on question 50.
@@ -668,7 +639,8 @@ defmodule Playcode.RoundtripTest do
 
     play_full = Playcode.Catalogue.get_play_with_all!(play.id)
     exported_xml = Playcode.Export.TeiXml.generate(play_full)
-    export_counts = structural_counts(exported_xml)
+    exported = body_tree(exported_xml)
+    export_counts = structural_counts(exported_xml, exported)
     orig_counts = numbered_at_import(orig_counts, original_xml, play_full)
 
     mismatches =
@@ -688,11 +660,11 @@ defmodule Playcode.RoundtripTest do
     assert_order_preserved(
       code,
       "notes (where each sits)",
-      note_anchors(original_xml),
-      note_anchors(exported_xml)
+      note_anchors(original),
+      note_anchors(exported)
     )
 
-    assert_no_pasted_notes(code, original_xml, exported_xml)
+    assert_no_pasted_notes(code, original, exported)
 
     assert_order_preserved(
       code,
@@ -772,7 +744,12 @@ defmodule Playcode.RoundtripTest do
 
       first = Playcode.Export.TeiXml.generate(Playcode.Catalogue.get_play_with_all!(play.id))
 
-      path = Path.join(System.tmp_dir!(), "roundtrip-places.xml")
+      path =
+        Path.join(
+          System.tmp_dir!(),
+          "roundtrip-places-#{System.unique_integer([:positive])}.xml"
+        )
+
       File.write!(path, first)
       on_exit(fn -> File.rm(path) end)
 
@@ -793,10 +770,6 @@ defmodule Playcode.RoundtripTest do
   end
 end
 
-# One module per corpus file, because a module's tests run one after another: the three
-# default plays in one module took 3-5 s and were the tail of the async run. Apart, they
-# run side by side, and so does the sweep under `--include slow`.
-#
 # Three tracked fixtures run on every `mix test`, so CI exercises real corpus files end
 # to end: one verse play with scenes, heads, asides, split lines and verse types, one
 # prose play, and one with in-text notes (17: on lines and speakers). The rest of the
@@ -815,25 +788,31 @@ default_fixtures = ~w(
   |> Enum.sort_by(&Path.basename/1)
   |> Enum.split_with(&(Path.basename(&1) in default_fixtures))
 
-# A whole play is imported in one transaction, CPU-bound in Elixir, so at most one import
-# per scheduler runs at a time: modules in one group never run together. The default
-# fixtures come first, a lane each.
-lanes = System.schedulers_online()
+# A module's tests run one after another, and the three default plays in one module took
+# 3-5 s and were the tail of the async run: each has a module of its own.
+#
+# The sweep's files are dealt into one module per scheduler: a whole play is imported in
+# one transaction, CPU-bound in Elixir, so at most one import per scheduler runs at a
+# time. A module per file compiled for 8 s on every `mix test`, the sweep excluded or not.
+lanes =
+  slow_paths
+  |> Enum.with_index()
+  |> Enum.group_by(fn {_path, i} -> rem(i, System.schedulers_online()) end, &elem(&1, 0))
+  |> Enum.map(fn {lane, paths} -> {"Lane#{lane}", [:slow], paths} end)
 
-for {path, i} <- Enum.with_index(default_paths ++ slow_paths) do
-  code = Path.basename(path, ".xml")
-  lane = :"roundtrip_#{rem(i, lanes)}"
+singles = for path <- default_paths, do: {Path.basename(path, ".xml"), [], [path]}
 
-  defmodule Module.concat(Playcode.RoundtripTest, code) do
-    use Playcode.DataCase, async: true, group: lane
-
-    if path in slow_paths do
-      @moduletag :slow
-    end
+for {name, tags, paths} <- singles ++ lanes do
+  defmodule Module.concat(Playcode.RoundtripTest, name) do
+    use Playcode.DataCase, async: true
 
     @moduletag timeout: 120_000
-    @path path
 
-    test "roundtrip: #{code}", do: Playcode.RoundtripTest.assert_roundtrip(@path)
+    for path <- paths do
+      for tag <- tags, do: @tag(tag)
+
+      test "roundtrip: #{Path.basename(path, ".xml")}",
+        do: Playcode.RoundtripTest.assert_roundtrip(unquote(path))
+    end
   end
 end
