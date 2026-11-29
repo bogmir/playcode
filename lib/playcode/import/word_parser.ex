@@ -602,7 +602,7 @@ defmodule Playcode.Import.WordParser do
           {append(acts, el, target), state}
 
         [{:stanza, _}] ->
-          stanza = %{type: "line_group", children: [], line: state.line}
+          [stanza] = build_children(segments, state)
 
           if state.current_speech == target do
             {continue_last_speech(acts, [stanza], target), state}
@@ -643,8 +643,14 @@ defmodule Playcode.Import.WordParser do
   # the words said aside: then {ap}'s words are the delivery, before the first of them.
   defp build_children(segments, state) do
     segments
-    |> Enum.reject(fn {tag, _} -> tag in [:speaker, :scene, :aside, :stanza, :text, :act] end)
+    |> Enum.reject(fn {tag, _} -> tag in [:speaker, :scene, :aside, :text, :act] end)
+    |> Enum.flat_map(fn
+      {:stanza, ""} -> [:stanza]
+      {:stanza, text} -> [:stanza, {:verse, text}]
+      segment -> [segment]
+    end)
     |> Enum.map(fn
+      :stanza -> %{type: "line_group", content: nil, children: []}
       {:verse, text} -> %{type: "verse_line", content: text, part: nil, is_aside: false}
       {:verse_initial, text} -> %{type: "verse_line", content: text, part: "I", is_aside: false}
       {:verse_middle, text} -> %{type: "verse_line", content: text, part: "M", is_aside: false}
@@ -658,6 +664,7 @@ defmodule Playcode.Import.WordParser do
     |> Enum.reverse()
     |> say_aside(segments)
     |> continue_aside(state.line in state.aside_resumes)
+    |> then(&add_children(%{children: []}, &1).children)
   end
 
   defp say_aside(children, segments) do

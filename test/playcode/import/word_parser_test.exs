@@ -214,6 +214,33 @@ defmodule Playcode.Import.WordParserTest do
       assert xml_texts(xml, "l", within: "lg") == ["sin hablante", "todavía"]
     end
 
+    # FileMaker's premarking writes {M} on the verse that opens a stanza ("{M}Pour te dire
+    # ce qui m'en semble," in EMOTHE0055's broken text), and the verse used to be dropped.
+    test "{m} with a verse on its line opens the stanza with that verse" do
+      xml =
+        import_word([
+          "{e}Scène 1",
+          "{p}DAPHNE {M}Pour te dire,",
+          "{v}je te trouve;",
+          "{M}nous vivions",
+          "{v}sans fard,",
+          "{p}TIRSIS {v}Oui."
+        ])
+
+      assert xml_texts(xml, "lg") == ["Pour te dire, je te trouve;", "nous vivions sans fard,"]
+
+      assert speeches(xml) == [
+               "DAPHNE Pour te dire, je te trouve; nous vivions sans fard,",
+               "TIRSIS Oui."
+             ]
+    end
+
+    test "{m} with a verse on its line and no speaker open keeps the verse" do
+      xml = import_word(["{e}Escena 1", "{m}sin hablante", "{v}todavía"])
+
+      assert xml_texts(xml, "l", within: "lg") == ["sin hablante", "todavía"]
+    end
+
     # {ap} used to be parsed and then ignored.
     test "{ap} marks that paragraph's verse or prose as an aside" do
       xml =
