@@ -106,6 +106,9 @@ defmodule PlaycodeWeb.Admin.PlayTextLiveTest do
     lv
   end
 
+  # A premarked file starts unfolded; the same box folds it.
+  defp fold(lv), do: every_line(lv)
+
   defp paragraphs(lines) do
     for line <- lines,
         do: %{
@@ -133,9 +136,11 @@ defmodule PlaycodeWeb.Admin.PlayTextLiveTest do
   describe "a premarked file" do
     test "is read by its tags, and shown with nothing stored", %{conn: conn, play: play} do
       before = stored(play)
-      lv = conn |> open_page(play) |> drop(@ejercicio) |> every_line()
+      lv = conn |> open_page(play) |> drop(@ejercicio)
 
       assert has_element?(lv, "#text-format", t("Premarked: every line as you tagged it."))
+      refute has_element?(lv, "#text-rows [data-fold]")
+      assert has_element?(lv, "#text-fold[checked]")
       refute has_element?(lv, "#text-format button")
       assert has_element?(lv, "#text-rows button", "Será remedio casarte.")
       assert has_element?(lv, "#text-summary", "RICARDO")
@@ -456,7 +461,7 @@ defmodule PlaycodeWeb.Admin.PlayTextLiveTest do
 
     test "a long run with nothing to look at folds, and opens with a click",
          %{conn: conn, play: play} do
-      lv = conn |> open_page(play) |> paste(Enum.join(@long, "\n"))
+      lv = conn |> open_page(play) |> paste(Enum.join(@long, "\n")) |> fold()
 
       assert has_element?(
                lv,
@@ -496,6 +501,7 @@ defmodule PlaycodeWeb.Admin.PlayTextLiveTest do
         "bookmarks" => [%{"id" => 25, "text" => "Verso 23"}]
       })
 
+      fold(lv)
       assert has_element?(row(lv, "Verso 23"))
       refute has_element?(row(lv, "Verso 8"))
 

@@ -110,7 +110,7 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
       too_long?: false,
       said: nil
     )
-    |> assign(bookmarks: MapSet.new(), unfolded: MapSet.new())
+    |> assign(bookmarks: MapSet.new(), unfolded: MapSet.new(), fold?: format == :unmarked)
     |> assign_pieces(TextFromWord.read(format, paragraphs))
     |> push_event("text:keep", %{
       format: format,
@@ -167,7 +167,14 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
 
         {:noreply,
          socket
-         |> assign(paragraphs: paragraphs, format: format, tags: tags, open: nil, said: nil)
+         |> assign(
+           paragraphs: paragraphs,
+           format: format,
+           tags: tags,
+           open: nil,
+           said: nil,
+           fold?: format == :unmarked
+         )
          |> assign(bookmarks: bookmarked(pieces, marks), unfolded: MapSet.new())
          |> assign_pieces(pieces)}
 
