@@ -597,6 +597,21 @@ defmodule Playcode.Import.WordDraftTest do
                [{1, :unclosed_aside}]
     end
 
+    test "an aside's (( or )) the line's tags part from its pair" do
+      assert warnings(["{e}Escena 1", "{p}FEBO {ti}Uno ((¡ay! {ac}(Suspira) {tf}qué pena)) fin"]) ==
+               [{1, :unpaired_aside}]
+
+      assert warnings(["{e}Escena 1", "{p}FEBO {v}Uno)) dos"]) == [{1, :unpaired_aside}]
+    end
+
+    test "an aside closed inside the stage direction that splits its verse" do
+      draft =
+        draft!(["{e}Escena 1", "{p}FEBO {v}Uno ((¡ay! {ac}Suspira)) {v}fin"], play_fixture())
+
+      assert draft.errors == []
+      assert Enum.map(draft.warnings, &{&1.line, &1.kind}) == [{1, :unpaired_aside}]
+    end
+
     test "each warning keeps the text it is about" do
       draft = draft!(["{e}Escena 1", "{R}Vase."], play_fixture())
       assert [%{text: "{R}Vase."}] = draft.warnings

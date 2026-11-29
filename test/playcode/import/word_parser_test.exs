@@ -270,6 +270,44 @@ defmodule Playcode.Import.WordParserTest do
       assert line =~ "señor"
     end
 
+    test "((…)) around a stage direction that splits a verse is one aside, the direction in it" do
+      xml =
+        import_word(["{e}Escena 1", "{p}FEBO {v}Uno ((¡ay! {ac}(Suspira) {v}qué pena)) fin"])
+
+      assert [aside] = xml_texts(xml, "seg")
+      assert in_order?(aside, ["¡ay!", "(Suspira)", "qué pena"])
+      assert xml_texts(xml, "stage", within: "seg") == ["(Suspira)"]
+      assert [line] = xml_texts(xml, "l")
+      assert in_order?(line, ["Uno", "¡ay!", "fin"])
+      refute line =~ "(("
+      refute line =~ "))"
+    end
+
+    test "{ap} is the delivery of an aside a stage direction splits" do
+      xml =
+        import_word([
+          "{e}Escena 1",
+          "{p}FEBO {ap}(Aparte) {v}Uno ((¡ay! {ac}(Suspira) {v}qué pena)) fin"
+        ])
+
+      assert xml_texts(xml, "stage", within: "l") == ["(Aparte)", "(Suspira)"]
+      assert [aside] = xml_texts(xml, "seg")
+      assert aside =~ "qué pena"
+      refute aside =~ "Uno"
+    end
+
+    test "an aside left open before a stage direction closes before it, not on it" do
+      xml =
+        import_word([
+          "{e}Escena 1",
+          "{p}FEBO {pr}Hola ((aparte {ac}(sale)",
+          "{pr}que sigue)) y fin."
+        ])
+
+      assert xml_texts(xml, "seg") == ["aparte", "que sigue"]
+      assert xml_texts(xml, "stage", within: "sp") == ["(sale)"]
+    end
+
     # Word marks each paragraph aside on its own, so it says nothing of where an aside
     # ends: lines aside in a row are taken for one, as a TEI file with nothing else to go by.
     test "{ap} lines in a row are one aside, and a new speech starts another" do

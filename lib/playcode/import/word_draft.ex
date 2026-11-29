@@ -57,14 +57,17 @@ defmodule Playcode.Import.WordDraft do
   defp warnings(paragraph_warnings, row_warnings) do
     said_better =
       for %{kind: kind, line: line} <- paragraph_warnings,
-          kind in [:unknown_tag, :closing_inside_act],
+          row_kind = said_better_than(kind),
           into: MapSet.new(),
-          do: line
+          do: {line, row_kind}
 
-    (paragraph_warnings ++
-       Enum.reject(row_warnings, &(&1.kind == :untagged and &1.line in said_better)))
+    (paragraph_warnings ++ Enum.reject(row_warnings, &({&1.line, &1.kind} in said_better)))
     |> Enum.sort_by(& &1.line)
   end
+
+  defp said_better_than(kind) when kind in [:unknown_tag, :closing_inside_act], do: :untagged
+  defp said_better_than(:unclosed_aside), do: :unpaired_aside
+  defp said_better_than(_kind), do: nil
 
   defp row_warnings(divisions, lines, labels) do
     elements = Enum.flat_map(divisions, &all_elements/1)
@@ -79,13 +82,19 @@ defmodule Playcode.Import.WordDraft do
           do: {scene.id, :empty_scene}
 
     rows = rows ++ empty_scenes ++ split_verse_warnings(reading_order(divisions))
-    for {id, kind} <- rows, do: %{line: Map.fetch!(lines, id), kind: kind}
+    Enum.uniq(for {id, kind} <- rows, do: %{line: Map.fetch!(lines, id), kind: kind})
   end
 
   defp row_warning(%{type: "unrecognized"}, _labels), do: :untagged
 
   defp row_warning(%{type: type, content: content}, labels) when type in ~w(verse_line prose) do
-    if String.upcase(String.trim(content || "")) in labels, do: :speaker_as_words
+    content = content || ""
+
+    cond do
+      String.upcase(String.trim(content)) in labels -> :speaker_as_words
+      String.contains?(content, ["((", "))"]) -> :unpaired_aside
+      true -> nil
+    end
   end
 
   defp row_warning(_element, _labels), do: nil

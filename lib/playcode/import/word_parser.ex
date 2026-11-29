@@ -337,8 +337,13 @@ defmodule Playcode.Import.WordParser do
           {segments, open?, continued}
       end
 
-    if not open? and unclosed_aside?(segments_to_text(segments)) and closed_later?(rest) do
-      closed = List.update_at(segments, -1, fn {tag, text} -> {tag, text <> "))"} end)
+    last_spoken = segments |> Enum.reverse() |> Enum.find_index(&spoken?/1)
+
+    if not open? and last_spoken != nil and unclosed_aside?(segments_to_text(segments)) and
+         closed_later?(rest) do
+      closed =
+        List.update_at(segments, -1 - last_spoken, fn {tag, text} -> {tag, text <> "))"} end)
+
       carry_asides(rest, true, [closed | done], continued)
     else
       carry_asides(rest, open?, [segments | done], continued)
@@ -643,45 +648,52 @@ defmodule Playcode.Import.WordParser do
   # {ap} anywhere in the paragraph makes its verse and prose asides, unless ((…)) marks
   # the words said aside: then {ap}'s words are the delivery, before the first of them.
   defp build_children(segments, state) do
-    partial? = Enum.any?(segments, fn {_tag, text} -> Regex.match?(@marked_aside, text) end)
-    aside? = has_tag?(segments, :aside) and not partial?
-    delivery = if partial?, do: get_tag_text(segments, :aside), else: ""
-
     segments
     |> Enum.reject(fn {tag, _} -> tag in [:speaker, :scene, :aside, :stanza, :text, :act] end)
-    |> Enum.map_reduce(delivery, &mark_asides/2)
-    |> elem(0)
     |> Enum.map(fn
-      {:verse, text} -> %{type: "verse_line", content: text, part: nil, is_aside: aside?}
-      {:verse_initial, text} -> %{type: "verse_line", content: text, part: "I", is_aside: aside?}
-      {:verse_middle, text} -> %{type: "verse_line", content: text, part: "M", is_aside: aside?}
-      {:verse_final, text} -> %{type: "verse_line", content: text, part: "F", is_aside: aside?}
-      {:prose, text} -> %{type: "prose", content: text, is_aside: aside?}
+      {:verse, text} -> %{type: "verse_line", content: text, part: nil, is_aside: false}
+      {:verse_initial, text} -> %{type: "verse_line", content: text, part: "I", is_aside: false}
+      {:verse_middle, text} -> %{type: "verse_line", content: text, part: "M", is_aside: false}
+      {:verse_final, text} -> %{type: "verse_line", content: text, part: "F", is_aside: false}
+      {:prose, text} -> %{type: "prose", content: text, is_aside: false}
       {:stage_direction, text} -> %{type: "stage_direction", content: text}
       {_other, text} -> %{type: "text", content: text}
     end)
     |> Enum.map(&Map.put(&1, :line, state.line))
     |> Enum.reduce([], &join_pieces_split_by_stage/2)
     |> Enum.reverse()
+    |> say_aside(segments)
     |> continue_aside(state.line in state.continued)
   end
+
+  defp say_aside(children, segments) do
+    {marked, _delivery} =
+      Enum.map_reduce(children, get_tag_text(segments, :aside), &mark_asides/2)
+
+    if marked == children,
+      do: Enum.map(children, &whole_aside(&1, has_tag?(segments, :aside))),
+      else: marked
+  end
+
+  defp whole_aside(child, aside?),
+    do: if(spoken_child?(child), do: %{child | is_aside: aside?}, else: child)
+
+  defp spoken_child?(child), do: child.type in ~w(verse_line prose)
 
   defp continue_aside(children, false), do: children
 
   defp continue_aside(children, true) do
-    index = Enum.find_index(children, &(&1.type in ~w(verse_line prose)))
+    index = Enum.find_index(children, &spoken_child?/1)
     List.update_at(children, index, &Map.merge(&1, %{is_aside: true, aside_continues: true}))
   end
 
-  defp mark_asides({tag, text}, delivery) when tag in @spoken_tags do
-    marked = mark_aside_words(text)
+  defp mark_asides(%{content: text} = child, delivery) do
+    marked = if spoken_child?(child), do: mark_aside_words(text), else: text
 
     if delivery != "" and marked != text,
-      do: {{tag, with_delivery(marked, delivery)}, ""},
-      else: {{tag, marked}, delivery}
+      do: {%{child | content: with_delivery(marked, delivery)}, ""},
+      else: {%{child | content: marked}, delivery}
   end
-
-  defp mark_asides(segment, delivery), do: {segment, delivery}
 
   # An aside cannot sit inside italics (`InlineMarkup.asides_well_formed?/1`), so italics
   # typed around one close before it and open again inside it and after it.
@@ -700,13 +712,18 @@ defmodule Playcode.Import.WordParser do
           [_whole, words] = Regex.run(@marked_aside, aside)
           words = String.trim(words)
 
-          if italic?,
-            do: {">>#{open}<<#{words}>>#{close}<<", true},
-            else: {open <> words <> close, false}
+          cond do
+            cuts_stage?(words) -> {aside, italic?}
+            italic? -> {">>#{open}<<#{words}>>#{close}<<", true}
+            true -> {open <> words <> close, false}
+          end
       end)
 
     parts |> Enum.join() |> String.replace("<<>>", "")
   end
+
+  defp cuts_stage?(words),
+    do: length(String.split(words, "<stage")) != length(String.split(words, "</stage>"))
 
   defp italic_after?(text, italic?) do
     case Regex.scan(~r/<<|>>/, text) |> List.last() do
