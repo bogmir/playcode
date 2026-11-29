@@ -3,7 +3,7 @@ defmodule Playcode.Import.KeptReview do
   A review of a text from Word as the browser keeps it until it is imported: the paragraphs
   and the pieces reviewed (`corrections/1`). What the browser gives back is checked, every
   field, before the paragraphs are read again and each correction whose piece still has the
-  same text is put back (`restore/3`).
+  same text is put back (`restore/4`).
   """
 
   alias Playcode.Import.{Piece, TextFromWord}
@@ -21,16 +21,17 @@ defmodule Playcode.Import.KeptReview do
   The paragraphs and corrections a browser kept, checked, as `{:ok, paragraphs, pieces}`;
   `:error` if anything in them is not what `WordLayout` and `corrections/1` give.
   """
-  def restore(format, paragraphs, corrections) when format in [:premarked, :unmarked] do
+  def restore(format, paragraphs, corrections, language) when format in [:premarked, :unmarked] do
     with {:ok, paragraphs} <- check_paragraphs(paragraphs),
          {:ok, corrections} <- check_corrections(corrections) do
-      {:ok, paragraphs, read(format, paragraphs, corrections)}
+      {:ok, paragraphs, read(format, paragraphs, corrections, language)}
     end
   end
 
   @doc "The paragraphs read as `format`, with each correction (`corrections/1`'s) whose piece is the same."
-  def read(format, paragraphs, corrections) do
-    Enum.reduce(corrections, TextFromWord.read(format, paragraphs), fn correction, pieces ->
+  def read(format, paragraphs, corrections, language) do
+    Enum.reduce(corrections, TextFromWord.read(format, paragraphs, language), fn correction,
+                                                                                 pieces ->
       case Enum.at(pieces, correction.id) do
         %{text: text} when text == correction.text ->
           pieces

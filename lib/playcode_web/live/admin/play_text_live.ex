@@ -96,7 +96,7 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
     socket
     |> assign(paragraphs: paragraphs, format: format, tags: tags, open: nil, too_long?: false)
     |> assign(bookmarks: MapSet.new(), unfolded: MapSet.new())
-    |> assign_pieces(TextFromWord.read(format, paragraphs))
+    |> assign_pieces(TextFromWord.read(format, paragraphs, socket.assigns.play.language))
     |> push_event("text:keep", %{
       format: format,
       paragraphs: paragraphs,
@@ -153,7 +153,7 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
     format = String.to_existing_atom(format)
     marks = for %{"id" => id, "text" => text} <- List.wrap(params["bookmarks"]), do: {id, text}
 
-    case KeptReview.restore(format, paragraphs, corrections) do
+    case KeptReview.restore(format, paragraphs, corrections, socket.assigns.play.language) do
       {:ok, paragraphs, pieces} ->
         {_format, tags} = TextFromWord.format(paragraphs)
 
@@ -175,7 +175,14 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
     format = String.to_existing_atom(format)
     %{paragraphs: paragraphs, pieces: pieces} = socket.assigns
     marks = for id <- socket.assigns.bookmarks, do: {id, Enum.at(pieces, id).text}
-    pieces = KeptReview.read(format, paragraphs, KeptReview.corrections(pieces))
+
+    pieces =
+      KeptReview.read(
+        format,
+        paragraphs,
+        KeptReview.corrections(pieces),
+        socket.assigns.play.language
+      )
 
     {:noreply,
      socket

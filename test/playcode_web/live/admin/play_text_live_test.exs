@@ -57,8 +57,69 @@ defmodule PlaycodeWeb.Admin.PlayTextLiveTest do
 
   @tush "Tush, who amongst 'em knows not Barabas?"
 
+  # Octosyllables, a line far short of them and one just short, two verses split between
+  # speakers, the second's parts far short, and hendecasyllables to close, a
+  # heptasyllable among them.
+  @escena [
+    "JORNADA PRIMERA",
+    "Sale SEGISMUNDO con una cadena.",
+    "SEGISMUNDO",
+    "Apurar, cielos, pretendo,",
+    "ya que me tratáis así,",
+    "qué delito cometí",
+    "contra vosotros naciendo;",
+    "aunque si nací, ya entiendo",
+    "qué delito he cometido;",
+    "bastante causa ha tenido",
+    "vuestra justicia y rigor,",
+    "pues el delito mayor",
+    "del hombre es haber nacido.",
+    "ROSAURA",
+    "¿Qué es la vida?",
+    "Sólo quisiera saber",
+    "para apurar mis desvelos,",
+    "¿Qué es la vida, cielos?",
+    "dejando a una parte, cielos,",
+    "el delito de nacer,",
+    "SEGISMUNDO",
+    "¿Quién mis voces ha escuchado?",
+    "ROSAURA",
+    "No sé.",
+    "SEGISMUNDO",
+    "Pues muere, que yo he de ser",
+    "quien te mate en esta torre,",
+    "que mi furia no se corre",
+    "de quien me viene a ofender.",
+    "¿Quién eres tú?",
+    "ROSAURA\t\t\tUna mujer.",
+    "Su voz pudo enternecerme,",
+    "su presencia suspenderme,",
+    "y su respeto turbarme.",
+    "¿Quién eres?",
+    "SEGISMUNDO\t\t\tYo.",
+    "aunque si nací, ya entiendo",
+    "qué delito he cometido;",
+    "ROSAURA",
+    "Escrito está en mi alma vuestro gesto,",
+    "y cuanto yo escribir de vos deseo;",
+    "vos sola lo escribistes, yo lo leo",
+    "tan solo, que aun de vos me guardo en esto.",
+    "En esto estoy y estaré siempre puesto;",
+    "que aunque no cabe en mí cuanto en vos veo,",
+    "de tanto bien lo que no entiendo creo,",
+    "tomando ya la fe por presupuesto.",
+    "Hipogrifo violento,",
+    "Yo no nací sino para quereros;",
+    "mi alma os ha cortado a su medida;",
+    "por hábito del alma misma os quiero."
+  ]
+
   setup %{conn: conn} do
-    %{conn: log_in_user(conn, user_fixture(role: :researcher)), play: play_fixture()}
+    %{
+      conn: log_in_user(conn, user_fixture(role: :researcher)),
+      # The review's tests, the rules' doubts alone: Playcode counts no syllables in Italian.
+      play: play_fixture(%{"language" => "it"})
+    }
   end
 
   defp open_page(conn, play) do
@@ -513,6 +574,60 @@ defmodule PlaycodeWeb.Admin.PlayTextLiveTest do
         paragraphs: [_ | _],
         corrections: []
       })
+    end
+
+    test "a verse the rules are sure of is doubted when it is far off the measure around it",
+         %{conn: conn} do
+      play = play_fixture(%{"language" => "es"})
+      lv = conn |> open_page(play) |> drop_lines(@escena) |> every_line()
+
+      piece(lv, "¿Qué es la vida?") |> render_click()
+
+      assert has_element?(
+               lv,
+               "#text-editor",
+               n(
+                 "1 syllable; the verse around it has %{measure}",
+                 "%{count} syllables; the verse around it has %{measure}",
+                 4,
+                 measure: 8
+               )
+             )
+
+      assert piece(lv, "¿Qué es la vida?") |> render() =~ t("Doubt:")
+      refute piece(lv, "¿Qué es la vida, cielos?") |> render() =~ t("Doubt:")
+
+      piece(lv, "Yo.") |> render_click()
+
+      assert has_element?(
+               lv,
+               "#text-editor",
+               n(
+                 "its verse's parts make 1 syllable; the verse around it has %{measure}",
+                 "its verse's parts make %{count} syllables; the verse around it has %{measure}",
+                 5,
+                 measure: 8
+               )
+             )
+
+      assert piece(lv, "¿Quién eres?") |> render() =~ t("Doubt:")
+      refute piece(lv, "¿Quién eres tú?") |> render() =~ t("Doubt:")
+      refute piece(lv, "Una mujer.") |> render() =~ t("Doubt:")
+      refute piece(lv, "tomando ya la fe por presupuesto.") |> render() =~ t("Doubt:")
+      refute piece(lv, "Hipogrifo violento,") |> render() =~ t("Doubt:")
+    end
+
+    test "the measure's doubts come back with a kept review and after reading it as premarked",
+         %{conn: conn} do
+      lv = conn |> open_page(play_fixture(%{"language" => "es"}))
+      restore(lv, "unmarked", @escena, [])
+      every_line(lv)
+      assert piece(lv, "¿Qué es la vida?") |> render() =~ t("Doubt:")
+
+      lv |> element("#text-read-as button", t("Premarked")) |> render_click()
+      lv |> element("#text-read-as button", t("Unmarked")) |> render_click()
+      every_line(lv)
+      assert piece(lv, "¿Qué es la vida?") |> render() =~ t("Doubt:")
     end
 
     test "can be read as premarked instead, and back", %{conn: conn, play: play} do

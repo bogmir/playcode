@@ -122,8 +122,12 @@ A play's text as a researcher typed it in Word, with no premarking tags. Playcod
 _Avoid_: raw text, plain text
 
 **Doubt** (_duda_):
-A piece the rules are not sure of, marked on the page until the researcher confirms or corrects it. A piece without a doubt is not checked either: only the rules have read it.
+A piece the rules are not sure of, or a verse they are sure of that does not hold the measure, marked on the page until the researcher confirms or corrects it. A piece without a doubt is not checked either: only the rules have read it.
 _Avoid_: flag, warning (a warning is the import's, about a line of the premarked text)
+
+**Measure** (_medida_):
+The syllables a verse holds, counted as the verse sounds them (synalepha, stress, mute e). A play's measure is the most common count of its whole verses; the local measure the most common of the verses around a line. A verse more than two syllables off both is a doubt.
+_Avoid_: metre (the kind of verse: octosílabo, alexandrin), length (characters)
 
 **Warning** (_aviso_, of a text from Word):
 What the import would say about a line of the premarked text the pieces come to (a line with no tag, a final part with no initial one), shown on the piece it is about. It does not stop the import; an error does.
