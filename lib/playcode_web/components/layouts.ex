@@ -293,7 +293,11 @@ defmodule PlaycodeWeb.Layouts do
 
   # The play pages that need the width open with the sidebar folded.
   defp sidebar_folded?(play_context),
-    do: match?(%{active_tab: tab} when tab in [:content, :compare, :premarked], play_context)
+    do:
+      match?(
+        %{active_tab: tab} when tab in [:content, :compare, :premarked, :unmarked],
+        play_context
+      )
 
   defp section_action({:preview, _label, _to, _count}), do: :preview_plays
   defp section_action(_section), do: :view_admin

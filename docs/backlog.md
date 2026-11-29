@@ -14,6 +14,14 @@ done, dead or only a note of what was measured does not stay here: `docs/history
 - [ ] **Folio words are still searched and their notes still listed while the switch is off** (found by the reviews of the readers' tasks, 2026-10-17) - the site's search indexes the words of a Folio passage, so a hit can land on a line the reader cannot see; and a note inside a hidden passage is still listed in the site's endnotes, print view and Notes page, and on the play page in its Notes tab and its note popovers. Either open the switch on a hit and on a note's link, or leave the Folio words out of the search
 - [ ] **The cast list's note loses the tabs aligning its two columns** (from the lead researcher's review of EMOTHE0756, 2026-11-06; its other points were settled on 2026-11-07, `docs/history.md`) - the note loses the tabs aligning its two columns (Rotrou's names against Lope's) and its empty `<p>`s. Not an item, though the review raised it: the space after a line's opening `<stage>` (`<stage>…</stage> El Sol` for the file's `</stage>El Sol`). It stays on purpose, decided 2026-11-09 (`docs/tei-mapping.md`, `TeiParser.glued?/2`): a stage direction is not the line's words, and without the space every plain-text reading of the file runs them together ("(sola)El Sol")
 
+## The unmarked text page, after stage 1 (2026-11-28)
+
+- [ ] **A second reader** - stage 1 is the rules alone: a model reading the text (Jev, measured in `tmp/guessing/`) would doubt what it reads otherwise, catching some of the ~36 wrong-and-unflagged pieces per 1,000 lines. Wait for the corrections the activity log's `review` entries collect
+- [ ] **Verse numbers on the unmarked page** - the page draws its own rows and applies no numbering rule; a reader cannot cite "v. 230" while reviewing
+- [ ] **Split-verse parts by syllable count** - the rules join a short reply to the verse before by its length in characters (`:fits_measure`), which doubts many a one-line reply ("I go." in The Jew of Malta)
+- [ ] **Abbreviated speakers written out** - the page keeps a name as typed ("NEB." in The Coffer's file, "Cle." in Philaster's), while the published texts write it out: 95.5% of the corpus's speakers are cast-list words ("NEBBIA", "Cleremont"), a few plays keep their source's abbreviations (Il Pastor Fido, Les Abusez). Offer, once per name, the cast-list name it begins (NEB → NEBBIA), confirmed by the researcher, never applied silently; a play with no cast list yet has nothing to offer
+- [ ] **"NAME, *direction*" on one line** - a speaker's name followed by a direction in italics on its line is read as a stage direction (`:name_with_text`, the cast list of The Jew of Malta); kept out of stage 1 so that Saint Genest stays a file the rules were not fitted to
+
 ## Round trip (2026-10-11)
 
 A play exported to TEI and imported into an empty database must come back whole (`CLAUDE.md`, *The

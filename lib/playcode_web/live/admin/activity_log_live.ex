@@ -102,6 +102,7 @@ defmodule PlaycodeWeb.Admin.ActivityLogLive do
       "delete" -> "badge-error"
       "import" -> "badge-accent"
       "export" -> "badge-ghost"
+      "review" -> "badge-secondary"
       "role_change" -> "badge-warning"
       _ -> "badge-ghost"
     end
@@ -114,6 +115,7 @@ defmodule PlaycodeWeb.Admin.ActivityLogLive do
       "delete" -> gettext("delete")
       "import" -> gettext("import")
       "export" -> gettext("export")
+      "review" -> gettext("review")
       "role_change" -> gettext("role change")
       other -> other
     end

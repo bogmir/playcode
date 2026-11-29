@@ -173,6 +173,39 @@ defmodule PlaycodeWeb.AccessibilityTest do
     assert barriers(html) == []
   end
 
+  test "the unmarked page, with a text read and a piece open, has no barrier", %{conn: conn} do
+    play = play_fixture()
+    {:ok, lv, html} = live(conn, ~p"/admin/plays/#{play.id}/unmarked")
+    assert barriers(html) == []
+
+    lv
+    |> element("#unmarked")
+    |> render_hook("restore", %{
+      "paragraphs" =>
+        for text <- [
+              "THE PLAY",
+              "ACT I",
+              "FEBO\tUno.",
+              "Enter RICARDO.",
+              "RICARDO\t(aparte) Dos."
+            ] do
+          %{
+            "runs" => [%{"text" => text, "italic" => false}],
+            "indent" => 0,
+            "first_line" => 0,
+            "align" => nil
+          }
+        end,
+      "corrections" => []
+    })
+
+    html = lv |> element("#unmarked-play button", "Uno.") |> render_click()
+
+    assert html =~ ~s(id="unmarked-editor")
+    assert html =~ ~s(id="unmarked-front-matter")
+    assert barriers(html) == []
+  end
+
   test "the log-in and password pages have no barrier" do
     for path <- ~w(/users/log-in /users/reset-password) do
       assert {path, build_conn() |> get(path) |> html_response(200) |> barriers()} == {path, []}

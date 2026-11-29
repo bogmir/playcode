@@ -111,6 +111,19 @@ edition, front matter and outline alike; they differ only where the format does 
 EPUB reader may run no script, so a shared line is lined up only when it is short).
 _Avoid_: export (also the TEI file and the static site), the text (the play itself)
 
+### Texts from Word
+
+**Unmarked text** (_texto sin marcar_):
+A play's text as a researcher typed it in Word, with no premarking tags. Playcode's rules propose what each piece of it is, the researcher reviews the proposal on the unmarked page, and the result is a premarked text, which the premarked page imports.
+_Avoid_: raw text, plain text
+
+**Doubt** (_duda_):
+A piece of an unmarked text the rules are not sure of, marked on the page until the researcher confirms or corrects it. A piece without a doubt is not checked either: only the rules have read it.
+_Avoid_: flag, warning (a warning is the premarked page's, about a tagged line)
+
+**Piece** (of an unmarked text):
+What the review shows as one row and gives one kind: a speaker's name, a verse or a part of one, a prose paragraph, a stage direction, an aside's mark, a heading. Not the piece of an aside.
+
 ### A play's code
 
 **Code**:
