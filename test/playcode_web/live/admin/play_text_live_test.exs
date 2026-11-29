@@ -415,6 +415,19 @@ defmodule PlaycodeWeb.Admin.PlayTextLiveTest do
       assert chips(lv) == ["Prólogo", "I", "I.1 1", "II", "II.1"]
     end
 
+    test "Go to keeps a prologue's and an epilogue's words: they are not acts",
+         %{conn: conn, play: play} do
+      lv =
+        conn
+        |> open_page(play)
+        |> paste(
+          "{a}The Prologue\n{p}FEBO {v}Cero.\n{e}[I.i]\n{p}FEBO {v}Uno.\n" <>
+            "{a}Acto I\n{e}Escena 1\n{p}FEBO {v}Dos.\n{a}Epilogue\n{p}FEBO {v}Fin."
+        )
+
+      assert chips(lv) == ["The Prologue", "[I.i]", "I", "I.1", "Epilogue"]
+    end
+
     defp chips(lv) do
       lv
       |> render()

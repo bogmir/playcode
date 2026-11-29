@@ -491,7 +491,11 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
     chips
   end
 
-  defp chip_label(%{kind: :act}, act, _scene), do: {Edition.roman(act + 1), {act + 1, 0}}
+  defp chip_label(%{kind: :act} = piece, act, scene) do
+    if WordParser.sceneless_type?(WordParser.division_type(InlineMarkup.plain(piece.text))),
+      do: {heading_words(piece), {act, scene}},
+      else: {Edition.roman(act + 1), {act + 1, 0}}
+  end
 
   defp chip_label(piece, act, scene) when act > 0 do
     if WordParser.scene_heading?(InlineMarkup.plain(piece.text)),
