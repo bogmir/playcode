@@ -2137,18 +2137,12 @@ defmodule Playcode.Import.TeiParser do
   defp squeeze(pieces) do
     pieces
     |> join_pieces()
-    |> replace_where("<<", ~r/<<(\s+)/, "\\1<<")
-    |> replace_where(">>", ~r/(\s+)>>/, ">>\\1")
-    |> replace_where(["\n", "\t", "\r", "\v", "\f", "  "], ~r/\s+/, " ")
-    |> replace_where(@break, ~r/ ?\x{E002} ?/u, @break)
-    |> replace_where(~s(<lb n="), ~r/(<lb n="[^"]*"\/>) /, "\\1")
+    |> Text.replace_where("<<", ~r/<<(\s+)/, "\\1<<")
+    |> Text.replace_where(">>", ~r/(\s+)>>/, ">>\\1")
+    |> Text.replace_where(["\n", "\t", "\r", "\v", "\f", "  "], ~r/\s+/, " ")
+    |> Text.replace_where(@break, ~r/ ?\x{E002} ?/u, @break)
+    |> Text.replace_where(~s(<lb n="), ~r/(<lb n="[^"]*"\/>) /, "\\1")
     |> String.trim()
-  end
-
-  defp replace_where(text, needed, pattern, replacement) do
-    if String.contains?(text, needed),
-      do: String.replace(text, pattern, replacement),
-      else: text
   end
 
   @folio_tag_first ~r/\A\s*<\/?folio(?: part="[IMF]")?>/
