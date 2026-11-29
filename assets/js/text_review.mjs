@@ -19,6 +19,32 @@ export function keyAction(event, open) {
   return null
 }
 
+// Rows off screen are drawn at an estimated height (content-visibility), so one scroll to a
+// far line lands where the line was before the rows on the way took their real height.
+export function scrollUntilStill(el, nextFrame = requestAnimationFrame, frames = 20) {
+  let last = null
+  const step = (left, still) => {
+    el.scrollIntoView({block: "nearest"})
+    const top = el.getBoundingClientRect().top
+    still = top === last ? still + 1 : 0
+    if (still === 3 || left === 0) return
+    last = top
+    nextFrame(() => step(left - 1, still))
+  }
+  step(frames, 0)
+}
+
+// The page keeps one #text-editor and moves it from row to row, so a jump is an update.
+export const TextEditor = {
+  mounted() { this.show() },
+  updated() { this.show() },
+  show() {
+    const row = this.el.closest("[id^=row-]")?.id
+    if (row !== this.row) scrollUntilStill(this.el)
+    this.row = row
+  },
+}
+
 function stored(use) { try { return use() } catch (_error) { return null } }
 
 export function takeOldReview(storage, play) {
