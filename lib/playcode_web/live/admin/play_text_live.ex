@@ -650,12 +650,12 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
 
         <section
           :if={@pieces != []}
-          class="card border border-base-300 bg-base-100 p-3"
+          class="card flex h-dvh flex-col border border-base-300 bg-base-100 p-3"
           aria-labelledby="text-rows-label"
         >
           <div
             id="text-bar"
-            class="sticky top-0 z-10 -mx-3 -mt-3 mb-1 rounded-t-box bg-base-100 px-3 pt-3"
+            class="mb-1 shrink-0"
           >
             <div class="mb-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
               <h2 id="text-rows-label" class="font-semibold">
@@ -751,7 +751,7 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
             tabindex="0"
             role="region"
             aria-labelledby="text-rows-label"
-            class="h-[75vh] min-h-96 overflow-y-auto rounded border border-base-300 bg-base-200 py-2 pr-3 pl-2 font-serif"
+            class="min-h-64 flex-1 overflow-y-auto rounded border border-base-300 bg-base-200 py-2 pr-3 pl-2 font-serif"
           >
             <section
               :if={@front_rows != []}

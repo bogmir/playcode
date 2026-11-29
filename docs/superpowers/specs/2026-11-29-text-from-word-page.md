@@ -79,35 +79,44 @@ part, whose line before is a whole verse, offers "Make "…" the initial part" (
 One grid (`grid-cols-[1.5rem_minmax(0,1fr)_minmax(0,1fr)]`), one row per piece: the bookmark
 gutter, the piece (kind tag and text, as the unmarked page draws it), the right pane. The editor
 opens in a row of its own across both panes. Below `lg`, one column, with Review / Reading view /
-Original as tabs (a server assign; the hidden panes are not rendered).
+Original as tabs (a server assign; the hidden panes are not rendered), opening on Review; at
+`lg` the Review pane is always there and the right pane shows the Reading view.
 
 - **Reading view**: each row printed as the play page prints it (heading, speaker in small
   caps, verse with its number and a split part's lead in `.ghost`, prose, stage direction in
   italics), from the piece's own text and the draft's number and lead. An untagged line still
   untagged prints "no tag: stored as unrecognised".
 - **Original** (stage 4): only for a play whose `parent_play_id` names its original.
-- **Go to** (stage 3): a sticky bar, a chip per act and scene heading with its open doubts and
-  warnings; a click opens the heading. Next (N) walks doubts and open warnings.
-- **Bookmarks** (stage 3): the ★ gutter and `M` toggle, `'` opens the next, a menu lists them.
+- **Go to** (stage 3): a chip per act and scene heading with its open doubts and warnings; a
+  click opens the heading. Next (N) walks doubts, open warnings and errors. The brief's sticky
+  bar: the rows scroll in a box of their own, so a bar stuck over the page would cover the
+  box's top; instead the section is as tall as the window, the bar on top and the box taking
+  the rest, so the two are in view together (measured at 1400×1000 and 400×800).
+- **Bookmarks** (stage 3): the ★ gutter and `M` toggle, `'` opens the next, a menu lists them
+  with their act, scene and first words.
   The browser keeps them with the review (`bookmarks: [{id, text}]`), checked on restore like a
   correction.
 - **Folding** (stage 3): a run of quiet rows (no doubt, no open warning, no error, no bookmark,
   not open, not a heading) of 12 or more, two rows of context left at each end, folds into
   one row "… 44 lines with no doubt"; a click unfolds it, and Go to, Next and a bookmark unfold
-  their target. "Show every line" turns folding off for reading the play through.
+  their target. "Show every line", not in the brief, turns folding off for reading the play
+  through: a premarked file with nothing to look at is otherwise folded down to its headings.
 
 ## Storage
 
-The hook `.TextReview` keeps `playcode.text.<id>`: `{format, paragraphs, corrections,
-bookmarks}`. On mount it restores it, or, once, an old `playcode.unmarked.<id>` (paragraphs and
-corrections, read as unmarked) or `playcode.premarked.<id>` (a text, read as pasted), and removes
-the old key. Import clears the key.
+The hook (`assets/js/text_review.mjs`, under `node --test` with its keys) keeps
+`playcode.text.<id>`: `{format, paragraphs, corrections, bookmarks}`; a new file starts with no
+corrections and no bookmarks. On mount it restores it, or, once, an old `playcode.unmarked.<id>`
+(paragraphs and corrections, read as unmarked) or `playcode.premarked.<id>` (a text, read as
+pasted); the old keys are removed on every mount, whatever the new key holds. Import clears the
+key. `/unmarked`'s redirect and key stay, as the brief asks, for a browser that used the unmarked
+page before it merged.
 
 ## Import
 
 "Import and replace the text" runs `WordParser.import_content/2` on `premarked_lines/1`'s text,
-as the premarked page did, and for an unmarked file first writes the "review" entry the unmarked
-page wrote at hand-over. The premarked page wrote no activity log entry for its import, so none
+as the premarked page did, and for an unmarked file, once the import succeeds, writes the
+"review" entry the unmarked page wrote at hand-over. The premarked page wrote no activity log entry for its import, so none
 is added (the brief assumed one: asked in the report).
 
 ## Not built
@@ -115,3 +124,10 @@ is added (the brief assumed one: asked in the report).
 - Speakers matched through the cast lists in the Original tab (the mockup's note): names are shown,
   not matched, as the brief says.
 - The Original tab's disagreement as a doubt: measured first (stage 4).
+
+## Found on the way
+
+- daisyUI's `rootscrolllock` is excluded in `app.css`, on every page: its
+  `:root:has(.drawer:not([class*="drawer-open"]) …)` made Chrome restyle the whole document on
+  any class change, 150 ms per click on a 3,600-row text. The one thing it gave the admin, the
+  modal's scroll lock, is kept as `:root:has(.modal-open) { overflow: hidden }`.
