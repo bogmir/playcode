@@ -21,6 +21,9 @@ defmodule Playcode.DataCase do
   # token, say) aliases what it needs where it needs it, and says why.
   using do
     quote do
+      # A test runs once: Erlang's optimiser took half of the time a test module compiles in.
+      @compile :no_ssa_opt
+
       import Playcode.DataCase
     end
   end
