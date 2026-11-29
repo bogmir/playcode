@@ -89,6 +89,12 @@ defmodule PlaycodeWeb.Admin.PlayTextLiveTest do
 
   defp piece(lv, text), do: element(lv, "#text-rows button", text)
 
+  # A run of a dozen lines with nothing to look at is folded; these tests look at such lines.
+  defp every_line(lv) do
+    lv |> element("#text-fold") |> render_click()
+    lv
+  end
+
   defp paragraphs(lines) do
     for line <- lines,
         do: %{
@@ -116,7 +122,7 @@ defmodule PlaycodeWeb.Admin.PlayTextLiveTest do
   describe "a premarked file" do
     test "is read by its tags, and shown with nothing stored", %{conn: conn, play: play} do
       before = stored(play)
-      lv = conn |> open_page(play) |> drop(@ejercicio)
+      lv = conn |> open_page(play) |> drop(@ejercicio) |> every_line()
 
       assert has_element?(lv, "#text-read-as", t("Read as:"))
       assert has_element?(lv, "#text-read-as button[aria-pressed=true]", t("Premarked"))
@@ -284,10 +290,122 @@ defmodule PlaycodeWeb.Admin.PlayTextLiveTest do
     end
   end
 
+  describe "going through a long play" do
+    @long ["{e}Escena 1", "{p}FEBO"] ++
+            for(n <- 1..15, do: "{v}Verso #{n}") ++
+            ["Sin marca"] ++ for(n <- 16..30, do: "{v}Verso #{n}")
+
+    defp row(lv, text), do: element(lv, "#text-rows [data-reading]", text)
+
+    test "Go to has a chip per act and scene, with what is left to look at in each",
+         %{conn: conn, play: play} do
+      lv =
+        conn
+        |> open_page(play)
+        |> paste(
+          "{a}Acto I\n{e}Escena 1\n{p}FEBO {v}Uno.\nSin marca\n{e}Escena 2\n{p}FEBO {v}Dos."
+        )
+
+      assert has_element?(lv, "#text-goto button", "Acto I")
+      assert has_element?(lv, "#text-goto button", ~r/Escena 1\s*1/)
+      assert has_element?(lv, "#text-goto button", ~r/^\s*Escena 2\s*$/)
+
+      lv |> element("#text-goto button", "Escena 2") |> render_click()
+      assert has_element?(lv, "#text-editor code", "{e}Escena 2")
+
+      lv |> element("#text-editor button", t("verse")) |> render_click()
+      refute has_element?(lv, "#text-goto button", "Escena 2")
+    end
+
+    test "a bookmark is kept, listed and jumped to", %{conn: conn, play: play} do
+      lv = conn |> open_page(play) |> paste("{e}Escena 1\n{p}FEBO {v}Uno.\n{v}Dos.")
+
+      lv |> element("#row-3 button[aria-label='#{t("Bookmark")}']") |> render_click()
+      assert has_element?(lv, "#row-3 button[aria-pressed=true]")
+      assert_push_event(lv, "text:keep", %{bookmarks: [%{id: 3, text: "Dos."}]})
+      assert has_element?(lv, "#text-bookmarks button", ~r/Escena 1.*Dos\./s)
+
+      render_hook(lv, "next_bookmark", %{})
+      assert has_element?(lv, "#text-editor code", "{v}Dos.")
+    end
+
+    test "a bookmark comes back with the review, unless its piece changed",
+         %{conn: conn, play: play} do
+      lv = open_page(conn, play)
+
+      lv
+      |> element("#text")
+      |> render_hook("restore", %{
+        "format" => "premarked",
+        "paragraphs" => paragraphs(["{e}Escena 1", "{p}FEBO {v}Uno.", "{v}Dos."]),
+        "corrections" => [],
+        "bookmarks" => [
+          %{"id" => 3, "text" => "Dos."},
+          %{"id" => 2, "text" => "Otro."},
+          %{"id" => -1, "text" => "Dos."},
+          %{"id" => "x"}
+        ]
+      })
+
+      assert has_element?(lv, "#row-3 button[aria-pressed=true]")
+      refute has_element?(lv, "#row-2 button[aria-pressed=true]")
+    end
+
+    test "a long run with nothing to look at folds, and opens with a click",
+         %{conn: conn, play: play} do
+      lv = conn |> open_page(play) |> paste(Enum.join(@long, "\n"))
+
+      assert has_element?(
+               lv,
+               "#text-rows button",
+               n("… 1 line with no doubt", "… %{count} lines with no doubt", 12)
+             )
+
+      assert has_element?(
+               lv,
+               "#text-rows button",
+               n("… 1 line with no doubt", "… %{count} lines with no doubt", 13)
+             )
+
+      refute has_element?(row(lv, "Verso 5"))
+      assert has_element?(row(lv, "Verso 14"))
+
+      lv
+      |> element(
+        "#text-rows button",
+        n("… 1 line with no doubt", "… %{count} lines with no doubt", 12)
+      )
+      |> render_click()
+
+      assert has_element?(row(lv, "Verso 5"))
+    end
+
+    test "a bookmarked line is not folded, and every line can be shown",
+         %{conn: conn, play: play} do
+      lv = open_page(conn, play)
+
+      lv
+      |> element("#text")
+      |> render_hook("restore", %{
+        "format" => "premarked",
+        "paragraphs" => paragraphs(@long),
+        "corrections" => [],
+        "bookmarks" => [%{"id" => 25, "text" => "Verso 23"}]
+      })
+
+      assert has_element?(row(lv, "Verso 23"))
+      refute has_element?(row(lv, "Verso 8"))
+
+      lv |> element("#text-fold") |> render_click()
+      refute has_element?(lv, "#text-rows [data-fold]")
+      assert has_element?(row(lv, "Verso 8"))
+    end
+  end
+
   describe "a file typed with no tags" do
     test "is read by the rules, its doubts marked, and kept in the browser",
          %{conn: conn, play: play} do
-      lv = conn |> open_page(play) |> drop_lines(@scene)
+      lv = conn |> open_page(play) |> drop_lines(@scene) |> every_line()
 
       assert has_element?(lv, "#text-read-as", t("No tags found."))
       assert has_element?(lv, "#text-read-as button[aria-pressed=true]", t("Unmarked"))
@@ -343,7 +461,7 @@ defmodule PlaycodeWeb.Admin.PlayTextLiveTest do
     end
 
     test "a piece without doubt opens too, and Close shuts it", %{conn: conn, play: play} do
-      lv = conn |> open_page(play) |> drop_lines(@scene)
+      lv = conn |> open_page(play) |> drop_lines(@scene) |> every_line()
 
       piece(lv, "So that of thus much") |> render_click()
       assert has_element?(lv, "#text-editor", t("verse"))
@@ -400,6 +518,7 @@ defmodule PlaycodeWeb.Admin.PlayTextLiveTest do
         %{"id" => 22, "text" => "I go.", "kind" => "pr", "aside" => false, "reviewed" => true}
       ])
 
+      every_line(lv)
       assert has_element?(lv, "#text-rows button", "So that of thus much")
       refute piece(lv, "I go.") |> render() =~ t("Doubt:")
       assert has_element?(lv, "#text-summary", n("1 doubt", "%{count} doubts", 1))

@@ -13,8 +13,12 @@
 /* daisyUI Tailwind Plugin. You can update this file by fetching the latest version with:
    curl -sLO https://github.com/saadeghi/daisyui/releases/latest/download/daisyui.js
    Make sure to look at the daisyUI changelog: https://daisyui.com/docs/changelog/ */
+/* rootscrolllock's :root:has(.drawer:not([class*="drawer-open"]) …) made Chrome restyle the
+   whole document on any class change: 150 ms per click on a 3,600-row text. The scroll lock it
+   gave the modal is kept below. */
 @plugin "../vendor/daisyui" {
   themes: false;
+  exclude: rootscrolllock;
 }
 
 /* daisyUI theme plugin. You can update this file by fetching the latest version with:
@@ -145,6 +149,8 @@
 
 /* Make LiveView wrapper divs transparent for layout */
 [data-phx-session], [data-phx-teleported-src] { display: contents }
+
+:root:has(.modal-open) { overflow: hidden }
 
 /* This file is for your main application CSS */
 

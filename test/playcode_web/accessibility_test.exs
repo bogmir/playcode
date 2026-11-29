@@ -185,7 +185,9 @@ defmodule PlaycodeWeb.AccessibilityTest do
       "corrections" => []
     })
 
-    html = lv |> element("#text-rows button", "Uno.") |> render_click()
+    lv |> element("#text-rows button", "Uno.") |> render_click()
+    # The editor reaches its row through send_update, after the click's own render.
+    html = render(lv)
 
     assert html =~ ~s(id="text-editor")
     assert html =~ ~s(id="text-front-matter")
@@ -197,7 +199,9 @@ defmodule PlaycodeWeb.AccessibilityTest do
     )
     |> render_submit()
 
-    html = lv |> element("#text-next") |> render_click()
+    lv |> element("#text-next") |> render_click()
+    html = render(lv)
+    assert html =~ ~s(id="text-editor")
     assert html =~ ~s(data-error)
     assert barriers(html) == []
   end

@@ -11,11 +11,10 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
 
   use PlaycodeWeb, :live_view
 
-  import PlaycodeWeb.Components.PlayText, only: [inline_content: 1]
-
   alias Playcode.{ActivityLog, Catalogue}
   alias Playcode.Import.{PieceDraft, UnmarkedText, WordLayout, WordParser}
   alias Playcode.PlayContent.InlineMarkup
+  alias PlaycodeWeb.Admin.PlayTextRow
 
   @max_bytes 5_000_000
 
@@ -34,9 +33,11 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
        |> assign(:page_title, "#{play.title} — #{gettext("Text from Word")}")
        |> assign(:play, play)
        |> assign(:play_context, %{play: play, active_tab: :text})
-       |> assign(paragraphs: nil, format: :unmarked, tags: 0, open: nil, too_long?: false)
-       |> assign(:pane, :reading)
+       |> assign(paragraphs: nil, format: :unmarked, tags: 0, open: nil, sent_open: nil)
+       |> assign(:too_long?, false)
+       |> assign(pane: :reading, bookmarks: MapSet.new(), unfolded: MapSet.new(), fold?: true)
        |> assign_pieces([])
+       |> sync_rows()
        |> allow_upload(:docx,
          accept: ~w(.docx),
          max_entries: 1,
@@ -56,7 +57,7 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
 
       case result do
         {:ok, paragraphs} ->
-          {:noreply, read(socket, paragraphs)}
+          {:noreply, socket |> read(paragraphs) |> sync_rows()}
 
         _not_read ->
           {:noreply, put_flash(socket, :error, gettext("Only .docx files are accepted."))}
@@ -71,6 +72,7 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
 
     socket
     |> assign(paragraphs: paragraphs, format: format, tags: tags, open: nil, too_long?: false)
+    |> assign(bookmarks: MapSet.new(), unfolded: MapSet.new())
     |> assign_pieces(UnmarkedText.read(format, paragraphs))
     |> push_event("text:keep", %{format: format, paragraphs: paragraphs, corrections: []})
   end
@@ -94,9 +96,14 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
   end
 
   @impl true
-  def handle_event("validate_upload", _params, socket), do: {:noreply, socket}
+  def handle_event(event, params, socket) do
+    {:noreply, socket} = event(event, params, socket)
+    {:noreply, sync_rows(socket)}
+  end
 
-  def handle_event("paste", %{"text" => text}, socket) when is_binary(text) do
+  defp event("validate_upload", _params, socket), do: {:noreply, socket}
+
+  defp event("paste", %{"text" => text}, socket) when is_binary(text) do
     cond do
       byte_size(text) > @max_bytes -> {:noreply, assign(socket, :too_long?, true)}
       String.trim(text) == "" -> {:noreply, socket}
@@ -104,15 +111,17 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
     end
   end
 
-  def handle_event("paste", _params, socket), do: {:noreply, socket}
+  defp event("paste", _params, socket), do: {:noreply, socket}
 
-  def handle_event(
-        "restore",
-        %{"format" => format, "paragraphs" => paragraphs, "corrections" => corrections},
-        socket
-      )
-      when format in ["premarked", "unmarked"] do
+  defp event(
+         "restore",
+         %{"format" => format, "paragraphs" => paragraphs, "corrections" => corrections} =
+           params,
+         socket
+       )
+       when format in ["premarked", "unmarked"] do
     format = String.to_existing_atom(format)
+    marks = for %{"id" => id, "text" => text} <- List.wrap(params["bookmarks"]), do: {id, text}
 
     case UnmarkedText.restore(format, paragraphs, corrections) do
       {:ok, paragraphs, pieces} ->
@@ -121,6 +130,7 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
         {:noreply,
          socket
          |> assign(paragraphs: paragraphs, format: format, tags: tags, open: nil)
+         |> assign(bookmarks: bookmarked(pieces, marks), unfolded: MapSet.new())
          |> assign_pieces(pieces)}
 
       :error ->
@@ -128,56 +138,96 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
     end
   end
 
-  def handle_event("restore", _params, socket), do: {:noreply, socket}
+  defp event("restore", _params, socket), do: {:noreply, socket}
 
-  def handle_event("read_as", %{"format" => format}, %{assigns: %{paragraphs: [_ | _]}} = socket)
-      when format in ["premarked", "unmarked"] do
+  defp event("read_as", %{"format" => format}, %{assigns: %{paragraphs: [_ | _]}} = socket)
+       when format in ["premarked", "unmarked"] do
     format = String.to_existing_atom(format)
     %{paragraphs: paragraphs, pieces: pieces} = socket.assigns
+    marks = for id <- socket.assigns.bookmarks, do: {id, Enum.at(pieces, id).text}
     pieces = UnmarkedText.read(format, paragraphs, UnmarkedText.kept(pieces))
 
     {:noreply,
      socket
-     |> assign(format: format, open: nil)
+     |> assign(format: format, open: nil, unfolded: MapSet.new())
+     |> assign(:bookmarks, bookmarked(pieces, marks))
      |> assign_pieces(pieces)
      |> push_event("text:keep", %{format: format, corrections: UnmarkedText.kept(pieces)})}
   end
 
-  def handle_event("read_as", _params, socket), do: {:noreply, socket}
+  defp event("read_as", _params, socket), do: {:noreply, socket}
 
-  def handle_event("open", %{"id" => id}, socket) do
+  defp event("open", %{"id" => id}, socket) do
     case piece_id(socket, id) do
       nil -> {:noreply, socket}
       id -> {:noreply, assign(socket, :open, id)}
     end
   end
 
-  def handle_event("pane", %{"pane" => pane}, socket) when pane in ~w(review reading) do
+  defp event("bookmark", %{"id" => id}, socket) do
+    case piece_id(socket, id) do
+      nil ->
+        {:noreply, socket}
+
+      id ->
+        bookmarks = socket.assigns.bookmarks
+
+        bookmarks =
+          if id in bookmarks, do: MapSet.delete(bookmarks, id), else: MapSet.put(bookmarks, id)
+
+        kept =
+          for id <- Enum.sort(bookmarks),
+              do: %{id: id, text: Enum.at(socket.assigns.pieces, id).text}
+
+        {:noreply,
+         socket |> assign(:bookmarks, bookmarks) |> push_event("text:keep", %{bookmarks: kept})}
+    end
+  end
+
+  defp event("next_bookmark", _params, socket) do
+    marks = Enum.sort(socket.assigns.bookmarks)
+    from = socket.assigns.open || -1
+    {:noreply, assign(socket, :open, Enum.find(marks, &(&1 > from)) || List.first(marks))}
+  end
+
+  defp event("unfold", %{"from" => from, "to" => to}, socket) do
+    case {piece_id(socket, from), piece_id(socket, to)} do
+      {from, to} when is_integer(from) and is_integer(to) and from <= to ->
+        {:noreply, update(socket, :unfolded, &MapSet.union(&1, MapSet.new(from..to)))}
+
+      _ ->
+        {:noreply, socket}
+    end
+  end
+
+  defp event("fold", _params, socket), do: {:noreply, update(socket, :fold?, &(not &1))}
+
+  defp event("pane", %{"pane" => pane}, socket) when pane in ~w(review reading) do
     {:noreply, assign(socket, :pane, String.to_existing_atom(pane))}
   end
 
-  def handle_event("close", _params, socket), do: {:noreply, assign(socket, :open, nil)}
+  defp event("close", _params, socket), do: {:noreply, assign(socket, :open, nil)}
 
-  def handle_event("next", _params, socket),
+  defp event("next", _params, socket),
     do: {:noreply, assign(socket, :open, next_open(socket.assigns, socket.assigns.open))}
 
-  def handle_event("choose", %{"kind" => kind}, socket) do
+  defp event("choose", %{"kind" => kind}, socket) do
     case Enum.find(UnmarkedText.kinds(), &(Atom.to_string(&1) == kind)) do
       nil -> {:noreply, socket}
       kind -> {:noreply, settle(socket, kind: kind)}
     end
   end
 
-  def handle_event("fine", _params, socket), do: {:noreply, settle(socket, [])}
+  defp event("fine", _params, socket), do: {:noreply, settle(socket, [])}
 
-  def handle_event("aside", _params, %{assigns: %{open: id}} = socket) when id != nil do
+  defp event("aside", _params, %{assigns: %{open: id}} = socket) when id != nil do
     piece = Enum.at(socket.assigns.pieces, id)
     {:noreply, review(socket, id, aside: not piece.aside)}
   end
 
-  def handle_event("aside", _params, socket), do: {:noreply, socket}
+  defp event("aside", _params, socket), do: {:noreply, socket}
 
-  def handle_event("fix", _params, %{assigns: %{open: id}} = socket) when id != nil do
+  defp event("fix", _params, %{assigns: %{open: id}} = socket) when id != nil do
     case orphan_part_initial(
            socket.assigns.review,
            socket.assigns.pieces,
@@ -192,10 +242,10 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
     end
   end
 
-  def handle_event("fix", _params, socket), do: {:noreply, socket}
+  defp event("fix", _params, socket), do: {:noreply, socket}
 
-  def handle_event("import", _params, %{assigns: %{review: %{draft: draft}}} = socket)
-      when draft != nil do
+  defp event("import", _params, %{assigns: %{review: %{draft: draft}}} = socket)
+       when draft != nil do
     %{play: play, pieces: pieces} = socket.assigns
     paragraphs = pieces |> UnmarkedText.premarked() |> WordParser.paragraphs_from_text()
 
@@ -214,7 +264,7 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
     end
   end
 
-  def handle_event("import", _params, socket), do: {:noreply, socket}
+  defp event("import", _params, socket), do: {:noreply, socket}
 
   defp log_review(socket) do
     play = socket.assigns.play
@@ -243,7 +293,105 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
   defp piece_id(_socket, _id), do: nil
 
   defp to_look_at?(assigns, piece),
-    do: UnmarkedText.doubt?(piece) or PieceDraft.open_warning?(assigns.review, piece)
+    do:
+      UnmarkedText.doubt?(piece) or PieceDraft.open_warning?(assigns.review, piece) or
+        Map.has_key?(assigns.review.errors, piece.id)
+
+  defp bookmarked(pieces, marks) do
+    pieces = List.to_tuple(pieces)
+
+    for {id, text} <- Enum.take(marks, 10_000),
+        is_integer(id) and id >= 0 and id < tuple_size(pieces),
+        elem(pieces, id).text == text,
+        into: MapSet.new(),
+        do: id
+  end
+
+  # The open piece reaches its row through send_update, not through the rows' assigns: the
+  # list of 1,700 rows would otherwise go to the browser again on every Next.
+  defp sync_rows(socket) do
+    %{pieces: pieces, open: open, sent_open: sent_open} = socket.assigns
+    {front, body} = Enum.split_with(pieces, & &1.front_matter)
+    front_rows = items(front, socket.assigns)
+    body_rows = items(body, socket.assigns)
+    rows = for {:row, piece} <- front_rows ++ body_rows, into: MapSet.new(), do: piece.id
+
+    if sent_open not in [nil, open] and sent_open in rows,
+      do: send_update(PlayTextRow, id: sent_open, open: nil)
+
+    if open in rows, do: send_update(PlayTextRow, id: open, open: opened(socket.assigns, open))
+
+    assign(socket,
+      front_rows: front_rows,
+      body_rows: body_rows,
+      chips: chips(socket.assigns),
+      marked: marked(socket.assigns),
+      sent_open: open
+    )
+  end
+
+  defp opened(%{pieces: pieces, paragraphs: paragraphs, review: review}, id) do
+    piece = Enum.at(pieces, id)
+
+    %{
+      runs: Enum.at(paragraphs, piece.line).runs,
+      initial: orphan_part_initial(review, pieces, piece)
+    }
+  end
+
+  @fold_from 12
+  @context 2
+
+  defp items(pieces, %{fold?: false}), do: Enum.map(pieces, &{:row, &1})
+
+  defp items(pieces, assigns) do
+    near =
+      for piece <- pieces,
+          shown?(assigns, piece),
+          id <- (piece.id - @context)..(piece.id + @context),
+          into: MapSet.new(),
+          do: id
+
+    pieces
+    |> Enum.chunk_by(&(&1.id in near))
+    |> Enum.flat_map(fn [first | _] = run ->
+      if first.id in near or length(run) < @fold_from,
+        do: Enum.map(run, &{:row, &1}),
+        else: [{:fold, run}]
+    end)
+  end
+
+  defp shown?(assigns, piece) do
+    piece.kind in [:act, :scene] or piece.id == assigns.open or piece.id in assigns.bookmarks or
+      piece.id in assigns.unfolded or to_look_at?(assigns, piece)
+  end
+
+  defp chips(assigns) do
+    {counts, _heading} =
+      Enum.reduce(assigns.pieces, {%{}, nil}, fn piece, {counts, heading} ->
+        cond do
+          piece.kind in [:act, :scene] and not piece.front_matter ->
+            {Map.put(counts, piece.id, 0), piece.id}
+
+          heading && to_look_at?(assigns, piece) ->
+            {Map.update!(counts, heading, &(&1 + 1)), heading}
+
+          true ->
+            {counts, heading}
+        end
+      end)
+
+    for piece <- assigns.pieces, count = counts[piece.id], do: {piece, count}
+  end
+
+  defp marked(assigns) do
+    headings = Enum.filter(assigns.pieces, &(&1.kind in [:act, :scene]))
+
+    for id <- Enum.sort(assigns.bookmarks) do
+      heading = headings |> Enum.take_while(&(&1.id < id)) |> List.last()
+      {Enum.at(assigns.pieces, id), heading && InlineMarkup.plain(heading.text)}
+    end
+  end
 
   defp next_open(assigns, from) do
     from = from || -1
@@ -284,443 +432,49 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
     end
   end
 
-  defp kind_label(:speaker), do: gettext("speaker")
-  defp kind_label(:v), do: gettext("verse")
-  defp kind_label(:vi), do: gettext("initial part")
-  defp kind_label(:vm), do: gettext("middle part")
-  defp kind_label(:vf), do: gettext("final part")
-  defp kind_label(:pr), do: gettext("prose")
-  defp kind_label(:stage), do: gettext("stage direction")
-  defp kind_label(:mark), do: gettext("aside's mark")
-  defp kind_label(:scene), do: gettext("scene")
-  defp kind_label(:act), do: gettext("act")
-  defp kind_label(:stanza), do: gettext("stanza")
-
-  defp tag(kind), do: "{#{UnmarkedText.tag(kind)}}"
-
-  defp warning(:untagged), do: gettext("A line with no tag, stored as unrecognised")
-
-  defp warning(:unknown_tag),
-    do: gettext("A tag Playcode does not know, left in the text as typed")
-
-  defp warning(:dropped_text), do: gettext("Text before the line's first tag, which is lost")
-
-  defp warning(:part_without_initial),
-    do: gettext("A middle or final part with no initial part before it")
-
-  defp warning(:initial_unfinished), do: gettext("An initial part no final part closes")
-  defp warning(:empty_scene), do: gettext("A scene with nothing but its heading")
-  defp warning(:speaker_as_words), do: gettext("A speaker's name tagged as words")
-  defp warning(:unclosed_aside), do: gettext("(( with no )): the aside is not read")
-  defp warning(:refused), do: gettext("Markup Playcode cannot store: correct it to import")
-
-  defp reason(:stage_after_heading), do: gettext("a stage direction after the heading")
-
-  defp reason(:after_heading),
-    do: gettext("after the heading, on its line: a stage direction?")
-
-  defp reason(:act_heading), do: gettext("an act's heading")
-  defp reason(:scene_heading), do: gettext("a scene's heading")
-  defp reason(:all_italic), do: gettext("the whole paragraph is in italics")
-
-  defp reason(:bracketed_entrance),
-    do: gettext("opens in brackets or parentheses with an entrance or an exit")
-
-  defp reason(:english_entrance),
-    do: gettext("a line of its own opening with Enter, Exit or Exeunt")
-
-  defp reason(:entrance_verb), do: gettext("opens with a verb of entrance or exit")
-  defp reason(:whole_line_brackets), do: gettext("the whole line is in brackets")
-
-  defp reason(:whole_line_parentheses),
-    do: gettext("the whole line is in parentheses: a stage direction or an aside?")
-
-  defp reason(:recurring_name), do: gettext("a name the text repeats at the start of its lines")
-
-  defp reason(:capitals_set_apart),
-    do: gettext("in capitals and set apart, but the text does not repeat it")
-
-  defp reason(:set_apart_like_names),
-    do: gettext("set apart as the text's names are, but it does not repeat")
-
-  defp reason(:capitals_name), do: gettext("a name in capitals at the start of the line")
-  defp reason(:italic_bracketed), do: gettext("italics in parentheses or brackets")
-
-  defp reason(:italic_at_end),
-    do: gettext("italics at the end of the line, without parentheses: a stage direction?")
-
-  defp reason(:exit_after_tab), do: gettext("an exit after a tab, at the end of the line")
-
-  defp reason(:after_tab),
-    do: gettext("after a tab, at the end of the line: a stage direction?")
-
-  defp reason(:in_brackets), do: gettext("in brackets")
-  defp reason(:opens_aside), do: gettext("opens an aside")
-
-  defp reason({:aside_to_dash, mark}),
-    do: gettext("after “%{mark}”; where the aside ends is a guess: at the dash", mark: mark)
-
-  defp reason({:aside_to_end, mark}),
-    do:
-      gettext("after “%{mark}”; where the aside ends is a guess: at the end of the speech",
-        mark: mark
-      )
-
-  defp reason(:lower_parenthesis),
-    do: gettext("a parenthesis in lower case at the start: a stage direction?")
-
-  defp reason(:roman_parenthesis), do: gettext("in parentheses and not in italics: an aside?")
-
-  defp reason(:open_parenthesis),
-    do: gettext("a parenthesis opened and not closed on the line: an aside?")
-
-  defp reason(:stage_continues),
-    do: gettext("goes on with the stage direction of the line before")
-
-  defp reason(:name_with_text),
-    do:
-      gettext(
-        "a name followed by text on its line, where names stand on lines of their own: a stage direction?"
-      )
-
-  defp reason(:centred_plain),
-    do: gettext("centred, with no name and no italics: a stage direction?")
-
-  defp reason(:no_name_no_indent), do: gettext("no name and no indent: a stage direction?")
-
-  defp reason(:aside_runs_on),
-    do: gettext("goes on with the aside opened above: how far does it run?")
-
-  defp reason({:pushed_overlong, count}),
-    do:
-      gettext(
-        "starts to the right (%{count} spaces more), but with the verse before it is far over the measure: a whole verse?",
-        count: count
-      )
-
-  defp reason({:pushed, count}),
-    do:
-      gettext("starts to the right (%{count} spaces more): it continues the verse before",
-        count: count
-      )
-
-  defp reason({:pushed_a_little, count}),
-    do:
-      gettext(
-        "starts a little to the right (%{count} spaces), but with the verse before it is over the measure: a whole verse?",
-        count: count
-      )
-
-  defp reason(:fits_measure),
-    do: gettext("with the verse before it makes the measure of one verse: does it continue it?")
-
-  defp reason(:prose_indent), do: gettext("but the paragraph has prose's indent")
-  defp reason(:long_paragraph), do: gettext("a long paragraph, of more than one line")
-
-  defp reason(:indented_line),
-    do: gettext("a line indented with spaces: the speech goes on in verse")
-
-  defp reason(:run_indented),
-    do: gettext("a short line, and the speech goes on in indented lines")
-
-  defp reason({:short_run, count}),
-    do: gettext("%{count} short lines running in the speech", count: count)
-
-  defp reason(:lower_case_line),
-    do: gettext("a line opens in lower case: a prose paragraph broken into lines")
-
-  defp reason(:wrapped_prose),
-    do: gettext("lines that open in lower case or break mid-sentence: prose broken into lines")
-
-  defp reason(:long_lines_paused),
-    do: gettext("long lines, each ending at a pause: prose or long verses?")
-
-  defp reason(:nothing_to_continue), do: gettext("but there is no verse before to continue")
-
-  defp reason(:next_starts_right),
-    do: gettext("the next speech starts to the right: the verse goes on there")
-
-  defp reason(:next_may_continue), do: gettext("the next speech may continue this verse")
-  defp reason(:continued_in_turn), do: gettext("and the next speech continues it in turn")
-
-  defp reason({:between, :v}),
-    do: gettext("a short line; the speeches before and after are in verse")
-
-  defp reason({:between, :pr}),
-    do: gettext("a short line; the speeches before and after are in prose")
-
-  defp reason(:between_verse_and_prose), do: gettext("a short line, between verse and prose")
-  defp reason({:nearest, :v}), do: gettext("a short line; the nearest speech is in verse")
-  defp reason({:nearest, :pr}), do: gettext("a short line; the nearest speech is in prose")
-
-  defp reason(:nothing_around),
-    do: gettext("a short line, with nothing around to decide between verse and prose")
-
-  attr :piece, :map, required: true
-  attr :open, :integer, default: nil
-  attr :crowded, :boolean, required: true
-  attr :review, :map, required: true
-
-  defp piece(assigns) do
-    assigns =
-      assign(assigns,
-        doubt: UnmarkedText.doubt?(assigns.piece),
-        warning: PieceDraft.open_warning?(assigns.review, assigns.piece),
-        error: Map.has_key?(assigns.review.errors, assigns.piece.id)
-      )
-
-    ~H"""
-    <button
-      type="button"
-      id={"piece-#{@piece.id}"}
-      phx-click="open"
-      phx-value-id={@piece.id}
-      data-line={@piece.line}
-      data-doubt={@doubt}
-      data-warning={@warning}
-      data-error={@error}
-      aria-expanded={to_string(@open == @piece.id)}
-      class={[
-        "block w-full cursor-pointer rounded-sm border-l-4 py-px pl-2 text-left",
-        cond do
-          @error -> "border-error bg-error/15"
-          @warning -> "border-error bg-error/10"
-          @doubt -> "border-warning bg-warning/10"
-          @piece.reviewed -> "border-success"
-          true -> "border-transparent"
-        end,
-        @open == @piece.id && "outline-2 outline-primary",
-        piece_class(@piece.kind, @crowded)
-      ]}
-    >
-      <span :if={@error} class="sr-only">{gettext("Error:")}</span>
-      <span :if={@warning} class="sr-only">{gettext("Warning:")}</span>
-      <span :if={@doubt} class="sr-only">{gettext("Doubt:")}</span>
-      <span class={[@piece.aside && "italic"]}><.inline_content text={@piece.text} /></span>
-      <span :if={@piece.aside} class="badge badge-sm badge-outline ml-1 not-italic">
-        {gettext("aside")}
-      </span>
-      <span
-        :if={@piece.kind in [:vi, :vm, :vf]}
-        class="badge badge-sm badge-outline badge-info ml-1"
-      >
-        {part_letter(@piece.kind)}
-      </span>
-      <span :if={@piece.source == :untagged} class="badge badge-sm badge-outline ml-1 font-sans">
-        {gettext("no tag")}
-      </span>
-    </button>
-    """
-  end
-
-  defp piece_class(:act, _crowded), do: "mt-4 text-center font-sans font-semibold tracking-wider"
-  defp piece_class(:scene, _crowded), do: "mt-3 text-center font-sans text-base-content/80"
-
-  defp piece_class(:speaker, _crowded),
-    do: "mt-2 pl-10 font-sans text-xs font-semibold tracking-wider text-primary"
-
-  defp piece_class(:stage, false), do: "my-1 text-center italic text-base-content/80"
-  defp piece_class(kind, _crowded) when kind in [:stage, :mark], do: "pl-8 italic"
-  defp piece_class(kind, _crowded) when kind in [:vm, :vf], do: "pl-24"
-  defp piece_class(_kind, _crowded), do: "pl-8"
-
-  defp part_letter(:vi), do: "I"
-  defp part_letter(:vm), do: "M"
-  defp part_letter(:vf), do: "F"
-
-  attr :piece, :map, required: true
-  attr :runs, :list, required: true
-  attr :warnings, :list, required: true
-  attr :errors, :list, required: true
-  attr :initial, :map, default: nil
-
-  defp editor(assigns) do
-    ~H"""
-    <div
-      id="text-editor"
-      class="my-2 ml-3 grid cursor-default gap-2 rounded-box border-2 border-primary bg-base-100 p-3 font-sans text-sm"
-    >
-      <div class="grid gap-1">
-        <span class="text-xs uppercase tracking-wide text-base-content/70">
-          {gettext("As typed · line %{number}", number: @piece.line + 1)}
-        </span>
-        <code
-          class="whitespace-pre-wrap rounded bg-base-200 px-2 py-1 font-mono text-xs"
-          phx-no-format
-        ><%= for {tab?, part, italic?} <- typed_parts(@runs) do %><span :if={tab?} class="text-info">→</span><i :if={italic?}>{part}</i><span :if={not italic?}>{part}</span><% end %></code>
-      </div>
-      <p :for={kind <- @errors ++ @warnings} class="font-semibold text-error">{warning(kind)}</p>
-      <p :if={@piece.source != :tag}>
-        {gettext("Playcode proposes")}
-        <strong>
-          {kind_label(@piece.proposed_kind)}{if @piece.proposed_aside, do: " · #{gettext("aside")}"}
-        </strong>: {Enum.map_join(
-          @piece.reasons,
-          "; ",
-          &reason/1
-        )}
-        <span :if={not @piece.sure} class="font-semibold">{gettext("(the rules doubt it)")}</span>
-      </p>
-      <p :if={@initial} class="flex flex-wrap items-center gap-2">
-        <button id="text-fix" type="button" phx-click="fix" class="btn btn-primary btn-xs">
-          {gettext("Make “%{words}” the initial part", words: @initial.text)}
-        </button>
-      </p>
-      <div class="flex flex-wrap gap-1" role="group" aria-label={gettext("Kind")}>
-        <button
-          :for={{kind, key} <- Enum.zip(UnmarkedText.kinds(), ~w(1 2 3 4 5 6 7 8 9 0))}
-          type="button"
-          data-kind={kind}
-          phx-click="choose"
-          phx-value-kind={kind}
-          aria-pressed={to_string(@piece.kind == kind)}
-          class={[
-            "btn btn-xs gap-1",
-            if(@piece.kind == kind, do: "btn-primary", else: "btn-ghost border-base-300")
-          ]}
-        >
-          <kbd class="kbd kbd-xs text-base-content">{key}</kbd>
-          {kind_label(kind)}
-          <span class="font-mono">{tag(kind)}</span>
-        </button>
-      </div>
-      <div class="flex flex-wrap items-center gap-3">
-        <button id="text-fine" type="button" phx-click="fine" class="btn btn-primary btn-xs">
-          {gettext("It is fine")} <kbd class="kbd kbd-xs text-base-content">↵</kbd>
-        </button>
-        <label :if={UnmarkedText.spoken?(@piece.kind)} class="flex items-center gap-1">
-          <input
-            id="text-aside"
-            type="checkbox"
-            class="checkbox checkbox-xs"
-            checked={@piece.aside}
-            phx-click="aside"
-          />
-          {gettext("said aside")} <span class="font-mono">((…))</span>
-        </label>
-        <button id="text-close" type="button" phx-click="close" class="btn btn-ghost btn-xs">
-          {gettext("Close")} <kbd class="kbd kbd-xs text-base-content">Esc</kbd>
-        </button>
-      </div>
-    </div>
-    """
-  end
-
-  defp typed_parts(runs) do
-    for run <- runs, {part, i} <- Enum.with_index(String.split(run.text, "\t")) do
-      {i > 0, part, run.italic}
-    end
-  end
-
-  attr :piece, :map, required: true
-  attr :open, :integer, required: true
-  attr :crowded, :boolean, required: true
-  attr :review, :map, required: true
-  attr :runs, :any, required: true
-  attr :initial, :any, required: true
+  attr :items, :list, required: true
   attr :pane, :atom, required: true
+  attr :crowded, :any, required: true
+  attr :review, :map, required: true
+  attr :bookmarks, :any, required: true
 
-  defp row(assigns) do
+  defp rows(assigns) do
     ~H"""
-    <div id={"row-#{@piece.id}"} class="contents">
-      <div class={[
-        "min-w-0 lg:border-r lg:border-base-300 lg:pr-2",
-        @pane != :review && "max-lg:hidden"
-      ]}>
-        <.piece piece={@piece} open={@open} crowded={@crowded} review={@review} />
-      </div>
-      <div
-        data-reading
-        class={["play-text min-w-0 pl-3 text-base", @pane == :review && "max-lg:hidden"]}
-      >
-        <.reading
-          piece={@piece}
-          number={@review.numbers[@piece.id]}
-          lead={@review.leads[@piece.id]}
-          unrecognised={:untagged in Map.get(@review.warnings, @piece.id, [])}
-        />
-      </div>
-      <div :if={@runs} class="col-span-full">
-        <.editor
-          piece={@piece}
-          runs={@runs}
-          warnings={Map.get(@review.warnings, @piece.id, [])}
-          errors={Map.get(@review.errors, @piece.id, [])}
-          initial={@initial}
-        />
-      </div>
-    </div>
+    <%= for item <- @items do %>
+      <%= case item do %>
+        <% {:row, piece} -> %>
+          <.live_component
+            module={PlayTextRow}
+            id={piece.id}
+            piece={piece}
+            pane={@pane}
+            bookmarked={piece.id in @bookmarks}
+            crowded={MapSet.member?(@crowded, piece.line)}
+            doubt={UnmarkedText.doubt?(piece)}
+            warning={PieceDraft.open_warning?(@review, piece)}
+            warnings={Map.get(@review.warnings, piece.id, [])}
+            errors={Map.get(@review.errors, piece.id, [])}
+            number={@review.numbers[piece.id]}
+            lead={@review.leads[piece.id]}
+          />
+        <% {:fold, [first | _] = run} -> %>
+          <button
+            type="button"
+            data-fold
+            phx-click="unfold"
+            phx-value-from={first.id}
+            phx-value-to={List.last(run).id}
+            class="col-span-full my-1 cursor-pointer pl-8 text-left font-sans text-xs italic text-base-content/70 hover:text-primary"
+          >
+            {ngettext("… 1 line with no doubt", "… %{count} lines with no doubt", length(run))}
+          </button>
+      <% end %>
+    <% end %>
     """
-  end
-
-  attr :piece, :map, required: true
-  attr :number, :integer, default: nil
-  attr :lead, :map, default: nil
-  attr :unrecognised, :boolean, required: true
-
-  defp reading(%{unrecognised: true} = assigns) do
-    ~H"""
-    <p class="font-sans text-xs italic text-base-content/70">
-      {gettext("no tag: stored as unrecognised")}
-    </p>
-    """
-  end
-
-  defp reading(%{piece: %{front_matter: true}} = assigns) do
-    ~H"""
-    <p class="text-base-content/70"><.inline_content text={@piece.text} /></p>
-    """
-  end
-
-  defp reading(%{piece: %{kind: kind}} = assigns) when kind in [:act, :scene] do
-    ~H"""
-    <p class={["text-center font-semibold", @piece.kind == :act && "mt-3", "mt-2"]}>
-      <.inline_content text={@piece.text} />
-    </p>
-    """
-  end
-
-  defp reading(%{piece: %{kind: :speaker}} = assigns) do
-    ~H"""
-    <p class="speaker mt-2"><.inline_content text={@piece.text} /></p>
-    """
-  end
-
-  defp reading(%{piece: %{kind: kind}} = assigns) when kind in [:stage, :mark] do
-    ~H"""
-    <p class="stage-direction pl-4"><.inline_content text={@piece.text} /></p>
-    """
-  end
-
-  defp reading(%{piece: %{kind: :stanza}} = assigns), do: ~H""
-
-  defp reading(assigns) do
-    ~H"""
-    <div class={["verse-line flex items-baseline gap-2", @piece.aside && "aside"]}>
-      <span class={[
-        "flex-1",
-        @piece.kind == :vm && "part-m",
-        @piece.kind == :vf && "part-f"
-      ]}>
-        <span :if={@lead} class={["ghost", @lead.indent && "pl-8"]} aria-hidden="true">
-          <.inline_content text={@lead.lead} />
-        </span>
-        <.inline_content text={spoken_words(@piece)} />
-      </span>
-      <span class="line-number w-8 shrink-0 select-none text-left">{@number}</span>
-    </div>
-    """
-  end
-
-  defp spoken_words(piece) do
-    {open, close} = InlineMarkup.aside_marker()
-    Regex.replace(~r/\(\((.+?)\)\)/s, piece.text, "#{open}\\1#{close}")
   end
 
   @impl true
   def render(assigns) do
-    assigns = assign(assigns, :front, Enum.filter(assigns.pieces, & &1.front_matter))
-
     ~H"""
     <.page>
       <.page_header>
@@ -736,7 +490,6 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
         id="text"
         phx-hook=".TextReview"
         data-play={@play.id}
-        data-open={@open}
       >
         <section
           class="card mb-4 grid gap-2 border border-base-300 bg-base-100 p-3 text-sm"
@@ -881,8 +634,56 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
               {gettext("Next (%{count})", count: @doubts + @warnings)}
               <kbd class="kbd kbd-xs text-base-content">N</kbd>
             </button>
+            <details id="text-bookmarks" class="dropdown">
+              <summary class="btn btn-xs">
+                ★ {ngettext("1 bookmark", "%{count} bookmarks", MapSet.size(@bookmarks))}
+                <kbd class="kbd kbd-xs text-base-content">'</kbd>
+              </summary>
+              <div class="dropdown-content z-10 mt-1 grid w-80 max-w-[80vw] gap-1 rounded-box border border-base-300 bg-base-100 p-2 shadow">
+                <button
+                  :for={{piece, where} <- @marked}
+                  type="button"
+                  phx-click="open"
+                  phx-value-id={piece.id}
+                  class="grid cursor-pointer rounded px-2 py-1 text-left hover:bg-base-200"
+                >
+                  <span :if={where} class="text-xs text-base-content/70">{where}</span>
+                  <span class="truncate">{InlineMarkup.plain(piece.text)}</span>
+                </button>
+                <p class="px-2 text-xs text-base-content/70">
+                  {gettext("On the open piece: M. To the next bookmark: '")}
+                </p>
+              </div>
+            </details>
+            <label class="flex items-center gap-1">
+              <input
+                id="text-fold"
+                type="checkbox"
+                class="checkbox checkbox-xs"
+                checked={not @fold?}
+                phx-click="fold"
+              />
+              {gettext("Show every line")}
+            </label>
             <span class="text-base-content/70">{gettext("A click on any piece opens it.")}</span>
           </div>
+          <nav
+            id="text-goto"
+            aria-label={gettext("Go to")}
+            class="mb-2 flex flex-wrap items-center gap-1 text-xs"
+          >
+            <span class="font-semibold">{gettext("Go to")}</span>
+            <button
+              :for={{heading, count} <- @chips}
+              type="button"
+              phx-click="open"
+              phx-value-id={heading.id}
+              class="badge badge-outline badge-sm cursor-pointer whitespace-nowrap"
+            >
+              {heading.text |> InlineMarkup.plain() |> String.slice(0, 30)}
+              <span :if={count > 0} class="font-bold text-warning">{count}</span>
+            </button>
+          </nav>
           <div
             id="text-panes"
             role="group"
@@ -912,39 +713,32 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
             class="h-[75vh] min-h-96 overflow-y-auto rounded border border-base-300 bg-base-200 py-2 pr-3 pl-2 font-serif"
           >
             <section
-              :if={@front != []}
+              :if={@front_rows != []}
               id="text-front-matter"
               aria-labelledby="text-front-matter-label"
-              class="mb-3 grid grid-cols-1 text-base-content/70 lg:grid-cols-2"
+              class="mb-3 grid grid-cols-[1.5rem_minmax(0,1fr)] text-base-content/70 lg:grid-cols-[1.5rem_minmax(0,1fr)_minmax(0,1fr)]"
             >
               <h3
                 id="text-front-matter-label"
-                class="col-span-full font-sans text-xs uppercase tracking-wide"
+                class="col-span-full pl-6 font-sans text-xs uppercase tracking-wide"
               >
                 {gettext("Front matter")}
               </h3>
-              <.row
-                :for={piece <- @front}
-                piece={piece}
+              <.rows
+                items={@front_rows}
                 pane={@pane}
-                open={@open}
-                crowded={MapSet.member?(@crowded, piece.line)}
+                crowded={@crowded}
                 review={@review}
-                runs={@open == piece.id && Enum.at(@paragraphs, piece.line).runs}
-                initial={@open == piece.id && orphan_part_initial(@review, @pieces, piece)}
+                bookmarks={@bookmarks}
               />
             </section>
-            <div class="grid grid-cols-1 lg:grid-cols-2">
-              <.row
-                :for={piece <- @pieces}
-                :if={not piece.front_matter}
-                piece={piece}
+            <div class="grid grid-cols-[1.5rem_minmax(0,1fr)] lg:grid-cols-[1.5rem_minmax(0,1fr)_minmax(0,1fr)]">
+              <.rows
+                items={@body_rows}
                 pane={@pane}
-                open={@open}
-                crowded={MapSet.member?(@crowded, piece.line)}
+                crowded={@crowded}
                 review={@review}
-                runs={@open == piece.id && Enum.at(@paragraphs, piece.line).runs}
-                initial={@open == piece.id && orphan_part_initial(@review, @pieces, piece)}
+                bookmarks={@bookmarks}
               />
             </div>
           </div>
@@ -963,11 +757,6 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
             this.handleEvent("text:clear", () => this.stored(() => localStorage.removeItem(this.key)))
             this.onKey = (event) => this.keydown(event)
             document.addEventListener("keydown", this.onKey)
-            this.align()
-          },
-          align() {
-            const rows = document.getElementById("text-rows")
-            if (rows) window.EMOTHE.align(rows)
           },
           restoreOld(play) {
             const unmarked = this.stored(() => JSON.parse(localStorage.getItem(`playcode.unmarked.${play}`)))
@@ -987,22 +776,17 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
             this.kept = {...this.kept, ...kept}
             this.stored(() => localStorage.setItem(this.key, JSON.stringify(this.kept)))
           },
-          updated() {
-            if (this.el.dataset.open && this.el.dataset.open !== this.shown) {
-              document.getElementById("text-editor")?.scrollIntoView({block: "nearest"})
-            }
-            this.shown = this.el.dataset.open
-            this.align()
-          },
           destroyed() { document.removeEventListener("keydown", this.onKey) },
           stored(use) { try { return use() } catch (_error) { return null } },
           keydown(event) {
             if (event.ctrlKey || event.metaKey || event.altKey) return
             if (event.target.closest("input, textarea, select")) return
             const click = (selector) => document.querySelector(selector)?.click()
-            const open = this.el.dataset.open
+            const open = document.getElementById("text-editor")?.closest("[id^=row-]")?.id.slice(4)
             const key = event.key.toLowerCase()
             if (key === "n") click("#text-next")
+            else if (event.key === "'") this.pushEvent("next_bookmark", {})
+            else if (open && key === "m") this.pushEvent("bookmark", {id: open})
             else if (open && key === "escape") click("#text-close")
             else if (open && key === "enter") click("#text-fine")
             else if (open && /^[0-9]$/.test(key)) {
