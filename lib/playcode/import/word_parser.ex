@@ -245,7 +245,8 @@ defmodule Playcode.Import.WordParser do
     end
   end
 
-  defp speaker_key(name), do: name |> String.trim() |> String.upcase()
+  defp speaker_key(name),
+    do: name |> String.replace(~r/\s*\.\s*$/u, "") |> String.trim() |> String.upcase()
 
   defp under_unknown_tag(text) do
     case Regex.run(~r/^\{[a-z]{1,3}\}\s*([^{]+)$/i, text) do

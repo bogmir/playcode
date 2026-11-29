@@ -199,8 +199,12 @@ defmodule Playcode.Import.WordDraft do
         do: element.id
   end
 
-  # "[MÉNON]" is MÉNON, named by the editor: TEI's <sp who="#menon"><speaker>[MÉNON]</speaker>.
-  defp character_name(label), do: String.replace(label, ~r/^\[([^\]]+)\]$/u, "\\1")
+  # "[MÉNON]", named by the editor, and "MÉNON." are both <sp who="#menon">, labelled as typed.
+  defp character_name(label) do
+    label
+    |> String.replace(~r/\s*\.$/u, "")
+    |> String.replace(~r/^\[([^\]]+)\]$/u, "\\1")
+  end
 
   defp character_key(label), do: label |> character_name() |> String.upcase()
 
