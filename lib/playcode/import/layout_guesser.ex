@@ -318,10 +318,11 @@ defmodule Playcode.Import.LayoutGuesser do
     bare = String.replace(head, ~r/^\[(.+)\]$/u, "\\1")
     name = String.replace(bare, ~r/[.:]$/u, "")
     shaped? = name_shaped?(name, bare)
+    key = name_key(name)
     name = if shaped? and bare != head, do: head, else: name
 
     cond do
-      shaped? and MapSet.member?(file.names, name_key(bare)) ->
+      shaped? and MapSet.member?(file.names, key) ->
         {name, true, :recurring_name, rest, width(gap)}
 
       shaped? and bare =~ @caps_name and bare =~ ~r/\p{Lu}{2}/u ->

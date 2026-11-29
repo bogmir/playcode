@@ -80,6 +80,20 @@ defmodule Playcode.Import.UnmarkedTextTest do
              ]
     end
 
+    test "a name the file repeats is as sure with a full stop after it, or in an editor's brackets" do
+      typed = Enum.join(@scene, "\n")
+
+      for lines <- [
+            typed |> String.replace(~r/^(BARABAS|MERCHANT)$/m, "\\1.") |> String.split("\n"),
+            typed |> String.replace(~r/^(BARABAS|MERCHANT)\n/m, "[\\1]\t") |> String.split("\n")
+          ] do
+        speakers = for piece <- propose(lines), piece.kind == :speaker, do: piece
+
+        assert length(speakers) == Enum.count(@scene, &(&1 in ["BARABAS", "MERCHANT"]))
+        assert Enum.all?(speakers, & &1.sure)
+      end
+    end
+
     test "words pushed right on the name's line finish the verse the speech before began" do
       lines = @scene ++ ["BARABAS\t\t\tSo then, there's somewhat come.", "Sirrah, which way?"]
 
