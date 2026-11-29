@@ -373,6 +373,14 @@ defmodule PlaycodeWeb.Admin.PlayTextRow do
         />
       </div>
       <div
+        :if={@pane == :original}
+        data-original
+        class="min-w-0 pl-3 font-serif text-base"
+      >
+        <.original :if={@original} item={@original} />
+      </div>
+      <div
+        :if={@pane != :original}
         data-reading
         class={["play-text min-w-0 pl-3 text-base", @pane == :review && "max-lg:hidden"]}
       >
@@ -395,6 +403,29 @@ defmodule PlaycodeWeb.Admin.PlayTextRow do
     </div>
     """
   end
+
+  attr :item, :map, required: true
+
+  defp original(assigns) do
+    ~H"""
+    <span class={[
+      @item.kind == :stage && "italic text-base-content/80",
+      @item.kind == :speaker && "font-sans text-xs font-semibold uppercase tracking-wide"
+    ]}>
+      {@item.text}
+    </span>
+    <span :if={@item.lines > 1} class="font-sans text-xs text-base-content/70">
+      {gettext("(%{count} lines)", count: @item.lines)}
+    </span>
+    <span :if={@item.hint?} data-hint class="badge badge-warning badge-sm font-sans">
+      {original_kind(@item.kind)}
+    </span>
+    """
+  end
+
+  defp original_kind(:speaker), do: kind_label(:speaker)
+  defp original_kind(:stage), do: kind_label(:stage)
+  defp original_kind(:speech), do: gettext("speech")
 
   attr :piece, :map, required: true
   attr :number, :integer, default: nil

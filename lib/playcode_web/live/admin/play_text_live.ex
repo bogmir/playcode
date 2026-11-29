@@ -11,8 +11,8 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
 
   use PlaycodeWeb, :live_view
 
-  alias Playcode.{ActivityLog, Catalogue}
-  alias Playcode.Import.{PieceDraft, UnmarkedText, WordLayout, WordParser}
+  alias Playcode.{ActivityLog, Catalogue, PlayContent}
+  alias Playcode.Import.{OriginalRows, PieceDraft, UnmarkedText, WordLayout, WordParser}
   alias Playcode.PlayContent.InlineMarkup
   alias PlaycodeWeb.Admin.PlayTextRow
 
@@ -36,6 +36,7 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
        |> assign(paragraphs: nil, format: :unmarked, tags: 0, open: nil, sent_open: nil)
        |> assign(:too_long?, false)
        |> assign(pane: :reading, bookmarks: MapSet.new(), unfolded: MapSet.new(), fold?: true)
+       |> assign(:original, original(play))
        |> assign_pieces([])
        |> sync_rows()
        |> allow_upload(:docx,
@@ -47,6 +48,11 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
        )}
     end
   end
+
+  defp original(%{parent_play: %{} = original}),
+    do: %{title: original.title, divisions: PlayContent.load_play_content(original.id)}
+
+  defp original(_play), do: nil
 
   defp read_docx(:docx, entry, socket) do
     if entry.done? do
@@ -90,6 +96,7 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
       pieces: pieces,
       crowded: crowded,
       review: review,
+      beside: beside(pieces, socket.assigns.original),
       doubts: Enum.count(pieces, &UnmarkedText.doubt?/1),
       warnings: Enum.count(pieces, &PieceDraft.open_warning?(review, &1))
     )
@@ -202,8 +209,11 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
 
   defp event("fold", _params, socket), do: {:noreply, update(socket, :fold?, &(not &1))}
 
-  defp event("pane", %{"pane" => pane}, socket) when pane in ~w(review reading) do
-    {:noreply, assign(socket, :pane, String.to_existing_atom(pane))}
+  defp event("pane", %{"pane" => pane}, socket) when pane in ~w(review reading original) do
+    pane = String.to_existing_atom(pane)
+
+    {:noreply,
+     if(pane in panes(socket.assigns.original), do: assign(socket, :pane, pane), else: socket)}
   end
 
   defp event("close", _params, socket), do: {:noreply, assign(socket, :open, nil)}
@@ -339,6 +349,16 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
     }
   end
 
+  defp panes(nil), do: [:review, :reading]
+  defp panes(_original), do: [:review, :reading, :original]
+
+  defp pane_label(:review, _original), do: gettext("Review")
+  defp pane_label(:reading, _original), do: gettext("Reading view")
+  defp pane_label(:original, original), do: gettext("Original: %{title}", title: original.title)
+
+  defp beside(_pieces, nil), do: %{}
+  defp beside(pieces, original), do: OriginalRows.align(pieces, original.divisions)
+
   @fold_from 12
   @context 2
 
@@ -434,6 +454,7 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
 
   attr :items, :list, required: true
   attr :pane, :atom, required: true
+  attr :beside, :map, required: true
   attr :crowded, :any, required: true
   attr :review, :map, required: true
   attr :bookmarks, :any, required: true
@@ -456,6 +477,7 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
             errors={Map.get(@review.errors, piece.id, [])}
             number={@review.numbers[piece.id]}
             lead={@review.leads[piece.id]}
+            original={@beside[piece.id]}
           />
         <% {:fold, [first | _] = run} -> %>
           <button
@@ -691,7 +713,7 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
             class="mb-1 flex flex-wrap items-center gap-1 text-sm"
           >
             <button
-              :for={{pane, label} <- [review: gettext("Review"), reading: gettext("Reading view")]}
+              :for={pane <- panes(@original)}
               type="button"
               phx-click="pane"
               phx-value-pane={pane}
@@ -702,7 +724,7 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
                 pane == :review && "lg:hidden"
               ]}
             >
-              {label}
+              {pane_label(pane, @original)}
             </button>
           </div>
           <div
@@ -727,6 +749,7 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
               <.rows
                 items={@front_rows}
                 pane={@pane}
+                beside={@beside}
                 crowded={@crowded}
                 review={@review}
                 bookmarks={@bookmarks}
@@ -736,6 +759,7 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
               <.rows
                 items={@body_rows}
                 pane={@pane}
+                beside={@beside}
                 crowded={@crowded}
                 review={@review}
                 bookmarks={@bookmarks}

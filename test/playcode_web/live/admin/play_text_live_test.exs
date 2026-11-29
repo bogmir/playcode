@@ -105,7 +105,7 @@ defmodule PlaycodeWeb.Admin.PlayTextLiveTest do
         }
   end
 
-  defp restore(lv, format, lines, corrections \\ []) do
+  defp restore(lv, format, lines, corrections) do
     lv
     |> element("#text")
     |> render_hook("restore", %{
@@ -644,6 +644,87 @@ defmodule PlaycodeWeb.Admin.PlayTextLiveTest do
     for old <- ["premarked", "unmarked"] do
       assert redirected_to(get(conn, "/admin/plays/#{play.id}/#{old}")) ==
                ~p"/admin/plays/#{play.id}/text"
+    end
+  end
+
+  describe "beside the original" do
+    defp translation_of(text) do
+      original = play_fixture(%{"title" => "The Original"})
+
+      {:ok, _play} =
+        Playcode.Import.WordParser.import_content(
+          original.id,
+          Playcode.Import.WordParser.paragraphs_from_text(text)
+        )
+
+      play_fixture(%{"parent_play_id" => original.id, "relationship_type" => "traduccion"})
+    end
+
+    defp original_pane(lv) do
+      lv
+      |> element("#text-panes button", t("Original: %{title}", title: "The Original"))
+      |> render_click()
+
+      lv
+    end
+
+    defp beside(lv, row), do: lv |> element("#row-#{row} [data-original]") |> render()
+
+    test "puts the original's stage directions, speakers and speeches on the rows they go with",
+         %{conn: conn} do
+      play =
+        translation_of(
+          "{A}ACT I\n{E}SCENE 1\n{AC}Enter Febo.\n{P}FEBO\n{V}One line,\n{V}two lines.\n{P}RICARDO\n{V}Three."
+        )
+
+      lv =
+        conn
+        |> open_page(play)
+        |> paste(
+          "{A}ACTO I\n{E}ESCENA 1\n{AC}Entra Febo.\n{P}FEBO\n{PR}Una línea, dos.\n{P}RICARDO\n{PR}Tres."
+        )
+        |> original_pane()
+
+      assert beside(lv, 2) =~ "Enter Febo."
+      assert beside(lv, 3) =~ "FEBO"
+      assert beside(lv, 4) =~ "One line,"
+      assert beside(lv, 4) =~ t("(%{count} lines)", count: 2)
+      assert beside(lv, 6) =~ "Three."
+      refute beside(lv, 6) =~ t("(%{count} lines)", count: 1)
+      refute has_element?(lv, "#text-rows [data-hint]")
+    end
+
+    test "names the original's kind where the two disagree", %{conn: conn} do
+      play = translation_of("{A}ACT I\n{E}SCENE 1\n{AC}Enter Febo.\n{P}FEBO\n{V}One.")
+
+      lv =
+        conn
+        |> open_page(play)
+        |> paste("{A}ACTO I\n{E}ESCENA 1\n{V}Entra Febo.\n{P}FEBO\n{PR}Uno.")
+        |> original_pane()
+
+      assert lv |> element("#row-2 [data-hint]") |> render() =~ t("stage direction")
+      refute has_element?(lv, "#row-3 [data-hint]")
+    end
+
+    test "lines up scene by scene", %{conn: conn} do
+      play =
+        translation_of(
+          "{A}ACT I\n{E}SCENE 1\n{AC}One.\n{AC}Two.\n{AC}Three.\n{E}SCENE 2\n{AC}Exit all."
+        )
+
+      lv =
+        conn
+        |> open_page(play)
+        |> paste("{A}ACTO I\n{E}ESCENA 1\n{AC}Uno.\n{E}ESCENA 2\n{AC}Salen todos.")
+        |> original_pane()
+
+      assert beside(lv, 4) =~ "Exit all."
+    end
+
+    test "is offered only for a play that names its original", %{conn: conn, play: play} do
+      lv = conn |> open_page(play) |> paste("{e}Escena 1\n{p}FEBO {v}Uno.")
+      refute has_element?(lv, "#text-panes button", "Original")
     end
   end
 
