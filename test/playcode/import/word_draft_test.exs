@@ -62,7 +62,7 @@ defmodule Playcode.Import.WordDraftTest do
       element(element)
 
     [{type, content, n, part, label, aside, continues, position, speakers}] ++
-      Enum.flat_map(element.children, &element_rows/1)
+      Enum.flat_map(children(element), &element_rows/1)
   end
 
   defp tree(divisions), do: Enum.map(divisions, &division/1)
@@ -84,7 +84,7 @@ defmodule Playcode.Import.WordDraftTest do
     {element.type, element.content, element.line_number, element.part, element.speaker_label,
      element.is_aside, element.aside_continues, element.position,
      Enum.map(element.element_characters, & &1.character.name),
-     Enum.map(element.children, &element/1)}
+     Enum.map(children(element), &element/1)}
   end
 
   # Items at one position fall in id order, and the draft's ids are not the stored ones.
