@@ -56,6 +56,10 @@ defmodule Playcode.Import.PieceDraft do
   def open_warning?(%{warnings: warnings}, piece),
     do: Map.has_key?(warnings, piece.id) and not piece.reviewed
 
+  @doc "A piece to correct before or after the import: an open warning, or an error."
+  def to_correct?(review, piece),
+    do: open_warning?(review, piece) or Map.has_key?(review.errors, piece.id)
+
   defp on_pieces(notices, on_line) do
     notices
     |> Enum.map(fn %{line: line, kind: kind} -> {about(kind, elem(on_line, line)), kind} end)

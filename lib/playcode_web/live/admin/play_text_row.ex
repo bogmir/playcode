@@ -287,7 +287,7 @@ defmodule PlaycodeWeb.Admin.PlayTextRow do
       </p>
       <p :if={@initial} class="flex flex-wrap items-center gap-2">
         <button id="text-fix" type="button" phx-click="fix" class="btn btn-primary btn-xs">
-          {gettext("Make “%{words}” the initial part", words: @initial.text)}
+          {gettext("Make “%{words}” the initial part", words: InlineMarkup.plain(@initial.text))}
         </button>
       </p>
       <div class="flex flex-wrap gap-1" role="group" aria-label={gettext("Kind")}>
@@ -448,7 +448,7 @@ defmodule PlaycodeWeb.Admin.PlayTextRow do
 
   defp reading(%{piece: %{kind: kind}} = assigns) when kind in [:act, :scene] do
     ~H"""
-    <p class={["text-center font-semibold", @piece.kind == :act && "mt-3", "mt-2"]}>
+    <p class={["text-center font-semibold", if(@piece.kind == :act, do: "mt-3", else: "mt-2")]}>
       <.inline_content text={@piece.text} />
     </p>
     """
@@ -456,7 +456,7 @@ defmodule PlaycodeWeb.Admin.PlayTextRow do
 
   defp reading(%{piece: %{kind: :speaker}} = assigns) do
     ~H"""
-    <p class="speaker mt-2"><.inline_content text={@piece.text} /></p>
+    <p data-speaker class="speaker mt-2"><.inline_content text={@piece.text} /></p>
     """
   end
 
@@ -480,12 +480,12 @@ defmodule PlaycodeWeb.Admin.PlayTextRow do
           @piece.kind == :vf && "part-f"
         ]}
       >
-        <span :if={@lead} class={["ghost", @lead.indent && "pl-8"]} aria-hidden="true">
+        <span :if={@lead} data-lead class={["ghost", @lead.indent && "pl-8"]} aria-hidden="true">
           <.inline_content text={@lead.lead} />
         </span>
         <.inline_content text={spoken_words(@piece)} />
       </span>
-      <span class="line-number w-8 shrink-0 select-none text-left">{@number}</span>
+      <span data-number class="line-number w-8 shrink-0 select-none text-left">{@number}</span>
     </div>
     """
   end

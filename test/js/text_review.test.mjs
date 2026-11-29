@@ -1,0 +1,90 @@
+// The Text from Word page's keys and the reviews its two former pages kept, run with
+// `node --test`.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { keyAction, takeOldReview } from '../../assets/js/text_review.mjs';
+
+const elements = {
+  body: { tagName: 'BODY' },
+  textarea: { tagName: 'TEXTAREA' },
+  select: { tagName: 'SELECT' },
+  'input[text]': { tagName: 'INPUT', type: 'text' },
+  'input[file]': { tagName: 'INPUT', type: 'file' },
+  'input[checkbox]': { tagName: 'INPUT', type: 'checkbox' },
+};
+
+function key(key, target = 'body', more = {}) {
+  const element = elements[target];
+  const closest = (selector) => (selector.split(', ').includes(element.tagName.toLowerCase()) ? element : null);
+  return { key, target: { ...element, closest }, ...more };
+}
+
+test('N goes to the next piece to look at from anywhere outside a text field', () => {
+  for (const target of ['body', 'input[file]', 'input[checkbox]']) {
+    assert.equal(keyAction(key('n', target), false), 'next', target);
+  }
+  assert.equal(keyAction(key('N'), false), 'next');
+});
+
+test('a text field keeps its keys', () => {
+  for (const target of ['textarea', 'select', 'input[text]']) {
+    assert.equal(keyAction(key('n', target), true), null, target);
+  }
+});
+
+test('with a modifier the key is the browser’s', () => {
+  for (const modifier of ['ctrlKey', 'metaKey', 'altKey']) {
+    assert.equal(keyAction(key('n', 'body', { [modifier]: true }), true), null, modifier);
+  }
+});
+
+test('the open piece’s keys do nothing with no piece open', () => {
+  for (const name of ['m', 'Escape', 'Enter', '7']) {
+    assert.equal(keyAction(key(name), false), null, name);
+  }
+  assert.equal(keyAction(key("'"), false), 'next_bookmark');
+});
+
+test('with a piece open: bookmark, close, fine, and a digit for a kind', () => {
+  assert.equal(keyAction(key('m'), true), 'bookmark');
+  assert.equal(keyAction(key('Escape'), true), 'close');
+  assert.equal(keyAction(key('Enter'), true), 'fine');
+  assert.deepEqual(keyAction(key('1'), true), { kind: 0 });
+  assert.deepEqual(keyAction(key('0'), true), { kind: 9 });
+  assert.equal(keyAction(key('x'), true), null);
+});
+
+function storage(items) {
+  return {
+    items: { ...items },
+    getItem(key) { return this.items[key] ?? null; },
+    removeItem(key) { delete this.items[key]; },
+  };
+}
+
+test('an old page’s review is taken once, and both old keys go', () => {
+  const kept = { paragraphs: [], corrections: [] };
+  const store = storage({
+    'playcode.unmarked.p1': JSON.stringify(kept),
+    'playcode.premarked.p1': '{e}Escena 1',
+    'playcode.unmarked.p2': 'x',
+  });
+
+  assert.deepEqual(takeOldReview(store, 'p1'), { restore: { ...kept, format: 'unmarked' } });
+  assert.deepEqual(Object.keys(store.items), ['playcode.unmarked.p2']);
+  assert.equal(takeOldReview(store, 'p1'), null);
+});
+
+test('the premarked page kept its text, which is pasted again', () => {
+  const store = storage({ 'playcode.premarked.p1': '{e}Escena 1' });
+
+  assert.deepEqual(takeOldReview(store, 'p1'), { paste: '{e}Escena 1' });
+  assert.deepEqual(store.items, {});
+});
+
+test('a broken old review is dropped with its key', () => {
+  const store = storage({ 'playcode.unmarked.p1': '{broken', 'playcode.premarked.p1': '' });
+
+  assert.equal(takeOldReview(store, 'p1'), null);
+  assert.deepEqual(store.items, {});
+});

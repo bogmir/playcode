@@ -2,7 +2,7 @@ defmodule Playcode.Import.UnmarkedTextTest do
   @moduledoc """
   A play's text as a researcher types it, with no premarking tags: the premarked text
   `UnmarkedText` proposes for it and the pieces it doubts, each rule on the layout that
-  calls for it, and what a review changes. The page is play_unmarked_live_test.exs's.
+  calls for it, and what a review changes. The page is play_text_live_test.exs's.
   """
   use ExUnit.Case, async: true
 

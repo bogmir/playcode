@@ -6,7 +6,7 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
   piece to correct it, and the import replaces the play's text with the premarked text the
   pieces come to. Only while the play is a draft.
 
-  The review lives in the browser (the `.TextReview` hook) until it is imported.
+  The review lives in the browser (`assets/js/text_review.mjs`) until it is imported.
   """
 
   use PlaycodeWeb, :live_view
@@ -15,6 +15,8 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
   alias Playcode.Import.{OriginalRows, PieceDraft, UnmarkedText, WordLayout, WordParser}
   alias Playcode.PlayContent.InlineMarkup
   alias PlaycodeWeb.Admin.PlayTextRow
+
+  import PlaycodeWeb.Components.PlayText, only: [inline_content: 1]
 
   @max_bytes 5_000_000
 
@@ -35,7 +37,7 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
        |> assign(:play_context, %{play: play, active_tab: :text})
        |> assign(paragraphs: nil, format: :unmarked, tags: 0, open: nil, sent_open: nil)
        |> assign(:too_long?, false)
-       |> assign(pane: :reading, bookmarks: MapSet.new(), unfolded: MapSet.new(), fold?: true)
+       |> assign(pane: :review, bookmarks: MapSet.new(), unfolded: MapSet.new(), fold?: true)
        |> assign(:original, original(play))
        |> assign_pieces([])
        |> sync_rows()
@@ -80,7 +82,12 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
     |> assign(paragraphs: paragraphs, format: format, tags: tags, open: nil, too_long?: false)
     |> assign(bookmarks: MapSet.new(), unfolded: MapSet.new())
     |> assign_pieces(UnmarkedText.read(format, paragraphs))
-    |> push_event("text:keep", %{format: format, paragraphs: paragraphs, corrections: []})
+    |> push_event("text:keep", %{
+      format: format,
+      paragraphs: paragraphs,
+      corrections: [],
+      bookmarks: []
+    })
   end
 
   defp assign_pieces(socket, pieces) do
@@ -98,7 +105,8 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
       review: review,
       beside: beside(pieces, socket.assigns.original),
       doubts: Enum.count(pieces, &UnmarkedText.doubt?/1),
-      warnings: Enum.count(pieces, &PieceDraft.open_warning?(review, &1))
+      warnings: Enum.count(pieces, &PieceDraft.to_correct?(review, &1)),
+      to_look_at: Enum.count(pieces, &to_look_at?(review, &1))
     )
   end
 
@@ -259,10 +267,10 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
     %{play: play, pieces: pieces} = socket.assigns
     paragraphs = pieces |> UnmarkedText.premarked() |> WordParser.paragraphs_from_text()
 
-    if socket.assigns.format == :unmarked, do: log_review(socket)
-
     case WordParser.import_content(play.id, paragraphs) do
       {:ok, _play} ->
+        if socket.assigns.format == :unmarked, do: log_review(socket)
+
         {:noreply,
          socket
          |> push_event("text:clear", %{})
@@ -302,10 +310,8 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
 
   defp piece_id(_socket, _id), do: nil
 
-  defp to_look_at?(assigns, piece),
-    do:
-      UnmarkedText.doubt?(piece) or PieceDraft.open_warning?(assigns.review, piece) or
-        Map.has_key?(assigns.review.errors, piece.id)
+  defp to_look_at?(review, piece),
+    do: UnmarkedText.doubt?(piece) or PieceDraft.to_correct?(review, piece)
 
   defp bookmarked(pieces, marks) do
     pieces = List.to_tuple(pieces)
@@ -335,7 +341,7 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
       front_rows: front_rows,
       body_rows: body_rows,
       chips: chips(socket.assigns),
-      marked: marked(socket.assigns),
+      bookmark_list: bookmark_list(socket.assigns),
       sent_open: open
     )
   end
@@ -383,7 +389,7 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
 
   defp shown?(assigns, piece) do
     piece.kind in [:act, :scene] or piece.id == assigns.open or piece.id in assigns.bookmarks or
-      piece.id in assigns.unfolded or to_look_at?(assigns, piece)
+      piece.id in assigns.unfolded or to_look_at?(assigns.review, piece)
   end
 
   defp chips(assigns) do
@@ -393,7 +399,7 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
           piece.kind in [:act, :scene] and not piece.front_matter ->
             {Map.put(counts, piece.id, 0), piece.id}
 
-          heading && to_look_at?(assigns, piece) ->
+          heading && to_look_at?(assigns.review, piece) ->
             {Map.update!(counts, heading, &(&1 + 1)), heading}
 
           true ->
@@ -404,12 +410,30 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
     for piece <- assigns.pieces, count = counts[piece.id], do: {piece, count}
   end
 
-  defp marked(assigns) do
-    headings = Enum.filter(assigns.pieces, &(&1.kind in [:act, :scene]))
+  defp bookmark_list(assigns) do
+    {places, _place} =
+      Enum.map_reduce(assigns.pieces, {nil, nil}, fn piece, {act, scene} ->
+        place =
+          case piece.kind do
+            :act -> {piece, nil}
+            :scene -> {act, piece}
+            _kind -> {act, scene}
+          end
+
+        {place, place}
+      end)
+
+    places = List.to_tuple(places)
 
     for id <- Enum.sort(assigns.bookmarks) do
-      heading = headings |> Enum.take_while(&(&1.id < id)) |> List.last()
-      {Enum.at(assigns.pieces, id), heading && InlineMarkup.plain(heading.text)}
+      where =
+        places
+        |> elem(id)
+        |> Tuple.to_list()
+        |> Enum.reject(&is_nil/1)
+        |> Enum.map_join(" · ", &InlineMarkup.plain(&1.text))
+
+      {Enum.at(assigns.pieces, id), where}
     end
   end
 
@@ -417,8 +441,8 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
     from = from || -1
 
     found =
-      Enum.find(assigns.pieces, &(&1.id > from and to_look_at?(assigns, &1))) ||
-        Enum.find(assigns.pieces, &to_look_at?(assigns, &1))
+      Enum.find(assigns.pieces, &(&1.id > from and to_look_at?(assigns.review, &1))) ||
+        Enum.find(assigns.pieces, &to_look_at?(assigns.review, &1))
 
     found && found.id
   end
@@ -426,7 +450,7 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
   defp settle(%{assigns: %{open: nil}} = socket, _changes), do: socket
 
   defp settle(%{assigns: %{open: id}} = socket, changes) do
-    to_look_at? = to_look_at?(socket.assigns, Enum.at(socket.assigns.pieces, id))
+    to_look_at? = to_look_at?(socket.assigns.review, Enum.at(socket.assigns.pieces, id))
     socket = review(socket, id, changes)
     assign(socket, :open, if(to_look_at?, do: next_open(socket.assigns, id)))
   end
@@ -510,7 +534,7 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
 
       <div
         id="text"
-        phx-hook=".TextReview"
+        phx-hook="TextReview"
         data-play={@play.id}
       >
         <section
@@ -611,9 +635,9 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
             <li
               :for={{speaker, count} <- @review.draft.summary.speakers}
               class={["badge badge-sm max-w-64 gap-1", count == 1 && "badge-warning badge-outline"]}
-              title={speaker}
+              title={InlineMarkup.plain(speaker)}
             >
-              <span class="truncate">{speaker}</span>
+              <span class="truncate"><.inline_content text={speaker} /></span>
               <span class="text-base-content/70">{count}</span>
             </li>
           </ul>
@@ -640,92 +664,98 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
           class="card border border-base-300 bg-base-100 p-3"
           aria-labelledby="text-rows-label"
         >
-          <div class="mb-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
-            <h2 id="text-rows-label" class="font-semibold">
-              {if @format == :unmarked,
-                do: gettext("The play as the rules read it"),
-                else: gettext("The play as tagged")}
-            </h2>
-            <button
-              id="text-next"
-              type="button"
-              phx-click="next"
-              class="btn btn-xs"
-              disabled={@doubts + @warnings == 0}
-            >
-              {gettext("Next (%{count})", count: @doubts + @warnings)}
-              <kbd class="kbd kbd-xs text-base-content">N</kbd>
-            </button>
-            <details id="text-bookmarks" class="dropdown">
-              <summary class="btn btn-xs">
-                ★ {ngettext("1 bookmark", "%{count} bookmarks", MapSet.size(@bookmarks))}
-                <kbd class="kbd kbd-xs text-base-content">'</kbd>
-              </summary>
-              <div class="dropdown-content z-10 mt-1 grid w-80 max-w-[80vw] gap-1 rounded-box border border-base-300 bg-base-100 p-2 shadow">
-                <button
-                  :for={{piece, where} <- @marked}
-                  type="button"
-                  phx-click="open"
-                  phx-value-id={piece.id}
-                  class="grid cursor-pointer rounded px-2 py-1 text-left hover:bg-base-200"
-                >
-                  <span :if={where} class="text-xs text-base-content/70">{where}</span>
-                  <span class="truncate">{InlineMarkup.plain(piece.text)}</span>
-                </button>
-                <p class="px-2 text-xs text-base-content/70">
-                  {gettext("On the open piece: M. To the next bookmark: '")}
-                </p>
-              </div>
-            </details>
-            <label class="flex items-center gap-1">
-              <input
-                id="text-fold"
-                type="checkbox"
-                class="checkbox checkbox-xs"
-                checked={not @fold?}
-                phx-click="fold"
-              />
-              {gettext("Show every line")}
-            </label>
-            <span class="text-base-content/70">{gettext("A click on any piece opens it.")}</span>
-          </div>
-          <nav
-            id="text-goto"
-            aria-label={gettext("Go to")}
-            class="mb-2 flex flex-wrap items-center gap-1 text-xs"
-          >
-            <span class="font-semibold">{gettext("Go to")}</span>
-            <button
-              :for={{heading, count} <- @chips}
-              type="button"
-              phx-click="open"
-              phx-value-id={heading.id}
-              class="badge badge-outline badge-sm cursor-pointer whitespace-nowrap"
-            >
-              {heading.text |> InlineMarkup.plain() |> String.slice(0, 30)}
-              <span :if={count > 0} class="font-bold text-warning">{count}</span>
-            </button>
-          </nav>
           <div
-            id="text-panes"
-            role="group"
-            aria-label={gettext("Panes")}
-            class="mb-1 flex flex-wrap items-center gap-1 text-sm"
+            id="text-bar"
+            class="sticky top-0 z-10 -mx-3 -mt-3 mb-1 rounded-t-box bg-base-100 px-3 pt-3"
           >
-            <button
-              :for={pane <- panes(@original)}
-              type="button"
-              phx-click="pane"
-              phx-value-pane={pane}
-              aria-pressed={to_string(@pane == pane)}
-              class={[
-                "btn btn-xs",
-                @pane == pane && "btn-primary",
-                pane == :review && "lg:hidden"
-              ]}
+            <div class="mb-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+              <h2 id="text-rows-label" class="font-semibold">
+                {if @format == :unmarked,
+                  do: gettext("The play as the rules read it"),
+                  else: gettext("The play as tagged")}
+              </h2>
+              <button
+                id="text-next"
+                type="button"
+                phx-click="next"
+                class="btn btn-xs"
+                disabled={@to_look_at == 0}
+              >
+                {gettext("Next (%{count})", count: @to_look_at)}
+                <kbd class="kbd kbd-xs text-base-content">N</kbd>
+              </button>
+              <details id="text-bookmarks" class="dropdown">
+                <summary class="btn btn-xs">
+                  ★ {ngettext("1 bookmark", "%{count} bookmarks", MapSet.size(@bookmarks))}
+                  <kbd class="kbd kbd-xs text-base-content">'</kbd>
+                </summary>
+                <div class="dropdown-content z-10 mt-1 grid w-80 max-w-[80vw] gap-1 rounded-box border border-base-300 bg-base-100 p-2 shadow">
+                  <button
+                    :for={{piece, where} <- @bookmark_list}
+                    type="button"
+                    phx-click="open"
+                    phx-value-id={piece.id}
+                    class="grid cursor-pointer rounded px-2 py-1 text-left hover:bg-base-200"
+                  >
+                    <span :if={where != ""} class="text-xs text-base-content/70">{where}</span>
+                    <span class="truncate">{InlineMarkup.plain(piece.text)}</span>
+                  </button>
+                  <p class="px-2 text-xs text-base-content/70">
+                    {gettext("On the open piece: M. To the next bookmark: '")}
+                  </p>
+                </div>
+              </details>
+              <label class="flex items-center gap-1">
+                <input
+                  id="text-fold"
+                  type="checkbox"
+                  class="checkbox checkbox-xs"
+                  checked={not @fold?}
+                  phx-click="fold"
+                />
+                {gettext("Show every line")}
+              </label>
+              <span class="text-base-content/70">{gettext("A click on any piece opens it.")}</span>
+            </div>
+            <nav
+              id="text-goto"
+              aria-label={gettext("Go to")}
+              class="mb-2 flex flex-wrap items-center gap-1 text-xs"
             >
-              {pane_label(pane, @original)}
-            </button>
+              <span class="font-semibold">{gettext("Go to")}</span>
+              <button
+                :for={{heading, count} <- @chips}
+                type="button"
+                phx-click="open"
+                phx-value-id={heading.id}
+                class="badge badge-outline badge-sm cursor-pointer whitespace-nowrap"
+              >
+                {heading.text |> InlineMarkup.plain() |> String.slice(0, 30)}
+                <span :if={count > 0} class="font-bold text-warning">{count}</span>
+              </button>
+            </nav>
+            <div
+              id="text-panes"
+              role="group"
+              aria-label={gettext("Panes")}
+              class="mb-1 flex flex-wrap items-center gap-1 text-sm"
+            >
+              <button
+                :for={pane <- panes(@original)}
+                type="button"
+                phx-click="pane"
+                phx-value-pane={pane}
+                aria-pressed={to_string(@pane == pane)}
+                class={[
+                  "btn btn-xs",
+                  @pane == pane && "btn-primary",
+                  pane == :review && "lg:hidden",
+                  (pane == :reading and @pane == :review) && "lg:btn-primary"
+                ]}
+              >
+                {pane_label(pane, @original)}
+              </button>
+            </div>
           </div>
           <div
             id="text-rows"
@@ -768,58 +798,6 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
           </div>
         </section>
       </div>
-
-      <script :type={Phoenix.LiveView.ColocatedHook} name=".TextReview">
-        export default {
-          mounted() {
-            const play = this.el.dataset.play
-            this.key = `playcode.text.${play}`
-            this.kept = this.stored(() => JSON.parse(localStorage.getItem(this.key)))
-            if (this.kept) this.pushEvent("restore", this.kept)
-            else this.restoreOld(play)
-            this.handleEvent("text:keep", (kept) => this.keep(kept))
-            this.handleEvent("text:clear", () => this.stored(() => localStorage.removeItem(this.key)))
-            this.onKey = (event) => this.keydown(event)
-            document.addEventListener("keydown", this.onKey)
-          },
-          restoreOld(play) {
-            const unmarked = this.stored(() => JSON.parse(localStorage.getItem(`playcode.unmarked.${play}`)))
-            const premarked = this.stored(() => localStorage.getItem(`playcode.premarked.${play}`))
-            if (unmarked) {
-              this.keep({...unmarked, format: "unmarked"})
-              this.pushEvent("restore", this.kept)
-            } else if (premarked) {
-              this.pushEvent("paste", {text: premarked})
-            }
-            this.stored(() => {
-              localStorage.removeItem(`playcode.unmarked.${play}`)
-              localStorage.removeItem(`playcode.premarked.${play}`)
-            })
-          },
-          keep(kept) {
-            this.kept = {...this.kept, ...kept}
-            this.stored(() => localStorage.setItem(this.key, JSON.stringify(this.kept)))
-          },
-          destroyed() { document.removeEventListener("keydown", this.onKey) },
-          stored(use) { try { return use() } catch (_error) { return null } },
-          keydown(event) {
-            if (event.ctrlKey || event.metaKey || event.altKey) return
-            if (event.target.closest("textarea, select, input:not([type=file], [type=checkbox])")) return
-            const click = (selector) => document.querySelector(selector)?.click()
-            const open = document.getElementById("text-editor")?.closest("[id^=row-]")?.id.slice(4)
-            const key = event.key.toLowerCase()
-            if (key === "n") click("#text-next")
-            else if (event.key === "'") this.pushEvent("next_bookmark", {})
-            else if (open && key === "m") this.pushEvent("bookmark", {id: open})
-            else if (open && key === "escape") click("#text-close")
-            else if (open && key === "enter") click("#text-fine")
-            else if (open && /^[0-9]$/.test(key)) {
-              document.querySelectorAll("#text-editor [data-kind]")[(Number(key) + 9) % 10]?.click()
-            } else return
-            event.preventDefault()
-          }
-        }
-      </script>
     </.page>
     """
   end

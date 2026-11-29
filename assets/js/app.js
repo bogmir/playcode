@@ -25,6 +25,7 @@ import {LiveSocket} from "phoenix_live_view"
 import {hooks as colocatedHooks} from "phoenix-colocated/playcode"
 import topbar from "../vendor/topbar"
 import {syncPanels} from "./sync_scroll.mjs"
+import {TextReview} from "./text_review.mjs"
 // The published site's script: its EMOTHE.stepper runs the play page's arrows too.
 import "../../priv/static_site/site.js"
 
@@ -144,7 +145,7 @@ const csrfToken = document.querySelector("meta[name='csrf-token']").getAttribute
 const liveSocket = new LiveSocket("/live", Socket, {
   longPollFallbackMs: 2500,
   params: {_csrf_token: csrfToken},
-  hooks: {...colocatedHooks, ScrollSpy, SyncScroll, ShiftClick, AutoDismiss, Stepper, AlignParts},
+  hooks: {...colocatedHooks, ScrollSpy, TextReview, SyncScroll, ShiftClick, AutoDismiss, Stepper, AlignParts},
 })
 
 // Show progress bar on live navigation and form submits
