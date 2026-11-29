@@ -12,6 +12,7 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
   use PlaycodeWeb, :live_view
 
   alias Playcode.{ActivityLog, Catalogue, PlayContent}
+  alias Playcode.Export.StaticSite.Edition
 
   alias Playcode.Import.{
     KeptReview,
@@ -403,8 +404,28 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
         end
       end)
 
-    for piece <- assigns.pieces, count = counts[piece.id], do: {piece, count}
+    {chips, _place} =
+      assigns.pieces
+      |> Enum.filter(&Map.has_key?(counts, &1.id))
+      |> Enum.map_reduce({0, 0}, fn piece, {act, scene} ->
+        {label, place} = chip_label(piece, act, scene)
+        {{piece, label, counts[piece.id]}, place}
+      end)
+
+    chips
   end
+
+  defp chip_label(%{kind: :act}, act, _scene), do: {Edition.roman(act + 1), {act + 1, 0}}
+
+  defp chip_label(piece, act, scene) when act > 0 do
+    if WordParser.scene_heading?(InlineMarkup.plain(piece.text)),
+      do: {"#{Edition.roman(act)}.#{scene + 1}", {act, scene + 1}},
+      else: {heading_words(piece), {act, scene}}
+  end
+
+  defp chip_label(piece, act, scene), do: {heading_words(piece), {act, scene}}
+
+  defp heading_words(piece), do: piece.text |> InlineMarkup.plain() |> String.slice(0, 30)
 
   defp bookmark_list(assigns) do
     {places, _place} =
@@ -691,13 +712,13 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
             >
               <span class="font-semibold">{gettext("Go to")}</span>
               <button
-                :for={{heading, count} <- @chips}
+                :for={{heading, label, count} <- @chips}
                 type="button"
                 phx-click="open"
                 phx-value-id={heading.id}
                 class="badge badge-outline badge-sm cursor-pointer whitespace-nowrap"
               >
-                {heading.text |> InlineMarkup.plain() |> String.slice(0, 30)}
+                {label}
                 <span :if={count > 0} class="font-bold text-warning">{count}</span>
               </button>
             </nav>

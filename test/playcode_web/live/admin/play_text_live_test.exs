@@ -373,24 +373,31 @@ defmodule PlaycodeWeb.Admin.PlayTextLiveTest do
 
     defp row(lv, text), do: element(lv, "#text-rows [data-reading]", text)
 
-    test "Go to has a chip per act and scene, with what is left to look at in each",
+    test "Go to names each scene by its act and number, with what is left to look at in each",
          %{conn: conn, play: play} do
       lv =
         conn
         |> open_page(play)
         |> paste(
-          "{a}Acto I\n{e}Escena 1\n{p}FEBO {v}Uno.\nSin marca\n{e}Escena 2\n{p}FEBO {v}Dos."
+          "{e}Prólogo\n{p}FEBO {v}Cero.\n{a}Acto I\n{e}Escena 1\n{p}FEBO {v}Uno.\nSin marca\n" <>
+            "{e}Escena 2\n{p}FEBO {v}Dos.\n{a}Acto II\n{e}ESCENA PRIMERA\n{p}FEBO {v}Tres."
         )
 
-      assert has_element?(lv, "#text-goto button", "Acto I")
-      assert has_element?(lv, "#text-goto button", ~r/Escena 1\s*1/)
-      assert has_element?(lv, "#text-goto button", ~r/^\s*Escena 2\s*$/)
+      assert chips(lv) == ["Prólogo", "I", "I.1 1", "I.2", "II", "II.1"]
 
-      lv |> element("#text-goto button", "Escena 2") |> render_click()
+      lv |> element("#text-goto button", "I.2") |> render_click()
       assert has_element?(lv, "#text-editor code", "{e}Escena 2")
 
       lv |> element("#text-editor button", t("verse")) |> render_click()
-      refute has_element?(lv, "#text-goto button", "Escena 2")
+      assert chips(lv) == ["Prólogo", "I", "I.1 1", "II", "II.1"]
+    end
+
+    defp chips(lv) do
+      lv
+      |> render()
+      |> LazyHTML.from_fragment()
+      |> LazyHTML.query("#text-goto button")
+      |> Enum.map(&(&1 |> LazyHTML.text() |> String.split() |> Enum.join(" ")))
     end
 
     test "a bookmark is kept, listed and jumped to", %{conn: conn, play: play} do
