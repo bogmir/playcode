@@ -1019,7 +1019,8 @@ defmodule Playcode.Export.StaticSite.Components do
   attr :edition, :map, required: true
 
   defp el(%{el: %{type: "speech"}} = assigns) do
-    assigns = assign(assigns, :who, who(assigns.el))
+    {opening, children} = Element.split_opening_stage(assigns.el)
+    assigns = assign(assigns, who: who(assigns.el), opening: opening, children: children)
 
     ~H"""
     <div
@@ -1030,8 +1031,14 @@ defmodule Playcode.Export.StaticSite.Components do
     >
       <p :if={@el.speaker_label} class={["spk", InlineMarkup.whole_folio?(@el.speaker_label) && "fo"]}>
         <.inline text={@el.speaker_label} notes={@el.notes} />
+        <span
+          :if={@opening}
+          phx-no-format
+          class={["sdi", Element.folio_only?(@opening) && "fo"]}
+          id={@edition.anchors[@opening.id]}
+        ><.inline text={@opening.content} notes={@opening.notes} /></span>
       </p>
-      <.el :for={child <- @el.children} el={child} edition={@edition} />
+      <.el :for={child <- @children} el={child} edition={@edition} />
     </div>
     """
   end

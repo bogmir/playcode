@@ -628,6 +628,37 @@ defmodule Playcode.Export.StaticSitePlayTest do
              ["Tester, Structured Play, ACT I"]
   end
 
+  # The anchor stays on the direction, so the stage directions page still lands on it.
+  test "a speech's opening stage direction is printed on the speaker's line, its anchor kept" do
+    {play, dir} =
+      publish!("""
+      <div1 type="acto" n="1"><head>Acto I</head>
+          <sp><speaker>MARTA</speaker><stage>(A Felipe.)</stage><l n="1">Et avec quelle rapidité</l><stage>Sale.</stage></sp>
+          <sp><stage>Canta.</stage><l n="2">Sin nombre</l></sp></div1>
+      """)
+
+    act = page(dir, play, "act-1.html")
+    [speaker | _] = act |> LazyHTML.query(".spk") |> Enum.to_list()
+    [opening] = speaker |> LazyHTML.query(".sdi") |> Enum.to_list()
+
+    assert squish(LazyHTML.text(speaker)) == "MARTA (A Felipe.)"
+    assert LazyHTML.attribute(opening, "id") != [nil]
+
+    assert act |> LazyHTML.query("p.sd") |> Enum.map(&squish(LazyHTML.text(&1))) == [
+             "Sale.",
+             "Canta."
+           ]
+
+    stage_page = page(dir, play, "stage-directions.html")
+    [link | _] = stage_page |> LazyHTML.query("main a[href^='act-1.html#']") |> Enum.to_list()
+
+    assert LazyHTML.attribute(link, "href") == [
+             "act-1.html#" <> hd(LazyHTML.attribute(opening, "id"))
+           ]
+
+    assert read!(dir, "assets/style.css") =~ ~r/^\.spk \.sdi \{[^}]*text-transform: none/m
+  end
+
   describe "an inline stage direction" do
     setup do
       {play, dir} =

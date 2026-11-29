@@ -280,6 +280,13 @@ defmodule Playcode.Export.Html do
           margin: 0.75rem 2rem;
         }
 
+        .speaker .stage-direction {
+          margin: 0 0 0 0.35rem;
+          font-weight: normal;
+          font-size: 1rem;
+          text-transform: none;
+        }
+
         /* A division's closing formula, as emothe.uv.es set it; an italic word in it upright */
         .trailer {
           text-align: center;

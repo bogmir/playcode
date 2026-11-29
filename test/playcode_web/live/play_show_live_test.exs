@@ -73,6 +73,40 @@ defmodule PlaycodeWeb.PlayShowLiveTest do
     refute html =~ "&lt;&lt;"
   end
 
+  # The lead researcher's review of a premarked French play (2026-11-29): a speech's opening
+  # stage direction, printed centred on its own line, sat far from the name it qualifies.
+  test "a speech's opening stage direction is printed on the speaker's line", %{conn: conn} do
+    play =
+      import_tei!(
+        tei(
+          body: """
+          <div1 type="acto" n="1"><head>Acto I</head>
+          <sp><speaker>MARTA</speaker><stage>(A Felipe.)</stage><l n="1">Et avec quelle rapidité</l><stage>Sale.</stage></sp>
+          <sp><stage>Canta.</stage><l n="2">Sin nombre</l></sp></div1>
+          """
+        )
+      )
+
+    TestFixtures.mark_complete!(play)
+
+    {:ok, _view, html} = live(conn, ~p"/plays/#{play.code}")
+    page = LazyHTML.from_fragment(html)
+
+    texts =
+      &(page |> LazyHTML.query(&1) |> Enum.map(fn el -> el |> LazyHTML.text() |> squish() end))
+
+    assert texts.(".speaker [data-sd]") == ["(A Felipe.)"]
+    assert texts.(".speaker > span:first-child") == ["MARTA"]
+    assert texts.(".stage-direction") == ["(Sale.)", "(Canta.)"]
+
+    {:ok, view, _html} = live(conn, ~p"/plays/#{play.code}")
+    hidden = view |> render_click("toggle_stage_directions") |> LazyHTML.from_fragment()
+
+    assert hidden |> LazyHTML.query(".speaker") |> Enum.map(&squish(LazyHTML.text(&1))) == [
+             "MARTA"
+           ]
+  end
+
   test "a stage direction gets parentheses only when it has none of its own", %{conn: conn} do
     play =
       import_tei!(

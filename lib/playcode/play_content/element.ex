@@ -147,6 +147,21 @@ defmodule Playcode.PlayContent.Element do
     do:
       not (content |> InlineMarkup.plain() |> String.trim() |> String.match?(~r/\A\(.*\)\.?\z/s))
 
+  @doc """
+  A speech's stage direction printed on its speaker's line, and the children printed after
+  the line: a labelled speech's first child when it is a stage direction, else `nil` and
+  every child.
+  """
+  def split_opening_stage(%{type: "speech"} = speech) do
+    case {Map.get(speech, :speaker_label), children_of(speech)} do
+      {label, [%{type: "stage_direction"} = stage | rest]} when label not in [nil, ""] ->
+        {stage, rest}
+
+      {_label, children} ->
+        {nil, children}
+    end
+  end
+
   @doc "True when every word of the element is spoken aside: no marker says which are."
   def whole_aside?(%{is_aside: aside, content: content}),
     do: aside and not InlineMarkup.holds?(content, :aside)
