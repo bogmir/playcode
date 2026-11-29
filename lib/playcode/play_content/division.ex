@@ -55,7 +55,7 @@ defmodule Playcode.PlayContent.Division do
   def sync_keys(siblings) do
     {keys, _seen} =
       Enum.map_reduce(siblings, %{}, fn division, seen ->
-        kind = kind(division.type)
+        kind = sync_kind(division.type)
         place = Map.get(seen, kind, 0)
         {"#{kind}-#{place}", Map.put(seen, kind, place + 1)}
       end)
@@ -72,10 +72,11 @@ defmodule Playcode.PlayContent.Division do
   """
   def headed_as_act?(%{type: type}), do: type in @headed_as_act
 
-  defp kind(type) when type in @headed_as_act, do: "act"
-  defp kind(type) when type in ~w(escena scene), do: "scene"
-  defp kind(type) when type in ~w(prologo prologue), do: "prologue"
-  defp kind(type), do: type
+  @doc "The kind `sync_keys/1` pairs a division of `type` by."
+  def sync_kind(type) when type in @headed_as_act, do: "act"
+  def sync_kind(type) when type in ~w(escena scene), do: "scene"
+  def sync_kind(type) when type in ~w(prologo prologue), do: "prologue"
+  def sync_kind(type), do: type
 
   @body_types ~w(acto jornada prologo argumento act acte play prologue induction epilogue
                  interlude dumb_show auto poem prose)

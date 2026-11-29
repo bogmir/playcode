@@ -7,13 +7,12 @@ defmodule Playcode.Import.WordParser do
   """
 
   alias Playcode.{Catalogue, PlayContent}
-  alias Playcode.Import.WordDraft
+  alias Playcode.Import.{Docx, WordDraft}
   alias Playcode.PlayContent.{Element, InlineMarkup}
 
   @doc "The paragraphs of the premarked .docx at `path`, in order, as plain text."
   def paragraphs(path) do
-    with {:ok, zip_handle} <- open_zip(path),
-         {:ok, document_xml} <- read_zip_entry(zip_handle, ~c"word/document.xml") do
+    with {:ok, document_xml} <- Docx.document_xml(path) do
       paragraphs = extract_paragraphs_from_xml(document_xml)
       {:ok, paragraphs}
     end
@@ -34,22 +33,6 @@ defmodule Playcode.Import.WordParser do
     |> String.replace("&apos;", "'")
   end
 
-  defp open_zip(path) do
-    path_charlist = String.to_charlist(path)
-
-    case :zip.unzip(path_charlist, [:memory]) do
-      {:ok, entries} -> {:ok, entries}
-      {:error, reason} -> {:error, {:zip_error, reason}}
-    end
-  end
-
-  defp read_zip_entry(entries, entry_name) when is_list(entries) do
-    case Enum.find(entries, fn {name, _data} -> name == entry_name end) do
-      {_name, data} -> {:ok, data}
-      nil -> {:error, {:missing_entry, entry_name}}
-    end
-  end
-
   defp extract_paragraphs_from_xml(xml_binary) do
     xml_string = to_string(xml_binary)
 
@@ -61,12 +44,12 @@ defmodule Playcode.Import.WordParser do
     end)
   end
 
-  # Parses a single line of premarcado text into a list of tagged segments.
-  #
-  # Returns a list of `{tag, text}` tuples where tag is one of:
-  # :scene, :stage_direction, :aside, :speaker, :verse, :verse_initial,
-  # :verse_middle, :verse_final, :prose, :stanza, or :text (untagged).
-  defp parse_line(line) do
+  @doc """
+  A line of premarked text as its segments, `{tag, text}` in order, `tag` one of :scene,
+  :stage_direction, :aside, :speaker, :verse, :verse_initial, :verse_middle, :verse_final,
+  :prose, :stanza, :act, or :text for words under no tag (an unknown tag stays in them).
+  """
+  def segments(line) do
     line
     |> split_into_tag_segments()
     |> Enum.map(fn {tag, text} -> {tag_to_atom(tag), String.trim(text)} end)
@@ -74,6 +57,12 @@ defmodule Playcode.Import.WordParser do
 
   @tags "e|ac|ap|p|v|ti|tm|tf|pr|m|a"
   @tag_pattern ~r/\{\s*(#{@tags})\s*\}/i
+
+  @doc "How many premarking tags `text` holds."
+  def tag_count(text), do: @tag_pattern |> Regex.scan(text) |> length()
+
+  @doc "`text` without its premarking tags."
+  def untagged(text), do: Regex.replace(@tag_pattern, text, "")
 
   defp split_into_tag_segments(line) do
     parts = Regex.split(@tag_pattern, line, include_captures: true)
@@ -132,14 +121,20 @@ defmodule Playcode.Import.WordParser do
   #
   # Returns `{:ok, %{acts: [...], warnings: [...]}}` or `{:error, reason}`.
   defp parse_content(paragraphs) do
-    {lines, closings, continued} = paragraphs |> Enum.map(&parse_line/1) |> mend()
+    {lines, closings, continued} = paragraphs |> Enum.map(&segments/1) |> mend()
     parsed_lines = Enum.with_index(lines)
 
     {front_lines, content_lines} = split_front_matter(parsed_lines)
 
-    state = %{current_speech: nil, line: nil, closings: closings, continued: continued}
+    state = %{
+      current_speech: nil,
+      line: nil,
+      closings: closings,
+      continued: continued,
+      dropped: []
+    }
 
-    {acts, _state} =
+    {acts, state} =
       Enum.reduce(content_lines, {[], state}, fn {segments, line}, {acts, state} ->
         process_line(segments, acts, %{state | line: line})
       end)
@@ -168,6 +163,14 @@ defmodule Playcode.Import.WordParser do
           kind <- paragraph_warnings(segments, line >= text_starts),
           do: %{line: line, kind: kind}
 
+    warnings =
+      warnings ++
+        for {segments, line} <- content_lines,
+            closing_inside_act?(segments, closings, line),
+            do: %{line: line, kind: :closing_inside_act}
+
+    warnings = warnings ++ for line <- state.dropped, do: %{line: line, kind: :untagged}
+
     {:ok, %{acts: acts, front_matter: front_matter, warnings: warnings}}
   end
 
@@ -182,12 +185,13 @@ defmodule Playcode.Import.WordParser do
     speakers =
       for segments <- lines,
           {:speaker, name} <- segments,
-          into: MapSet.new(),
-          do: String.upcase(name)
+          speaker_key(name) != "",
+          reduce: %{},
+          do: (speakers -> Map.put_new(speakers, speaker_key(name), String.trim(name)))
 
     lines = Enum.map(lines, &as_speaker(&1, speakers))
     closings = closing_lines(lines)
-    {lines, continued} = lines |> join_prose(closings) |> carry_asides()
+    {lines, continued} = lines |> join_prose(closings, speakers) |> carry_asides()
     {lines, closings, continued}
   end
 
@@ -216,6 +220,12 @@ defmodule Playcode.Import.WordParser do
 
   defp opens_act?(segments), do: match?({:ok, _, _}, act_heading(segments))
 
+  # "{e}THE END" with more of the act after it: no scene, and no trailer either.
+  defp closing_inside_act?([{:scene, _text}] = segments, closings, line),
+    do: closing?(segments) and line not in closings
+
+  defp closing_inside_act?(_segments, _closings, _line), do: false
+
   @braced_name ~r/^\{([^{}]+)\}/
 
   defp as_speaker(segments, speakers) do
@@ -228,12 +238,18 @@ defmodule Playcode.Import.WordParser do
     case segments do
       [{tag, text} | rest] when rest != [] and tag not in [:scene, :act, :speaker] ->
         name = if tag == :text, do: under_unknown_tag(text), else: text
-        if name && String.upcase(name) in speakers, do: [{:speaker, name} | rest], else: segments
+
+        case name && Map.fetch(speakers, speaker_key(name)) do
+          {:ok, spelling} -> [{:speaker, spelling} | rest]
+          _not_a_speaker -> segments
+        end
 
       _ ->
         segments
     end
   end
+
+  defp speaker_key(name), do: name |> String.trim() |> String.upcase()
 
   defp under_unknown_tag(text) do
     case Regex.run(~r/^\{[a-z]{1,3}\}\s*([^{]+)$/i, text) do
@@ -244,17 +260,17 @@ defmodule Playcode.Import.WordParser do
 
   defp unbrace(label, speakers) do
     Regex.replace(@braced_name, label, fn whole, name ->
-      if String.upcase(String.trim(name)) in speakers, do: String.trim(name), else: whole
+      if Map.has_key?(speakers, speaker_key(name)), do: String.trim(name), else: whole
     end)
   end
 
-  defp join_prose(lines, closings) do
+  defp join_prose(lines, closings, speakers) do
     {groups, _in_speech?} =
       lines
       |> Enum.with_index()
       |> Enum.reduce({[], false}, fn {segments, line}, {groups, in_speech?} ->
-        if in_speech? and match?([{:text, _}], segments) and ends_in_prose?(groups) and
-             line not in closings and not opens_act?(segments) do
+        if in_speech? and ends_in_prose?(groups) and line not in closings and
+             prose_goes_on?(segments, speakers) do
           [group | rest] = groups
           {[[segments | group] | rest], true}
         else
@@ -269,6 +285,19 @@ defmodule Playcode.Import.WordParser do
       [join_onto_prose(root, rest) | Enum.map(rest, fn _ -> [] end)]
     end)
   end
+
+  @bracketed ~r/^\s*[(\[].*[)\]]\.?\s*$/su
+
+  # An untagged paragraph that reads as anything else is left to be warned of, not joined.
+  defp prose_goes_on?([{:text, text}] = segments, speakers) do
+    trimmed = String.trim(text)
+
+    not (opens_act?(segments) or Map.has_key?(speakers, speaker_key(trimmed)) or
+           trimmed =~ @bracketed or scene_heading?(trimmed) or
+           (Element.closing_words?(trimmed) and trimmed =~ ~r/^\W*\p{Lu}/u))
+  end
+
+  defp prose_goes_on?(_segments, _speakers), do: false
 
   defp join_onto_prose(root, []), do: root
 
@@ -387,9 +416,16 @@ defmodule Playcode.Import.WordParser do
 
   @division_heading ~r/^[\[⸢]?(?:\w+\s+)?(?:JORNADA|ACTO?|ACTE|ATTO|PR[OÓ]LOG(?:O|UE)|EP[IÍ]LOG(?:O|UE)|INDUCTION)\b/iu
 
-  defp division_heading?(text), do: Regex.match?(@division_heading, String.trim(text))
+  @scene_heading ~r/^(?:(?:escena|scena|scène|scene)\b|\[?\s*(?:\d+\.\s?\d+|[IVX]+\.\s?[ivx]+)\.?\s*\]?$)/iu
 
-  defp detect_act_type(text) do
+  @doc "True when `text`, untagged, reads as a scene's heading: \"Escena 2\", \"[I.ii]\"."
+  def scene_heading?(text), do: Regex.match?(@scene_heading, text)
+
+  @doc "True when `text` heads an act, a prologue, an epilogue or an induction."
+  def division_heading?(text), do: Regex.match?(@division_heading, String.trim(text))
+
+  @doc "The division type a heading names: `\"acto\"`, `\"jornada\"`, `\"prologo\"`…"
+  def division_type(text) do
     cond do
       Regex.match?(~r/\bJORNADA\b/iu, text) -> "jornada"
       Regex.match?(~r/\bPR[OÓ]LOG(O|UE)\b/iu, text) -> "prologo"
@@ -401,7 +437,7 @@ defmodule Playcode.Import.WordParser do
 
   defp detect_act_heading([{:text, text}]) do
     heading = String.trim(text)
-    if division_heading?(heading), do: {:ok, detect_act_type(heading), heading}, else: :not_act
+    if division_heading?(heading), do: {:ok, division_type(heading), heading}, else: :not_act
   end
 
   defp detect_act_heading(_segments), do: :not_act
@@ -414,11 +450,11 @@ defmodule Playcode.Import.WordParser do
     cond do
       has_tag?(segments, :act) ->
         heading = get_tag_text(segments, :act)
-        {:ok, detect_act_type(heading), heading}
+        {:ok, division_type(heading), heading}
 
       has_tag?(segments, :scene) and division_heading?(scene) and
-          sceneless_type?(detect_act_type(scene)) ->
-        {:ok, detect_act_type(scene), scene}
+          sceneless_type?(division_type(scene)) ->
+        {:ok, division_type(scene), scene}
 
       true ->
         detect_act_heading(segments)
@@ -449,6 +485,10 @@ defmodule Playcode.Import.WordParser do
         {:ok, act_type, heading} = act_heading(segments)
         {acts ++ [new_act(act_type, heading, state.line)], %{state | current_speech: nil}}
 
+      closing_inside_act?(segments, state.closings, state.line) ->
+        el = %{type: "unrecognized", content: get_tag_text(segments, :scene), line: state.line}
+        {acts |> ensure_act(state) |> append_element_smart(el), %{state | current_speech: nil}}
+
       has_tag?(segments, :scene) ->
         scene_text = get_tag_text(segments, :scene)
         scene = %{head: scene_text, elements: [], line: state.line}
@@ -464,12 +504,16 @@ defmodule Playcode.Import.WordParser do
       is_untagged_text?(segments) ->
         text = segments_to_text(segments)
 
-        if String.trim(text) != "" and acts != [] do
-          # Store unrecognized text as an element so admin can review
-          el = %{type: "unrecognized", content: String.trim(text), line: state.line}
-          {append_element_smart(acts, el), %{state | current_speech: nil}}
-        else
-          {acts, state}
+        cond do
+          String.trim(text) == "" ->
+            {acts, state}
+
+          acts == [] ->
+            {acts, %{state | dropped: [state.line | state.dropped]}}
+
+          true ->
+            el = %{type: "unrecognized", content: String.trim(text), line: state.line}
+            {append_element_smart(acts, el), %{state | current_speech: nil}}
         end
 
       true ->
@@ -593,7 +637,8 @@ defmodule Playcode.Import.WordParser do
     List.replace_at(acts, -1, %{act | _direct_elements: direct})
   end
 
-  @marked_aside ~r/\(\((.+?)\)\)/s
+  # The closing parens of words that open with one stay theirs: (((…))) is an aside of (…).
+  @marked_aside ~r/\(\((.+?\)*)\)\)/s
 
   # {ap} anywhere in the paragraph makes its verse and prose asides, unless ((…)) marks
   # the words said aside: then {ap}'s words are the delivery, before the first of them.
@@ -629,12 +674,7 @@ defmodule Playcode.Import.WordParser do
   end
 
   defp mark_asides({tag, text}, delivery) when tag in @spoken_tags do
-    {open, close} = InlineMarkup.aside_marker()
-
-    marked =
-      Regex.replace(@marked_aside, text, fn _whole, words ->
-        open <> String.trim(words) <> close
-      end)
+    marked = mark_aside_words(text)
 
     if delivery != "" and marked != text,
       do: {{tag, with_delivery(marked, delivery)}, ""},
@@ -642,6 +682,39 @@ defmodule Playcode.Import.WordParser do
   end
 
   defp mark_asides(segment, delivery), do: {segment, delivery}
+
+  # An aside cannot sit inside italics (`InlineMarkup.asides_well_formed?/1`), so italics
+  # typed around one close before it and open again inside it and after it.
+  defp mark_aside_words(text) do
+    {open, close} = InlineMarkup.aside_marker()
+
+    {parts, _italic?} =
+      @marked_aside
+      |> Regex.split(text, include_captures: true)
+      |> Enum.with_index()
+      |> Enum.map_reduce(false, fn
+        {plain, index}, italic? when rem(index, 2) == 0 ->
+          {plain, italic_after?(plain, italic?)}
+
+        {aside, _index}, italic? ->
+          [_whole, words] = Regex.run(@marked_aside, aside)
+          words = String.trim(words)
+
+          if italic?,
+            do: {">>#{open}<<#{words}>>#{close}<<", true},
+            else: {open <> words <> close, false}
+      end)
+
+    parts |> Enum.join() |> String.replace("<<>>", "")
+  end
+
+  defp italic_after?(text, italic?) do
+    case Regex.scan(~r/<<|>>/, text) |> List.last() do
+      ["<<"] -> true
+      [">>"] -> false
+      nil -> italic?
+    end
+  end
 
   defp with_delivery(text, delivery) do
     {open, _close} = InlineMarkup.aside_marker()
@@ -740,7 +813,7 @@ defmodule Playcode.Import.WordParser do
   """
   def draft(paragraphs, play) do
     with {:ok, parsed} <- parse_content(paragraphs) do
-      draft = WordDraft.build(parsed, play)
+      draft = parsed |> WordDraft.build(play) |> refuse_empty(paragraphs)
       texts = paragraphs |> Enum.map(&String.trim/1) |> List.to_tuple()
 
       with_text = fn notices -> Enum.map(notices, &Map.put(&1, :text, elem(texts, &1.line))) end
@@ -748,12 +821,26 @@ defmodule Playcode.Import.WordParser do
     end
   end
 
+  # A draft with no row in it would replace the play's text with nothing.
+  defp refuse_empty(draft, paragraphs) do
+    if Enum.any?(draft.divisions, &has_rows?/1) do
+      draft
+    else
+      line = Enum.find_index(paragraphs, &(String.trim(&1) != "")) || 0
+      %{draft | errors: [%{line: line, kind: :no_text} | draft.errors]}
+    end
+  end
+
+  defp has_rows?(division),
+    do: division.loaded_elements != [] or Enum.any?(division.children, &has_rows?/1)
+
   @doc """
   Imports premarcado content, from a .docx at a path or from its paragraphs, into an
   existing play: its text, characters and front matter of origin `"word"` are replaced by
   the draft's rows (`draft/2`), as they are there, ids included.
 
-  Returns `{:ok, play}` or `{:error, reason}`.
+  Returns `{:ok, play}` or `{:error, reason}`; `{:error, :complete}` for a complete play,
+  whose text is the edition visitors read.
   """
   def import_content(play_id, path) when is_binary(path) do
     with {:ok, paragraphs} <- paragraphs(path), do: import_content(play_id, paragraphs)
@@ -767,7 +854,8 @@ defmodule Playcode.Import.WordParser do
 
     play = Catalogue.get_play_with_all!(play_id)
 
-    with {:ok, draft} <- draft(paragraphs, play),
+    with false <- play.is_complete,
+         {:ok, draft} <- draft(paragraphs, play),
          [] <- draft.errors do
       Repo.transaction(fn ->
         Repo.delete_all(from e in Element, where: e.play_id == ^play_id)
@@ -790,6 +878,7 @@ defmodule Playcode.Import.WordParser do
         play
       end)
     else
+      true -> {:error, :complete}
       [_ | _] = errors -> {:error, {:refused, errors}}
       error -> error
     end
@@ -827,6 +916,10 @@ defmodule Playcode.Import.WordParser do
     |> Map.reject(fn {_key, value} ->
       match?(%Ecto.Association.NotLoaded{}, value) or is_list(value)
     end)
-    |> Map.drop([:__meta__])
+    |> Map.drop([:__meta__ | virtual_fields(struct)])
   end
+
+  # A virtual `number: nil` would have Element.changeset take the line's typed <lb n="…"/>
+  # off again: the draft already did what the changeset does.
+  defp virtual_fields(%module{}), do: module.__schema__(:virtual_fields)
 end

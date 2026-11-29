@@ -295,7 +295,7 @@ defmodule PlaycodeWeb.Layouts do
   defp sidebar_folded?(play_context),
     do:
       match?(
-        %{active_tab: tab} when tab in [:content, :compare, :premarked, :unmarked],
+        %{active_tab: tab} when tab in [:content, :compare, :text],
         play_context
       )
 

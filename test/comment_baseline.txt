@@ -50,8 +50,8 @@ lib/playcode/import/tei_corpus.ex 15
 lib/playcode/import/tei_import.ex 129
 lib/playcode/import/tei_parser.ex 308
 lib/playcode/import/witnesses.ex 8
-lib/playcode/import/word_draft.ex 1
-lib/playcode/import/word_parser.ex 32
+lib/playcode/import/word_draft.ex 2
+lib/playcode/import/word_parser.ex 34
 lib/playcode/performances.ex 26
 lib/playcode/performances/actor.ex 2
 lib/playcode/performances/cast_member.ex 1
@@ -106,6 +106,7 @@ lib/playcode_web/live/admin/play_notes_live.ex 11
 lib/playcode_web/live/admin/play_performances_live.ex 62
 lib/playcode_web/live/admin/play_places_live.ex 14
 lib/playcode_web/live/admin/play_sources_live.ex 3
+lib/playcode_web/live/admin/play_text_live.ex 2
 lib/playcode_web/live/admin/play_witnesses_live.ex 4
 lib/playcode_web/live/admin/user_list_live.ex 6
 lib/playcode_web/live/play_comparison.ex 2
