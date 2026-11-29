@@ -804,7 +804,7 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
           stored(use) { try { return use() } catch (_error) { return null } },
           keydown(event) {
             if (event.ctrlKey || event.metaKey || event.altKey) return
-            if (event.target.closest("input, textarea, select")) return
+            if (event.target.closest("textarea, select, input:not([type=file], [type=checkbox])")) return
             const click = (selector) => document.querySelector(selector)?.click()
             const open = document.getElementById("text-editor")?.closest("[id^=row-]")?.id.slice(4)
             const key = event.key.toLowerCase()
