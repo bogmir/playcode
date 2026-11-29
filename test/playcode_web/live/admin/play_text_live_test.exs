@@ -57,8 +57,97 @@ defmodule PlaycodeWeb.Admin.PlayTextLiveTest do
 
   @tush "Tush, who amongst 'em knows not Barabas?"
 
+  # Octosyllables, a line far short of them and one just short, two verses split between
+  # speakers, the second's parts far short, and hendecasyllables to close, a
+  # heptasyllable among them.
+  @escena [
+    "JORNADA PRIMERA",
+    "Sale SEGISMUNDO con una cadena.",
+    "SEGISMUNDO",
+    "Apurar, cielos, pretendo,",
+    "ya que me tratáis así,",
+    "qué delito cometí",
+    "contra vosotros naciendo;",
+    "aunque si nací, ya entiendo",
+    "qué delito he cometido;",
+    "bastante causa ha tenido",
+    "vuestra justicia y rigor,",
+    "pues el delito mayor",
+    "del hombre es haber nacido.",
+    "ROSAURA",
+    "¿Qué es la vida?",
+    "Sólo quisiera saber",
+    "para apurar mis desvelos,",
+    "¿Qué es la vida, cielos?",
+    "dejando a una parte, cielos,",
+    "el delito de nacer,",
+    "SEGISMUNDO",
+    "¿Quién mis voces ha escuchado?",
+    "ROSAURA",
+    "No sé.",
+    "SEGISMUNDO",
+    "Pues muere, que yo he de ser",
+    "quien te mate en esta torre,",
+    "que mi furia no se corre",
+    "de quien me viene a ofender.",
+    "¿Quién eres tú?",
+    "ROSAURA\t\t\tUna mujer.",
+    "Su voz pudo enternecerme,",
+    "su presencia suspenderme,",
+    "y su respeto turbarme.",
+    "¿Quién eres?",
+    "SEGISMUNDO\t\t\tYo.",
+    "aunque si nací, ya entiendo",
+    "qué delito he cometido;",
+    "ROSAURA",
+    "Escrito está en mi alma vuestro gesto,",
+    "y cuanto yo escribir de vos deseo;",
+    "vos sola lo escribistes, yo lo leo",
+    "tan solo, que aun de vos me guardo en esto.",
+    "En esto estoy y estaré siempre puesto;",
+    "que aunque no cabe en mí cuanto en vos veo,",
+    "de tanto bien lo que no entiendo creo,",
+    "tomando ya la fe por presupuesto.",
+    "Hipogrifo violento,",
+    "Yo no nací sino para quereros;",
+    "mi alma os ha cortado a su medida;",
+    "por hábito del alma misma os quiero."
+  ]
+
+  # A couplet sung inside a prose speech typed a printed line to a paragraph, with a line in
+  # lower case before it and one opening with a capital alone, both in the verse's measure.
+  @song @scene ++
+          [
+            "BARABAS",
+            "Go, then; and bid the merchants of the town",
+            "Attend me in the market-place at noon,",
+            "Where I will pay them all that I do owe.",
+            "And tell the Turk, when he shall come ashore,",
+            "That Barabas hath gold enough to spare,",
+            "And jewels more than all his galleys bear.",
+            "Fie, what a trouble 'tis to count this trash!",
+            "MERCHANT",
+            "Why, sir, I went down to the quay this morning, before the sun was up, and",
+            "found the ships riding at anchor in the road, and the men aboard them were",
+            "singing as they unladed the bales into the lighters; and this was their song,",
+            "which I learnt by heart, for they sang it so:",
+            "Come away, come away, the wind is fair,",
+            "And all the merchants' gold is waiting there for us.",
+            "and so they sang it over and over until the sun was high and the bales were",
+            "all ashore and counted, and the customer had set his seal upon every one.",
+            "Then I came hither to your worship's house,",
+            "and found the door shut, and knocked, and none came, and so I waited. I go.",
+            "BARABAS",
+            "Go, and be gone; and tell them what I said,",
+            "That Barabas will have his money paid."
+          ]
+
   setup %{conn: conn} do
-    %{conn: log_in_user(conn, user_fixture(role: :researcher)), play: play_fixture()}
+    %{
+      conn: log_in_user(conn, user_fixture(role: :researcher)),
+      # The review's tests, the rules' doubts alone: Playcode counts no syllables in Italian.
+      play: play_fixture(%{"language" => "it"})
+    }
   end
 
   defp open_page(conn, play) do
@@ -486,6 +575,15 @@ defmodule PlaycodeWeb.Admin.PlayTextLiveTest do
       refute has_element?(lv, "#text-bookmark-note")
     end
 
+    test "a review the browser could not keep is said", %{conn: conn, play: play} do
+      lv = conn |> open_page(play) |> paste("{e}Escena 1\n{p}FEBO {v}Uno.")
+
+      assert render_hook(lv, "not_kept", %{}) =~
+               t("The browser could not keep this review: reloading the page would lose it.")
+    end
+
+    # The new text used to replace the review at once; since 2026-11-29 it waits for a yes
+    # while the review holds a bookmark or a reviewed piece ("a second text").
     test "a new text starts with no bookmarks", %{conn: conn, play: play} do
       lv = conn |> open_page(play) |> paste("{e}Escena 1\n{p}FEBO {v}Uno.")
       piece(lv, "Uno.") |> render_click()
@@ -493,6 +591,7 @@ defmodule PlaycodeWeb.Admin.PlayTextLiveTest do
       lv |> form("#text-bookmark-note", note: "") |> render_submit()
 
       paste(lv, "{e}Escena 1\n{p}RICARDO {v}Otro.")
+      lv |> element("#text-waiting button", t("Replace the review")) |> render_click()
 
       assert_push_event(lv, "text:keep", %{corrections: [], bookmarks: []})
     end
@@ -629,6 +728,77 @@ defmodule PlaycodeWeb.Admin.PlayTextLiveTest do
         paragraphs: [_ | _],
         corrections: []
       })
+    end
+
+    test "a verse the rules are sure of is doubted when it is far off the measure around it",
+         %{conn: conn} do
+      play = play_fixture(%{"language" => "es"})
+      lv = conn |> open_page(play) |> drop_lines(@escena)
+
+      piece(lv, "¿Qué es la vida?") |> render_click()
+
+      assert has_element?(
+               lv,
+               "#text-editor",
+               n(
+                 "1 syllable; the verse around it has %{measure}",
+                 "%{count} syllables; the verse around it has %{measure}",
+                 4,
+                 measure: 8
+               )
+             )
+
+      assert piece(lv, "¿Qué es la vida?") |> render() =~ t("Doubt:")
+      refute piece(lv, "¿Qué es la vida, cielos?") |> render() =~ t("Doubt:")
+
+      piece(lv, "Yo.") |> render_click()
+
+      assert has_element?(
+               lv,
+               "#text-editor",
+               n(
+                 "its verse's parts make 1 syllable; the verse around it has %{measure}",
+                 "its verse's parts make %{count} syllables; the verse around it has %{measure}",
+                 5,
+                 measure: 8
+               )
+             )
+
+      assert piece(lv, "¿Quién eres?") |> render() =~ t("Doubt:")
+      refute piece(lv, "¿Quién eres tú?") |> render() =~ t("Doubt:")
+      refute piece(lv, "Una mujer.") |> render() =~ t("Doubt:")
+      refute piece(lv, "tomando ya la fe por presupuesto.") |> render() =~ t("Doubt:")
+      refute piece(lv, "Hipogrifo violento,") |> render() =~ t("Doubt:")
+    end
+
+    test "lines of prose opening with a capital and holding the verse's measure are doubted",
+         %{conn: conn} do
+      play = play_fixture(%{"language" => "en"})
+      lv = conn |> open_page(play) |> drop_lines(@song)
+
+      piece(lv, "Come away, come away, the wind is fair,") |> render_click()
+
+      assert has_element?(
+               lv,
+               "#text-editor",
+               n(
+                 "1 syllable, near the play's verse of %{measure}, opening with a capital as the line beside it does: verse within the prose?",
+                 "%{count} syllables, near the play's verse of %{measure}, opening with a capital as the line beside it does: verse within the prose?",
+                 10,
+                 measure: 10
+               )
+             )
+
+      assert piece(lv, "And all the merchants' gold") |> render() =~ t("Doubt:")
+      refute piece(lv, "which I learnt by heart") |> render() =~ t("Doubt:")
+      refute piece(lv, "Then I came hither") |> render() =~ t("Doubt:")
+      refute piece(lv, "Why, sir, I went down") |> render() =~ t("Doubt:")
+    end
+
+    test "the measure's doubts come back with a kept review", %{conn: conn} do
+      lv = conn |> open_page(play_fixture(%{"language" => "es"}))
+      restore(lv, "unmarked", @escena, [])
+      assert piece(lv, "¿Qué es la vida?") |> render() =~ t("Doubt:")
     end
 
     test "a click on a piece opens it with the line as typed and why it is proposed",
@@ -887,6 +1057,23 @@ defmodule PlaycodeWeb.Admin.PlayTextLiveTest do
     refute has_element?(lv, "#text-rows")
   end
 
+  test "a .docx that declares its text smaller than it unpacks is refused all the same",
+       %{conn: conn, play: play} do
+    path = docx_body(String.duplicate("<w:p/>", 9_000_000))
+    File.write!(path, path |> File.read!() |> declaring_size(1_000))
+    lv = conn |> open_page(play) |> drop(path)
+
+    assert render(lv) =~ t("The text in this .docx is too large to read.")
+    refute has_element?(lv, "#text-rows")
+  end
+
+  # The size of the one entry, in the zip's central directory: 24 bytes into its record.
+  defp declaring_size(zip, size) do
+    {at, _length} = zip |> :binary.matches("PK\x01\x02") |> List.last()
+    <<before::binary-size(at + 24), _declared::32, rest::binary>> = zip
+    <<before::binary, size::little-32, rest::binary>>
+  end
+
   test "the .docx is dropped on a zone named in the page's language", %{conn: conn, play: play} do
     lv = open_page(conn, play)
     assert has_element?(lv, "#text-upload label", t("Drop or choose the .docx"))
@@ -987,6 +1174,80 @@ defmodule PlaycodeWeb.Admin.PlayTextLiveTest do
     test "is offered only for a play that names its original", %{conn: conn, play: play} do
       lv = conn |> open_page(play) |> paste("{e}Escena 1\n{p}FEBO {v}Uno.")
       refute has_element?(lv, "#text-panes button", "Original")
+    end
+  end
+
+  describe "a second text" do
+    @first "{e}Escena 1\n{p}FEBO {v}Uno.\n{v}Dos."
+    @second "{e}Escena 1\n{p}RICARDO {v}Otro."
+
+    defp with_a_bookmark(lv) do
+      render_hook(lv, "open", %{"id" => 2})
+      lv |> element("#text-bookmark") |> render_click()
+      lv |> form("#text-bookmark-note", note: "") |> render_submit()
+      lv
+    end
+
+    test "waits while the review holds work, saying what would be lost",
+         %{conn: conn, play: play} do
+      lv = conn |> open_page(play) |> paste(@first)
+      render_hook(lv, "open", %{"id" => 2})
+      lv |> element("#text-fine") |> render_click()
+      lv |> with_a_bookmark() |> paste(@second)
+
+      waiting = lv |> element("#text-waiting") |> render()
+      assert waiting =~ t("The pasted text")
+      assert waiting =~ n("1 reviewed piece", "%{count} reviewed pieces", 1)
+      assert waiting =~ n("1 bookmark", "%{count} bookmarks", 1)
+      assert has_element?(piece(lv, "Uno."))
+      refute has_element?(piece(lv, "Otro."))
+    end
+
+    test "waits for a reviewed piece alone, with no bookmark", %{conn: conn, play: play} do
+      lv = conn |> open_page(play) |> paste(@first)
+      render_hook(lv, "open", %{"id" => 2})
+      lv |> element("#text-fine") |> render_click()
+
+      paste(lv, @second)
+
+      assert has_element?(lv, "#text-waiting")
+    end
+
+    test "is dropped when the researcher keeps reviewing", %{conn: conn, play: play} do
+      lv = conn |> open_page(play) |> paste(@first) |> with_a_bookmark() |> paste(@second)
+
+      lv |> element("#text-waiting button", t("Keep reviewing")) |> render_click()
+
+      refute has_element?(lv, "#text-waiting")
+      assert has_element?(piece(lv, "Uno."))
+      assert has_element?(lv, "#row-2[data-bookmark]")
+    end
+
+    test "replaces the review when the researcher says so", %{conn: conn, play: play} do
+      lv = conn |> open_page(play) |> paste(@first) |> with_a_bookmark() |> paste(@second)
+
+      lv |> element("#text-waiting button", t("Replace the review")) |> render_click()
+
+      refute has_element?(lv, "#text-waiting")
+      assert has_element?(piece(lv, "Otro."))
+      refute has_element?(piece(lv, "Uno."))
+    end
+
+    test "from a .docx waits under the file's name", %{conn: conn, play: play} do
+      lv = conn |> open_page(play) |> paste(@first) |> with_a_bookmark()
+
+      drop(lv, docx(["{e}Escena 1", "{p}RICARDO {v}Otro."]), "revisado.docx")
+
+      assert has_element?(lv, "#text-waiting", "revisado.docx")
+      assert has_element?(piece(lv, "Uno."))
+    end
+
+    test "replaces at once a review with nothing reviewed or bookmarked",
+         %{conn: conn, play: play} do
+      lv = conn |> open_page(play) |> paste(@first) |> paste(@second)
+
+      refute has_element?(lv, "#text-waiting")
+      assert has_element?(piece(lv, "Otro."))
     end
   end
 

@@ -10,7 +10,7 @@ defmodule PlaycodeWeb.Admin.PlayDetailLiveTest do
   end
 
   # Importing a premarked Word file moved to its own page, with a preview:
-  # play_premarked_live_test.exs.
+  # play_text_live_test.exs.
 
   # The status used to be a Draft/Complete pair of pressed buttons; the overview now says who
   # sees the play, with the one button that changes it.

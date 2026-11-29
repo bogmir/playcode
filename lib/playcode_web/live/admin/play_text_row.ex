@@ -42,6 +42,10 @@ defmodule PlaycodeWeb.Admin.PlayTextRow do
   defp warning(:empty_scene), do: gettext("A scene with nothing but its heading")
   defp warning(:speaker_as_words), do: gettext("A speaker's name tagged as words")
   defp warning(:unclosed_aside), do: gettext("(( with no )): the aside is not read")
+
+  defp warning(:unpaired_aside),
+    do: gettext("(( or )) parted from its pair by a tag: the aside is not read")
+
   defp warning(:refused), do: gettext("Markup Playcode cannot store: correct it to import")
 
   defp warning(:closing_inside_act),
@@ -147,6 +151,33 @@ defmodule PlaycodeWeb.Admin.PlayTextRow do
       gettext(
         "starts a little to the right (%{count} spaces), but with the verse before it is over the measure: a whole verse?",
         count: count
+      )
+
+  defp reason({:off_measure, count, measure}),
+    do:
+      ngettext(
+        "1 syllable; the verse around it has %{measure}",
+        "%{count} syllables; the verse around it has %{measure}",
+        count,
+        measure: measure
+      )
+
+  defp reason({:split_off_measure, count, measure}),
+    do:
+      ngettext(
+        "its verse's parts make 1 syllable; the verse around it has %{measure}",
+        "its verse's parts make %{count} syllables; the verse around it has %{measure}",
+        count,
+        measure: measure
+      )
+
+  defp reason({:measure_in_prose, count, measure}),
+    do:
+      ngettext(
+        "1 syllable, near the play's verse of %{measure}, opening with a capital as the line beside it does: verse within the prose?",
+        "%{count} syllables, near the play's verse of %{measure}, opening with a capital as the line beside it does: verse within the prose?",
+        count,
+        measure: measure
       )
 
   defp reason(:fits_measure),

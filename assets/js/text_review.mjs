@@ -49,7 +49,8 @@ export const TextReview = {
   destroyed() { document.removeEventListener("keydown", this.onKey) },
   keep(kept) {
     this.kept = {...this.kept, ...kept}
-    stored(() => localStorage.setItem(this.key, JSON.stringify(this.kept)))
+    try { localStorage.setItem(this.key, JSON.stringify(this.kept)) }
+    catch (_error) { this.pushEvent("not_kept", {}) }
   },
   keydown(event) {
     const open = document.getElementById("text-editor")?.closest("[id^=row-]")?.id.slice(4)

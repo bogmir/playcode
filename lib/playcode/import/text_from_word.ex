@@ -2,7 +2,8 @@ defmodule Playcode.Import.TextFromWord do
   @moduledoc """
   The review of a play's text from Word, typed with no tags or premarked, and the premarked
   text it all comes to, as `WordParser` reads it. An unmarked file's pieces (`Piece`) are
-  what `LayoutGuesser` proposes (`propose/1`); a premarked file's are its tagged segments
+  what `LayoutGuesser` proposes and `MeasureCheck` doubts
+  (`propose/2`); a premarked file's are its tagged segments
   (`tagged/1`).
 
   A review can move the first heading, so what is front matter is worked out again after
@@ -11,7 +12,7 @@ defmodule Playcode.Import.TextFromWord do
   the aside, on its verse. Until it is imported the review lives in the browser (`KeptReview`).
   """
 
-  alias Playcode.Import.{LayoutGuesser, Piece, WordParser}
+  alias Playcode.Import.{LayoutGuesser, MeasureCheck, Piece, WordParser}
   require Piece
 
   @wrapped_prose 100
@@ -20,7 +21,7 @@ defmodule Playcode.Import.TextFromWord do
   @doc "The most text, in bytes, a review reads."
   def max_bytes, do: @max_bytes
 
-  def propose(paragraphs) do
+  def propose(paragraphs, language) do
     paragraphs
     |> LayoutGuesser.guess()
     |> Enum.with_index()
@@ -38,6 +39,8 @@ defmodule Playcode.Import.TextFromWord do
         })
       )
     end)
+    |> MeasureCheck.doubt(language)
+    |> MeasureCheck.doubt_prose(language)
     |> mark_front_matter()
   end
 
@@ -53,8 +56,9 @@ defmodule Playcode.Import.TextFromWord do
     end
   end
 
-  def read(:unmarked, paragraphs), do: propose(paragraphs)
-  def read(:premarked, paragraphs), do: tagged(paragraphs)
+  @doc "The paragraphs read as `format`; `language`, the play's, is what an unmarked text is measured in."
+  def read(:unmarked, paragraphs, language), do: propose(paragraphs, language)
+  def read(:premarked, paragraphs, _language), do: tagged(paragraphs)
 
   @doc """
   A premarked text's pieces: each segment `WordParser` reads, of its tag's kind (`source:

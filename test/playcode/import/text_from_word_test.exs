@@ -56,7 +56,8 @@ defmodule Playcode.Import.TextFromWordTest do
     %{runs: runs, indent: 0, first_line: 0, align: nil}
   end
 
-  defp propose(lines), do: lines |> Enum.map(&paragraph/1) |> TextFromWord.propose()
+  # The rules alone: the measure is play_text_live_test.exs's.
+  defp propose(lines), do: lines |> Enum.map(&paragraph/1) |> TextFromWord.propose(nil)
   defp premarked(lines), do: lines |> propose() |> premarked_lines()
   defp premarked_lines(pieces), do: pieces |> TextFromWord.premarked() |> String.split("\n")
 
@@ -265,7 +266,7 @@ defmodule Playcode.Import.TextFromWordTest do
 
     test "comes back as it was left" do
       paragraphs = Enum.map(@scene, &paragraph/1)
-      pieces = TextFromWord.propose(paragraphs)
+      pieces = TextFromWord.propose(paragraphs, "en")
       reply = Enum.find(pieces, &(&1.text == "I go."))
       reviewed = TextFromWord.review(pieces, reply.id, kind: :pr)
 
@@ -273,7 +274,8 @@ defmodule Playcode.Import.TextFromWordTest do
                KeptReview.restore(
                  :unmarked,
                  through_json(paragraphs),
-                 through_json(KeptReview.corrections(reviewed))
+                 through_json(KeptReview.corrections(reviewed)),
+                 "en"
                )
 
       assert restored == reviewed
@@ -281,7 +283,7 @@ defmodule Playcode.Import.TextFromWordTest do
 
     test "drops a correction whose piece no longer has its text" do
       paragraphs = Enum.map(@scene, &paragraph/1)
-      pieces = TextFromWord.propose(paragraphs)
+      pieces = TextFromWord.propose(paragraphs, "en")
       reply = Enum.find(pieces, &(&1.text == "I go."))
 
       kept = [
@@ -295,7 +297,7 @@ defmodule Playcode.Import.TextFromWordTest do
       ]
 
       assert {:ok, _paragraphs, ^pieces} =
-               KeptReview.restore(:unmarked, through_json(paragraphs), kept)
+               KeptReview.restore(:unmarked, through_json(paragraphs), kept, "en")
     end
 
     test "is refused when a field is not what it should be" do
@@ -318,7 +320,7 @@ defmodule Playcode.Import.TextFromWordTest do
             {List.update_at(paragraphs, 0, &%{&1 | "indent" => "0"}), []},
             {%{}, []}
           ] do
-        assert KeptReview.restore(:unmarked, paragraphs, kept) == :error
+        assert KeptReview.restore(:unmarked, paragraphs, kept, "en") == :error
       end
     end
   end
@@ -326,7 +328,7 @@ defmodule Playcode.Import.TextFromWordTest do
   describe "a premarked text" do
     alias Playcode.Import.WordParser
 
-    # What the premarked page's tests use: a line of every kind the import warns of.
+    # As in play_text_live_test.exs: a line of every kind the import warns of.
     @every_kind [
       "{e}Escena 1",
       "{p}FEBO {v}Uno.",

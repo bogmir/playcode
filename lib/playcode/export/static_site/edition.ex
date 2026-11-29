@@ -132,7 +132,8 @@ defmodule Playcode.Export.StaticSite.Edition do
         |> Enum.reject(fn {scene, _n} -> scene.loaded_elements == [] end)
 
       if Map.get(bytes, page.division.id, 0) > @split_bytes and length(scenes) >= 2 do
-        [%{page | split: true} | Enum.map(scenes, &scene_page_for(page, &1))]
+        last = List.last(scenes)
+        [%{page | split: true} | Enum.map(scenes, &scene_page_for(page, &1, &1 == last))]
       else
         [page]
       end
@@ -141,8 +142,9 @@ defmodule Playcode.Export.StaticSite.Edition do
 
   defp text_bytes(item), do: byte_size(item.element.content || "")
 
-  defp scene_page_for(page, {scene, n}) do
+  defp scene_page_for(page, {scene, n}, ends_act?) do
     %{
+      ends_act: ends_act?,
       slug: "#{page.slug}-s#{n}",
       title: "#{page.title}, #{scene_title(scene, n)}",
       division: page.division,
@@ -300,12 +302,13 @@ defmodule Playcode.Export.StaticSite.Edition do
 
   @doc """
   What a page's text prints: the division whole; a division split by scene, its own
-  elements only (its scenes have pages of their own); or one scene.
+  elements only (its scenes have pages of their own, the last of them printing the
+  division's closing formulas after it); or one scene.
   """
   def page_divisions(%{scene: nil, split: false, division: division}), do: [division]
 
   def page_divisions(%{scene: nil, split: true, division: division}),
-    do: [%{division | children: []}]
+    do: [%{division | children: [], loaded_elements: Division.parts(division).elements}]
 
   def page_divisions(%{scene: scene}), do: [scene]
 
@@ -314,8 +317,14 @@ defmodule Playcode.Export.StaticSite.Edition do
     do: page |> page_divisions() |> Note.reading_order()
 
   # A scene page prints its act's heading again, and the heading's notes with it.
-  def page_notes(%{scene: scene, division: division}),
-    do: division.notes ++ Note.reading_order(scene)
+  def page_notes(%{scene: scene, division: division} = page),
+    do: division.notes ++ Note.reading_order(scene) ++ Enum.flat_map(closing(page), & &1.notes)
+
+  @doc "The closing formulas `page` prints of its act: a split act's, on its last scene's page."
+  def closing(%{scene: %{}, ends_act: true, division: division}),
+    do: Division.parts(division).trailers
+
+  def closing(_page), do: []
 
   # Each note once, in reading order, as the search index and the Notes page read it:
   # the first page that lists it (a split act's heading note is on the act's own page,
