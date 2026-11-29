@@ -167,6 +167,15 @@ defmodule PlaycodeWeb.Admin.PlayTextRow do
         measure: measure
       )
 
+  defp reason({:measure_in_prose, count, measure}),
+    do:
+      ngettext(
+        "1 syllable, near the play's verse of %{measure}, opening with a capital as the line beside it does: verse within the prose?",
+        "%{count} syllables, near the play's verse of %{measure}, opening with a capital as the line beside it does: verse within the prose?",
+        count,
+        measure: measure
+      )
+
   defp reason(:fits_measure),
     do: gettext("with the verse before it makes the measure of one verse: does it continue it?")
 

@@ -39,6 +39,7 @@ defmodule Playcode.Import.TextFromWord do
       )
     end)
     |> MeasureCheck.doubt(language)
+    |> MeasureCheck.doubt_prose(language)
     |> mark_front_matter()
   end
 

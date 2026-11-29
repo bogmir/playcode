@@ -114,6 +114,34 @@ defmodule PlaycodeWeb.Admin.PlayTextLiveTest do
     "por hábito del alma misma os quiero."
   ]
 
+  # A couplet sung inside a prose speech typed a printed line to a paragraph, with a line in
+  # lower case before it and one opening with a capital alone, both in the verse's measure.
+  @song @scene ++
+          [
+            "BARABAS",
+            "Go, then; and bid the merchants of the town",
+            "Attend me in the market-place at noon,",
+            "Where I will pay them all that I do owe.",
+            "And tell the Turk, when he shall come ashore,",
+            "That Barabas hath gold enough to spare,",
+            "And jewels more than all his galleys bear.",
+            "Fie, what a trouble 'tis to count this trash!",
+            "MERCHANT",
+            "Why, sir, I went down to the quay this morning, before the sun was up, and",
+            "found the ships riding at anchor in the road, and the men aboard them were",
+            "singing as they unladed the bales into the lighters; and this was their song,",
+            "which I learnt by heart, for they sang it so:",
+            "Come away, come away, the wind is fair,",
+            "And all the merchants' gold is waiting there for us.",
+            "and so they sang it over and over until the sun was high and the bales were",
+            "all ashore and counted, and the customer had set his seal upon every one.",
+            "Then I came hither to your worship's house,",
+            "and found the door shut, and knocked, and none came, and so I waited. I go.",
+            "BARABAS",
+            "Go, and be gone; and tell them what I said,",
+            "That Barabas will have his money paid."
+          ]
+
   setup %{conn: conn} do
     %{
       conn: log_in_user(conn, user_fixture(role: :researcher)),
@@ -615,6 +643,30 @@ defmodule PlaycodeWeb.Admin.PlayTextLiveTest do
       refute piece(lv, "Una mujer.") |> render() =~ t("Doubt:")
       refute piece(lv, "tomando ya la fe por presupuesto.") |> render() =~ t("Doubt:")
       refute piece(lv, "Hipogrifo violento,") |> render() =~ t("Doubt:")
+    end
+
+    test "lines of prose opening with a capital and holding the verse's measure are doubted",
+         %{conn: conn} do
+      play = play_fixture(%{"language" => "en"})
+      lv = conn |> open_page(play) |> drop_lines(@song) |> every_line()
+
+      piece(lv, "Come away, come away, the wind is fair,") |> render_click()
+
+      assert has_element?(
+               lv,
+               "#text-editor",
+               n(
+                 "1 syllable, near the play's verse of %{measure}, opening with a capital as the line beside it does: verse within the prose?",
+                 "%{count} syllables, near the play's verse of %{measure}, opening with a capital as the line beside it does: verse within the prose?",
+                 10,
+                 measure: 10
+               )
+             )
+
+      assert piece(lv, "And all the merchants' gold") |> render() =~ t("Doubt:")
+      refute piece(lv, "which I learnt by heart") |> render() =~ t("Doubt:")
+      refute piece(lv, "Then I came hither") |> render() =~ t("Doubt:")
+      refute piece(lv, "Why, sir, I went down") |> render() =~ t("Doubt:")
     end
 
     test "the measure's doubts come back with a kept review and after reading it as premarked",
