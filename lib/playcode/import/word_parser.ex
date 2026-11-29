@@ -116,12 +116,8 @@ defmodule Playcode.Import.WordParser do
   defp tag_to_atom("a"), do: :act
   defp tag_to_atom("text"), do: :text
 
-  # Parses a list of paragraph strings into a structured representation
-  # of acts, scenes, and elements (without DB interaction).
-  #
-  # Returns `{:ok, %{acts: [...], warnings: [...]}}` or `{:error, reason}`.
   defp parse_content(paragraphs) do
-    {lines, closings, continued} = paragraphs |> Enum.map(&segments/1) |> mend()
+    {lines, closings, aside_resumes} = paragraphs |> Enum.map(&segments/1) |> mend()
     parsed_lines = Enum.with_index(lines)
 
     {front_lines, content_lines} = split_front_matter(parsed_lines)
@@ -130,7 +126,7 @@ defmodule Playcode.Import.WordParser do
       current_speech: nil,
       line: nil,
       closings: closings,
-      continued: continued,
+      aside_resumes: aside_resumes,
       dropped: []
     }
 
@@ -191,8 +187,8 @@ defmodule Playcode.Import.WordParser do
 
     lines = Enum.map(lines, &as_speaker(&1, speakers))
     closings = closing_lines(lines)
-    {lines, continued} = lines |> join_prose(closings, speakers) |> carry_asides()
-    {lines, closings, continued}
+    {lines, aside_resumes} = lines |> join_prose(closings, speakers) |> carry_asides()
+    {lines, closings, aside_resumes}
   end
 
   # Closing words ("FIN", "{e}THE END") are their act's trailer when nothing of the act
@@ -319,22 +315,21 @@ defmodule Playcode.Import.WordParser do
     end
   end
 
-  # `continued`: the lines whose first spoken words go on with the aside a break cut.
   defp carry_asides(lines), do: carry_asides(Enum.with_index(lines), false, [], MapSet.new())
 
-  defp carry_asides([], _open?, done, continued), do: {Enum.reverse(done), continued}
+  defp carry_asides([], _open?, done, aside_resumes), do: {Enum.reverse(done), aside_resumes}
 
-  defp carry_asides([{segments, line} | rest], open?, done, continued) do
-    {segments, open?, continued} =
+  defp carry_asides([{segments, line} | rest], open?, done, aside_resumes) do
+    {segments, open?, aside_resumes} =
       cond do
         open? and Enum.any?(segments, &spoken?/1) ->
-          {reopen_aside(segments), false, MapSet.put(continued, line)}
+          {reopen_aside(segments), false, MapSet.put(aside_resumes, line)}
 
         open? and String.contains?(segments_to_text(segments), "))") ->
-          {close_stray(segments), false, continued}
+          {close_stray(segments), false, aside_resumes}
 
         true ->
-          {segments, open?, continued}
+          {segments, open?, aside_resumes}
       end
 
     last_spoken = segments |> Enum.reverse() |> Enum.find_index(&spoken?/1)
@@ -344,9 +339,9 @@ defmodule Playcode.Import.WordParser do
       closed =
         List.update_at(segments, -1 - last_spoken, fn {tag, text} -> {tag, text <> "))"} end)
 
-      carry_asides(rest, true, [closed | done], continued)
+      carry_asides(rest, true, [closed | done], aside_resumes)
     else
-      carry_asides(rest, open?, [segments | done], continued)
+      carry_asides(rest, open?, [segments | done], aside_resumes)
     end
   end
 
@@ -447,8 +442,6 @@ defmodule Playcode.Import.WordParser do
 
   defp detect_act_heading(_segments), do: :not_act
 
-  # An act's heading: {a}, an untagged "JORNADA I", or {e} naming a prologue, an epilogue
-  # or an induction, which hold no scenes.
   defp act_heading(segments) do
     scene = get_tag_text(segments, :scene)
 
@@ -663,7 +656,7 @@ defmodule Playcode.Import.WordParser do
     |> Enum.reduce([], &join_pieces_split_by_stage/2)
     |> Enum.reverse()
     |> say_aside(segments)
-    |> continue_aside(state.line in state.continued)
+    |> continue_aside(state.line in state.aside_resumes)
   end
 
   defp say_aside(children, segments) do

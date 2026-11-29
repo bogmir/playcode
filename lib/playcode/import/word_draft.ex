@@ -2,7 +2,7 @@ defmodule Playcode.Import.WordDraft do
   @moduledoc """
   The rows a premarked text becomes, built in memory from `WordParser`'s acts: the
   divisions, elements, characters and front matter the Word import inserts as they are
-  here, ids included, and the premarked page prints before anything is stored. The
+  here, ids included, and Text from Word prints before anything is stored. The
   numbers are the play's rule's (`Numbering.expected/3`), as the import's recount gives
   them; `lines` maps each row's id to the paragraph it came from.
 
