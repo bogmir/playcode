@@ -84,6 +84,7 @@ export const TextReview = {
     this.onKey = (event) => this.keydown(event)
     document.addEventListener("keydown", this.onKey)
   },
+  reconnected() { if (this.kept) this.pushEvent("restore", this.kept) },
   destroyed() { document.removeEventListener("keydown", this.onKey) },
   keep(kept) {
     this.kept = {...this.kept, ...kept}
