@@ -3,13 +3,63 @@ defmodule Playcode.Import.Docx do
   A .docx's text, `word/document.xml`, unpacked up to the size a play can have (the largest
   in the corpus is 4 MB) and refused past it: a small, highly compressed file could
   otherwise unpack into gigabytes. The size is counted while unpacking, since the one the
-  file declares is the file's own word.
+  file declares is the file's own word. And a .docx written from lines of text.
   """
 
   @document ~c"word/document.xml"
   @max_bytes 50_000_000
   @stored 0
   @deflated 8
+
+  @word "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+
+  @doc "The fewest parts Word opens: one paragraph a line, with no styles."
+  def from_lines(lines) do
+    paragraphs =
+      for line <- lines,
+          do: {:"w:p", nil, [{:"w:r", nil, [{:"w:t", %{"xml:space" => "preserve"}, line}]}]}
+
+    parts = [
+      {~c"[Content_Types].xml",
+       xml(
+         {:Types, %{xmlns: "http://schemas.openxmlformats.org/package/2006/content-types"},
+          [
+            {:Default,
+             %{
+               Extension: "rels",
+               ContentType: "application/vnd.openxmlformats-package.relationships+xml"
+             }, nil},
+            {:Default, %{Extension: "xml", ContentType: "application/xml"}, nil},
+            {:Override,
+             %{
+               PartName: "/word/document.xml",
+               ContentType:
+                 "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"
+             }, nil}
+          ]}
+       )},
+      {~c"_rels/.rels",
+       xml(
+         {:Relationships,
+          %{xmlns: "http://schemas.openxmlformats.org/package/2006/relationships"},
+          [
+            {:Relationship,
+             %{
+               Id: "rId1",
+               Type:
+                 "http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument",
+               Target: "word/document.xml"
+             }, nil}
+          ]}
+       )},
+      {@document, xml({:"w:document", %{"xmlns:w": @word}, [{:"w:body", nil, paragraphs}]})}
+    ]
+
+    {:ok, {_name, zip}} = :zip.create(~c"text.docx", parts, [:memory])
+    zip
+  end
+
+  defp xml(element), do: XmlBuilder.document(element) |> XmlBuilder.generate(format: :none)
 
   def document_xml(path) do
     with {:ok, entries} <- :zip.list_dir(String.to_charlist(path)),

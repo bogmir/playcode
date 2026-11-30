@@ -2,7 +2,7 @@
 // `node --test`.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { TextReview, keyAction, scrollUntilStill, takeOldReview, toTop } from '../../assets/js/text_review.mjs';
+import { TextReview, keyAction, saveFile, scrollUntilStill, takeOldReview, toTop } from '../../assets/js/text_review.mjs';
 
 const elements = {
   body: { tagName: 'BODY' },
@@ -130,6 +130,18 @@ test('a page with no review kept asks for nothing when it reconnects', () => {
   hook.reconnected();
 
   assert.deepEqual(hook.pushed, []);
+});
+
+test('a file the page sends is saved under its name', () => {
+  const clicked = [];
+  const doc = { createElement: (tag) => ({ tag, click() { clicked.push(this); } }) };
+
+  saveFile({ name: 'EMOTHE0001 premarked.docx', data: 'UEsDBA==' }, doc);
+
+  assert.equal(clicked.length, 1);
+  assert.equal(clicked[0].tag, 'a');
+  assert.equal(clicked[0].download, 'EMOTHE0001 premarked.docx');
+  assert.equal(clicked[0].href, 'data:application/vnd.openxmlformats-officedocument.wordprocessingml.document;base64,UEsDBA==');
 });
 
 function movingLine(tops) {

@@ -66,6 +66,13 @@ export function takeOldReview(storage, play) {
   return null
 }
 
+export function saveFile({name, data}, doc = document) {
+  const link = doc.createElement("a")
+  link.href = `data:application/vnd.openxmlformats-officedocument.wordprocessingml.document;base64,${data}`
+  link.download = name
+  link.click()
+}
+
 export const TextReview = {
   mounted() {
     const play = this.el.dataset.play
@@ -77,6 +84,7 @@ export const TextReview = {
     else if (old?.paste) this.pushEvent("paste", {text: old.paste})
     this.handleEvent("text:keep", (kept) => this.keep(kept))
     this.handleEvent("text:clear", () => stored(() => localStorage.removeItem(this.key)))
+    this.handleEvent("text:download", (file) => saveFile(file))
     this.el.addEventListener("click", (event) => {
       const row = document.getElementById(event.target.closest("[data-goto]")?.dataset.goto)
       if (row) scrollUntilStill(row, requestAnimationFrame, 20, toTop)

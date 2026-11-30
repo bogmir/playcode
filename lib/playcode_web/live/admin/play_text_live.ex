@@ -15,6 +15,7 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
   alias Playcode.Export.StaticSite.Edition
 
   alias Playcode.Import.{
+    Docx,
     KeptReview,
     OriginalRows,
     Piece,
@@ -240,6 +241,17 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
       nil -> {:noreply, socket}
       id -> {:noreply, open_line(socket, id)}
     end
+  end
+
+  defp event("download", _params, socket) do
+    %{play: play, pieces: pieces} = socket.assigns
+    docx = pieces |> TextFromWord.premarked() |> String.split("\n") |> Docx.from_lines()
+
+    {:noreply,
+     push_event(socket, "text:download", %{
+       name: "#{play.code} premarked.docx",
+       data: Base.encode64(docx)
+     })}
   end
 
   defp event("bookmark", %{"id" => id}, socket) do
@@ -778,14 +790,26 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
               </button>
             </p>
           </div>
-          <p :if={@paragraphs} id="text-format">
-            <%= if @format == :premarked do %>
-              {gettext("Premarked: every line as you tagged it.")}
-              <span class="text-base-content/70">{ngettext("1 tag", "%{count} tags", @tags)}</span>
-            <% else %>
-              {gettext("No tags: Playcode tagged it with its rules.")}
-            <% end %>
-          </p>
+          <div :if={@paragraphs} class="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <p id="text-format">
+              <%= if @format == :premarked do %>
+                {gettext("Premarked: every line as you tagged it.")}
+                <span class="text-base-content/70">{ngettext("1 tag", "%{count} tags", @tags)}</span>
+              <% else %>
+                {gettext("No tags: Playcode tagged it with its rules.")}
+              <% end %>
+            </p>
+            <button
+              id="text-download"
+              type="button"
+              phx-click="download"
+              class="btn btn-xs"
+              disabled={@pieces == []}
+            >
+              <.icon name="hero-arrow-down-tray" class="size-4" />
+              {gettext("Download premarked .docx")}
+            </button>
+          </div>
         </section>
 
         <section
