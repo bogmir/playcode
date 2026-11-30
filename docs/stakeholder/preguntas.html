@@ -291,7 +291,7 @@
     <p class="lede">New questions are added at the end of the list. A question keeps its number, so an answer to question 5 is always an answer to question 5.</p>
     <p class="lede">Some questions turned out to be ours to settle, from the files and the code. They are marked “Decided by Playcode”; if you disagree, “Change this answer” brings the question back.</p>
     <p class="lede">The questions still open come first. The answered ones, with their answers, are in the archive at the end of the page.</p>
-    <p class="meta">Prepared by Bogdan. Last updated 23 November 2026. 73 questions, 52 of them answered (eighteen decided by Playcode), lists of the credits, split verses, spaces and numbers corrected, a list of kinds to correct, and a short list of FileMaker tables we still need.</p>
+    <p class="meta">Prepared by Bogdan. Last updated 30 November 2026. 75 questions, 53 of them answered (eighteen decided by Playcode), lists of the credits, split verses, spaces and numbers corrected, a list of kinds to correct, and a short list of FileMaker tables we still need.</p>
   </header>
 
   <nav aria-label="Topics">
@@ -309,11 +309,12 @@
       <li><a href="#t-speakers">Who counts as a character in the statistics</a><span class="nums">68</span></li>
       <li><a href="#t-numbering">Plays numbered by hand</a><span class="nums">69</span></li>
       <li><a href="#t-gender">Characters’ gender and RoleCall</a><span class="nums">70–72</span></li>
+      <li><a href="#t-stanzas">A stanza’s first verse</a><span class="nums">75</span></li>
       <li><a href="#t-spaces-fixed">Spaces corrected</a><span class="nums">—</span></li>
       <li><a href="#t-files-fixed">Files corrected</a><span class="nums">—</span></li>
       <li><a href="#t-correct">Kinds to correct</a><span class="nums">—</span></li>
       <li><a href="#t-requests">FileMaker tables we still need</a><span class="nums">—</span></li>
-      <li><a href="#archive">Archive: the answered questions</a><span class="nums">52</span></li>
+      <li><a href="#archive">Archive: the answered questions</a><span class="nums">53</span></li>
     </ul>
   </nav>
 
@@ -932,6 +933,33 @@
     </div>
   </section>
 
+  <section id="t-stanzas" aria-labelledby="h-stanzas">
+    <h2 id="h-stanzas">A stanza’s first verse</h2>
+    <p>From a review of a premarked French play on 29 November: a stanza marked with <code>{M}</code> in the Word file shows nowhere as a stanza, where a printed edition would indent its first verse.</p>
+
+    <div class="q" id="q75" data-q="q75" data-n="75">
+      <span class="q-num" aria-hidden="true">75</span>
+      <div class="q-body">
+        <h3>Should the first verse of every stanza be indented?</h3>
+        <p class="why">The files indent a verse only where they say so, with <code>&lt;l rend="indent"&gt;</code>: 15,785 verses in 62 of the 385 files, nearly all of them the first verse of a redondilla, a quintilla, a décima or another stanza. emothe.uv.es indented exactly those (the 621 indented verses of <i>El vergonzoso en palacio</i>, EMOTHE0622, are its file’s 621), and Playcode indents them too, on the play page, in the PDF and the EPUB and on the public site. The other 323 files mark no indent, so on the site their stanzas are parted by a small gap only. The stanza element itself, <code>&lt;lg&gt;</code>, cannot be the sign: in the files it also holds each speech’s verses (113,431 of the 160,310 are free verse cut where the speaker changes), so indenting the first verse of each would indent nearly every speech. In a Word text, <code>{M}</code> marks a verse that opens a stanza, in FileMaker’s premarking.</p>
+        <fieldset>
+          <legend>Answer</legend>
+          <div class="options">
+            <label for="q75-o1"><input type="radio" id="q75-o1" name="q75-choice" value="Indent the verse a Word text marks with {M}, as the 62 files do">Indent the verse a Word text marks with <code>{M}</code>, as the 62 files do</label>
+            <label for="q75-o2"><input type="radio" id="q75-o2" name="q75-choice" value="That, and the first verse of every stanza in the other 323 files (not free verse)">That, and the first verse of every stanza in the other 323 files (not free verse)</label>
+            <label for="q75-o3"><input type="radio" id="q75-o3" name="q75-choice" value="No indent: a gap between stanzas is enough">No indent: a gap between stanzas is enough</label>
+            <label for="q75-o4"><input type="radio" id="q75-o4" name="q75-choice" value="Not sure">Not sure</label>
+          </div>
+        </fieldset>
+        <div>
+          <label class="label" for="q75-text">Notes</label>
+          <textarea id="q75-text"></textarea>
+        </div>
+        <p class="status" aria-live="polite"></p>
+      </div>
+    </div>
+  </section>
+
   <section id="t-spaces-fixed" aria-labelledby="h-spaces-fixed">
     <h2 id="h-spaces-fixed">Spaces corrected</h2>
     <p>Not questions: 41 places in 14 files glue a word to an italic, with no space between them, so readers saw “Dominesimplón” in <i>Fray Bacon y Fray Bungay</i>. Playcode has added the space in its copies of the files and the plays it holds, on 25 October. For your own copies, each place as your file has it, to search for; the space goes where the italic meets the word:</p>
@@ -994,7 +1022,7 @@
   </section>
 
   <details class="archive" id="archive">
-    <summary><span class="when-closed">Show the archive: 52 answered questions</span><span class="when-open">Hide the archive</span></summary>
+    <summary><span class="when-closed">Show the archive: 53 answered questions</span><span class="when-open">Hide the archive</span></summary>
     <div class="archive-body">
       <p class="note">The questions answered, or decided by Playcode, each with its answer, under its topic. “Change this answer” still brings a question back.</p>
     <section id="t-variants" aria-labelledby="h-variants">
