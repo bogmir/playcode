@@ -8,7 +8,7 @@ defmodule PlaycodeWeb.Admin.PlayTextLiveTest do
 
   import Phoenix.LiveViewTest
   import Playcode.TestFixtures
-  import Playcode.ImportHelpers, only: [docx: 1, docx_body: 1]
+  import Playcode.ImportHelpers, only: [docx: 1, docx_body: 1, write_tmp!: 2]
 
   alias Playcode.{ActivityLog, Catalogue, PlayContent}
 
@@ -738,6 +738,28 @@ defmodule PlaycodeWeb.Admin.PlayTextLiveTest do
         paragraphs: [_ | _],
         corrections: []
       })
+    end
+
+    test "downloads as a premarked .docx, with the review in it, that reads back the same",
+         %{conn: conn, play: play} do
+      lv = conn |> open_page(play)
+      refute has_element?(lv, "#text-download")
+
+      drop_lines(lv, @scene)
+      piece(lv, "I go.") |> render_click()
+      choose(lv, t("prose"))
+      lv |> element("#text-download") |> render_click()
+
+      assert_push_event(lv, "text:download", %{name: name, data: data})
+      assert name == "#{play.code} premarked.docx"
+
+      back = conn |> open_page(play) |> drop(write_tmp!(Base.decode64!(data), ".docx"))
+      assert has_element?(back, "#text-format", t("Premarked: every line as you tagged it."))
+      assert tag_of(back, "I go.") == "PR"
+
+      # A doubt ("?TI") is the rules' and stays behind: the file says only the tag.
+      for line <- @scene,
+          do: assert(tag_of(back, line) == String.trim_leading(tag_of(lv, line), "?"), line)
     end
 
     test "a verse the rules are sure of is doubted when it is far off the measure around it",
