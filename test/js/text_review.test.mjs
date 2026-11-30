@@ -113,6 +113,25 @@ test('a review the browser keeps says nothing', () => {
   assert.equal(store['playcode.text.p1'], '{"corrections":[]}');
 });
 
+// A reconnect (a deploy, a dropped network) joins a new server process, which starts with
+// no review, and LiveView calls the hook's reconnected(), not mounted(), again.
+test('a review kept is given back to the page when it reconnects', () => {
+  const hook = hookOver({});
+  hook.kept = { format: 'premarked', paragraphs: [], corrections: [] };
+
+  hook.reconnected();
+
+  assert.deepEqual(hook.pushed, ['restore']);
+});
+
+test('a page with no review kept asks for nothing when it reconnects', () => {
+  const hook = hookOver({});
+
+  hook.reconnected();
+
+  assert.deepEqual(hook.pushed, []);
+});
+
 function movingLine(tops) {
   let calls = 0;
   const line = {
