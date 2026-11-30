@@ -51,6 +51,8 @@ defmodule PlaycodeWeb do
     quote do
       use Phoenix.LiveView
 
+      on_mount PlaycodeWeb.ReloadAfterDeploy
+
       unquote(html_helpers())
     end
   end
