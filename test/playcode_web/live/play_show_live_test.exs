@@ -112,7 +112,7 @@ defmodule PlaycodeWeb.PlayShowLiveTest do
       import_tei!(
         tei(
           body: """
-          <div1 type="acto" n="1"><stage>(Vase.)</stage><stage>Sale Ana.</stage>
+          <div1 type="acto" n="1"><stage>(Vase.)</stage><stage>Sale Ana.</stage><stage>[Sale Blas.]</stage>
           <sp><speaker>REY</speaker><l n="1">Verso de prueba</l></sp></div1>
           """
         )
@@ -122,7 +122,7 @@ defmodule PlaycodeWeb.PlayShowLiveTest do
 
     {:ok, _view, html} = live(conn, ~p"/plays/#{play.code}")
 
-    assert ["(Vase.)", "(Sale Ana.)"] ==
+    assert ["(Vase.)", "(Sale Ana.)", "[Sale Blas.]"] ==
              html
              |> LazyHTML.from_fragment()
              |> LazyHTML.query(".stage-direction")

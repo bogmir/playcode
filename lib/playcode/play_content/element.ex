@@ -140,12 +140,15 @@ defmodule Playcode.PlayContent.Element do
 
   @doc """
   True when an output that sets stage directions in parentheses must add them: a quarter
-  of the corpus's stage directions bring their own, "(Vase.)", and printed in another
-  pair they read "((Vase.))".
+  of the corpus's stage directions bring their own, "(Vase.)", and a tenth an editor's
+  brackets, "[Exit.]"; printed in another pair they read "((Vase.))" or "([Exit.])".
   """
   def needs_parentheses?(%{content: content}),
     do:
-      not (content |> InlineMarkup.plain() |> String.trim() |> String.match?(~r/\A\(.*\)\.?\z/s))
+      not (content
+           |> InlineMarkup.plain()
+           |> String.trim()
+           |> String.match?(~r/\A(\(.*\)|\[.*\])\.?\z/s))
 
   @doc """
   A speech's stage direction printed on its speaker's line, and the children printed after
