@@ -309,7 +309,7 @@ defmodule PlaycodeWeb.ExportControllerTest do
       import_tei!(
         tei(
           body: """
-          <div1 type="acto" n="1"><stage>(Vase.)</stage><stage>Sale Ana.</stage>
+          <div1 type="acto" n="1"><stage>(Vase.)</stage><stage>Sale Ana.</stage><stage>[Sale Blas.]</stage>
           <sp><speaker>REY</speaker><l n="1">Verso de prueba</l></sp></div1>
           """
         )
@@ -322,6 +322,7 @@ defmodule PlaycodeWeb.ExportControllerTest do
     for {body, where} <- [{html, "HTML"}, {epub_text(files), "EPUB"}] do
       assert body =~ ~s{<div class="stage-direction">(Vase.)</div>}, where
       assert body =~ ~s{<div class="stage-direction">(Sale Ana.)</div>}, where
+      assert body =~ ~s{<div class="stage-direction">[Sale Blas.]</div>}, where
     end
   end
 
