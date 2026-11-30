@@ -306,6 +306,16 @@ defmodule PlaycodeWeb.Admin.PlayTextLiveTest do
       refute has_element?(lv, "#text-rows [data-warning]")
     end
 
+    test "a second click on the open line closes it", %{conn: conn, play: play} do
+      lv = conn |> open_page(play) |> paste("{e}Escena 1\n{p}FEBO {v}But who comes here?")
+
+      piece(lv, "But who comes here?") |> render_click()
+      assert has_element?(lv, "#text-editor")
+
+      piece(lv, "But who comes here?") |> render_click()
+      refute has_element?(lv, "#text-editor")
+    end
+
     test "italics show as words, not as their markers", %{conn: conn, play: play} do
       lv =
         conn
