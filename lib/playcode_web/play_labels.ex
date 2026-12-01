@@ -189,11 +189,15 @@ defmodule PlaycodeWeb.PlayLabels do
   with no form, one without a text.
   """
   def form_line(%Play{} = play) do
-    case {Play.form(play), play.verse_count} do
-      {nil, _} -> nil
-      {form, _} when form in ["prose", "occasional_verse"] -> form_label(form)
-      {form, n} when is_integer(n) and n > 0 -> "#{form_label(form)} · #{n} #{gettext("verses")}"
-      {form, _} -> form_label(form)
+    case {Play.form(play), Play.measures(play), play.verse_count} do
+      {nil, _, _} ->
+        nil
+
+      {form, [:verses | _], n} when is_integer(n) and n > 0 ->
+        "#{form_label(form)} · #{n} #{gettext("verses")}"
+
+      {form, _, _} ->
+        form_label(form)
     end
   end
 
