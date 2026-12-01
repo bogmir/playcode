@@ -285,6 +285,10 @@ defmodule PlaycodeWeb.Admin.PlayFormLiveTest do
            ]
 
     assert xml_texts(xml, "pubPlace", within: "publicationStmt") == ["Valencia"]
+
+    assert xml_texts(xml, "p", within: "availability") == [
+             ~s(La Biblioteca Digital EMOTHE: The Classics of Early Modern European Theatre pertenece al proyecto EMOTHE del grupo de investigación ARTELOPE y ofrece en la web textos completos en acceso abierto, según la licencia que se indique. Se ruega citar la procedencia: "Oleza, Joan et al. EMOTHE: The Classics of Early Modern European Theatre. Valencia: ARTELOPE/EMOTHE Universitat de València, 2010-. https://emothe.uv.es/biblioteca/")
+           ]
   end
 
   # The header texts fill a new play's form once; a researcher who empties one means it.
