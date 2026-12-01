@@ -238,7 +238,7 @@ defmodule PlaycodeWeb.Admin.PlayTextRow do
     <button
       type="button"
       id={"piece-#{@piece.id}"}
-      phx-click="open"
+      phx-click={if @open, do: "close", else: "open"}
       phx-value-id={@piece.id}
       data-line={@piece.line}
       data-doubt={@doubt}
