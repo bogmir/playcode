@@ -297,6 +297,6 @@ built, so it uses the new names.
 
 <important if="you are finishing a project, or editing CLAUDE.md or a file in docs/">
 
-Finishing a project moves its item from `docs/backlog.md` to `docs/history.md`. This file changes
+Finishing a project moves its item from `docs/backlog.md` to `docs/history.md`, with its `PC-n` key. This file changes
 only when a rule, an invariant or a command changes.
 </important>
