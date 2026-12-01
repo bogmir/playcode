@@ -613,7 +613,7 @@ defmodule Playcode.Import.WordParserTest do
                &match?({%{"type" => "nota_edicion_digital"}, _}, &1)
              )
 
-    assert text =~ "Front matter"
+    refute text =~ "Front matter"
     assert text =~ "BARTHOLOMEW FAIR"
     assert text =~ "Ben Jonson"
     assert text =~ "THE PROLOGUE TO THE KING"
@@ -675,7 +675,8 @@ defmodule Playcode.Import.WordParserTest do
           type != "elenco",
           do: text
 
-    assert Enum.sort(paratexts) == ["Al lector", "Front matter Nueva portada"]
+    # The front matter has no heading of its own: it once had "Front matter", in English, on every page.
+    assert Enum.sort(paratexts) == ["Al lector", "Nueva portada"]
   end
 
   test "statistics count each character's speeches" do
