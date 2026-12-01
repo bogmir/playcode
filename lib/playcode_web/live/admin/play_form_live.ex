@@ -52,6 +52,8 @@ defmodule PlaycodeWeb.Admin.PlayFormLive do
     "funder" => @funder,
     "publisher" => "ARTELOPE/EMOTHE Universitat de València",
     "authority" => "Universitat de València - Estudi General. http://www.uv.es",
+    "availability_note" =>
+      "La Biblioteca Digital EMOTHE: The Classics of Early Modern European Theatre pertenece al proyecto EMOTHE del grupo de investigación ARTELOPE y ofrece en la web textos completos en acceso abierto, según la licencia que se indique. Se ruega citar la procedencia: \"Oleza, Joan et al. EMOTHE: The Classics of Early Modern European Theatre. Valencia: ARTELOPE/EMOTHE Universitat de València, 2010-. https://emothe.uv.es/biblioteca/\"",
     "pub_place" => "Valencia"
   }
 
