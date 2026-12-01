@@ -32,6 +32,35 @@ defmodule PlaycodeWeb.PlayLabels do
     [{"", nil} | Enum.map(Play.historical_times(), &{historical_time_label(&1), &1})]
   end
 
+  def source_language_label("eng"), do: "eng · " <> gettext("English")
+  def source_language_label("fra"), do: "fra · " <> gettext("French")
+  def source_language_label("spa"), do: "spa · " <> gettext("Spanish")
+  def source_language_label("ita"), do: "ita · " <> gettext("Italian")
+  def source_language_label("por"), do: "por · " <> gettext("Portuguese")
+  def source_language_label("nld"), do: "nld · " <> gettext("Dutch")
+  def source_language_label("deu"), do: "deu · " <> gettext("German")
+  def source_language_label(language), do: language
+
+  @doc """
+  A source's roles and languages as its form offers them. A value from before the lists
+  stays on offer, so saving the source does not drop it.
+  """
+  def editor_role_options(current),
+    do:
+      options(
+        ~w(textual_editor critical_editor general_editor translator adapter),
+        current,
+        &editor_role_label/1
+      )
+
+  def source_language_options(current),
+    do: options(~w(eng fra spa ita por nld deu), current, &source_language_label/1)
+
+  defp options(values, current, label) do
+    values = if current in [nil, "" | values], do: values, else: values ++ [current]
+    [{"", nil} | Enum.map(values, &{label.(&1), &1})]
+  end
+
   @doc "A numbering rule's types (`Play.numbering_types/0`) as the play form offers them."
   def numbering_type_options do
     [
@@ -251,6 +280,9 @@ defmodule PlaycodeWeb.PlayLabels do
   def editor_role_label("editor"), do: gettext("Editor")
   def editor_role_label("digital_editor"), do: gettext("Digital editor")
   def editor_role_label("reviewer"), do: gettext("Reviewer")
+  def editor_role_label("textual_editor"), do: gettext("Textual editor")
+  def editor_role_label("general_editor"), do: gettext("General editor")
+  def editor_role_label("adapter"), do: gettext("Adapter")
   def editor_role_label(role), do: role
 
   @doc "The part of the work a `play_editors.role` did, which says nothing of who did it."

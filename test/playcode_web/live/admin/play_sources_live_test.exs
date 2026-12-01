@@ -47,6 +47,75 @@ defmodule PlaycodeWeb.Admin.PlaySourcesLiveTest do
     assert bibl(play, "title") == []
   end
 
+  # Typed by hand, each researcher wrote the role and language their own way.
+  test "the editor's role and the language are picked from lists, and the file names them",
+       %{conn: conn, play: play} do
+    {:ok, lv, _html} = live(conn, ~p"/admin/plays/#{play.id}/sources")
+    lv |> element("button", t("Add source")) |> render_click()
+    assert has_element?(lv, "#source-form option", t("Critical edition editor"))
+    assert has_element?(lv, "#source-form option", t("Dutch"))
+
+    lv
+    |> form("#source-form",
+      play_source: %{
+        "title" => "Le Cid",
+        "editor" => "Fievre, Paul",
+        "editor_role" => "textual_editor",
+        "language" => "fra"
+      }
+    )
+    |> render_submit()
+
+    xml = export_tei(play)
+
+    assert xml_elements(xml, "editor", within: "bibl") == [
+             {%{"role" => "textual_editor"}, "Fievre, Paul"}
+           ]
+
+    assert bibl(play, "lang") == ["fra"]
+
+    [source] = Playcode.Catalogue.list_play_sources(play.id)
+    assert has_element?(lv, "#source-#{source.id}", t("Textual editor"))
+    assert has_element?(lv, "#source-#{source.id}", t("French"))
+  end
+
+  # The corpus files say role="traductor" and <lang>Español</lang>.
+  test "a file's role and language words arrive as the lists' codes", %{conn: conn} do
+    play =
+      import_tei!(
+        tei(
+          source_desc: """
+          <bibl><title>Hamlet</title><editor role="traductor">Moratín, Leandro</editor>
+            <lang>Español</lang></bibl>
+          """
+        )
+      )
+
+    xml = export_tei(play)
+
+    assert xml_elements(xml, "editor", within: "bibl") == [
+             {%{"role" => "translator"}, "Moratín, Leandro"}
+           ]
+
+    assert bibl(play, "lang") == ["spa"]
+
+    {:ok, lv, _html} = live(conn, ~p"/admin/plays/#{play.id}/sources")
+    assert has_element?(lv, "[id^=source-]", t("Translator"))
+  end
+
+  # Italics are written <<…>>, as in FileMaker and every other text of a play.
+  test "a reference shows its marked title in italics", %{conn: conn, play: play} do
+    {:ok, source} =
+      Playcode.Catalogue.create_play_source(%{
+        "play_id" => play.id,
+        "note" => "Corneille, Pierre. <<Le Cid>>. Paris, 1637."
+      })
+
+    {:ok, lv, _html} = live(conn, ~p"/admin/plays/#{play.id}/sources")
+    assert has_element?(lv, "#source-#{source.id} em", "Le Cid")
+    refute render(lv) =~ "&lt;&lt;Le Cid"
+  end
+
   # As for editors: an id from the browser that is not this play's source changes
   # nothing, crashes nothing, and says so.
   test "a source that is not this play's is neither edited nor deleted",

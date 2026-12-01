@@ -95,13 +95,15 @@ defmodule Playcode.TeiRoundtripTest do
     {"publication date", "date", "publicationStmt", %{}, "2023"},
     {"source title", "title", "bibl", %{}, "La tragedia del rey Ricardo III"},
     {"source author", "author", "bibl", %{}, "Shakespeare, William"},
-    {"source editor and role", "editor", "bibl", %{"role" => "traductor"}, "Sanderson, John D."},
+    # The file's "traductor" and "Español" come back as the sources tab's codes since its
+    # role and language became lists (2026-12-02).
+    {"source editor and role", "editor", "bibl", %{"role" => "translator"}, "Sanderson, John D."},
     {"source's CANON 60 editor", "editor", "bibl", %{"role" => "canon60"},
      "Fernández Mosquera, Santiago"},
     {"source publisher", "publisher", "bibl", %{}, "Miguel Seguí"},
     {"source place", "pubPlace", "bibl", %{}, "Barcelona"},
     {"source date", "date", "bibl", %{}, "1908"},
-    {"source language", "lang", "bibl", %{}, "Español"},
+    {"source language", "lang", "bibl", %{}, "spa"},
     {"source note", "note", "bibl", %{}, "Notas de la fuente."}
   ]
 
