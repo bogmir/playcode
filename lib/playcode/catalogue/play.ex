@@ -192,6 +192,19 @@ defmodule Playcode.Catalogue.Play do
   def form(%__MODULE__{auto_form: auto_form}), do: auto_form
 
   @doc """
+  What the play's text is counted in, by its `form/1`, the main measure first: speeches in
+  prose, verses in verse, both where there is some of each.
+  """
+  def measures(play) do
+    case form(play) do
+      "prose" -> [:speeches]
+      "occasional_verse" -> [:speeches, :verses]
+      "mixed" -> [:verses, :speeches]
+      _verse_or_none -> [:verses]
+    end
+  end
+
+  @doc """
   Whether the play has a text: at least one verse line or line of prose, as the last
   import or content edit found.
   """

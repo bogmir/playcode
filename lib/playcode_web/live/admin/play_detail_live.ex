@@ -91,7 +91,6 @@ defmodule PlaycodeWeb.Admin.PlayDetailLive do
     |> InlineMarkup.plain()
   end
 
-  # A top-level division's whole verses, its scenes' included.
   defp siblings(%Play{parent_play: %Play{} = parent, id: id}),
     do: parent |> Catalogue.list_derived() |> Enum.reject(&(&1.id == id))
 
@@ -144,10 +143,64 @@ defmodule PlaycodeWeb.Admin.PlayDetailLive do
     """
   end
 
-  defp act_verses(nil, _division), do: nil
+  defp text_tile(play, statistic) do
+    if Play.has_text?(play),
+      do: count_tiles(play, statistic),
+      else: [
+        %{
+          count: nil,
+          label: gettext("No text"),
+          detail: nil,
+          add: true,
+          navigate: ~p"/admin/plays/#{play.id}/text"
+        }
+      ]
+  end
 
-  defp act_verses(statistic, division),
-    do: Enum.find_value(statistic.data["divisions"], &(&1["id"] == division.id && &1["verses"]))
+  defp count_tiles(play, statistic) do
+    speeches = statistic && statistic.data["speeches"]
+
+    counts =
+      for measure <- Play.measures(play),
+          count = if(measure == :verses, do: play.verse_count, else: speeches),
+          count != nil,
+          do: {measure, count}
+
+    case counts do
+      [] ->
+        []
+
+      [{measure, count} | rest] ->
+        detail = if rest != [], do: Enum.map_join(rest, " · ", &count_label/1)
+
+        [
+          %{
+            count: count,
+            label: measure_label(measure),
+            detail: detail,
+            add: false,
+            navigate: ~p"/admin/plays/#{play.id}/content"
+          }
+        ]
+    end
+  end
+
+  defp measure_label(:verses), do: gettext("verses")
+  defp measure_label(:speeches), do: gettext("speeches")
+
+  defp count_label({:verses, count}), do: ngettext("%{count} verse", "%{count} verses", count)
+
+  defp count_label({:speeches, count}),
+    do: ngettext("%{count} speech", "%{count} speeches", count)
+
+  # A top-level division's counts, its scenes' included.
+  defp act_counts(_play, nil, _division), do: nil
+
+  defp act_counts(play, statistic, division) do
+    if row = Enum.find(statistic.data["divisions"], &(&1["id"] == division.id)) do
+      Enum.map_join(Play.measures(play), " · ", &count_label({&1, row[Atom.to_string(&1)]}))
+    end
+  end
 
   defp acts(divisions), do: Enum.reject(divisions, &(&1.type == "elenco"))
 
@@ -244,10 +297,12 @@ defmodule PlaycodeWeb.Admin.PlayDetailLive do
         class="mb-8 grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-3"
       >
         <.count_tile
-          :if={@play.verse_count}
-          count={@play.verse_count}
-          label={gettext("verses")}
-          navigate={~p"/admin/plays/#{@play.id}/content"}
+          :for={tile <- text_tile(@play, @statistic)}
+          count={tile.count}
+          label={tile.label}
+          detail={tile.detail}
+          add={tile.add}
+          navigate={tile.navigate}
         />
         <.count_tile
           count={length(acts(@divisions))}
@@ -362,8 +417,11 @@ defmodule PlaycodeWeb.Admin.PlayDetailLive do
                 >
                   · {ngettext("%{count} character", "%{count} characters", @play_counts.characters)}
                 </span>
-                <span :if={act_verses(@statistic, division)} class="text-sm text-base-content/70">
-                  · {ngettext("%{count} verse", "%{count} verses", act_verses(@statistic, division))}
+                <span
+                  :if={counts = act_counts(@play, @statistic, division)}
+                  class="text-sm text-base-content/70"
+                >
+                  · {counts}
                 </span>
               </li>
             </ol>

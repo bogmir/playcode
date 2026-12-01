@@ -151,6 +151,102 @@ defmodule PlaycodeWeb.Admin.PlayDetailLiveTest do
     assert has_element?(lv, "li", "Acto II · " <> n("%{count} verse", "%{count} verses", 1))
   end
 
+  # A play in prose used to open with "0 verses · add" and give each act "· 0 verses".
+  test "a play in prose is counted in speeches", %{conn: conn} do
+    play =
+      import_tei!(
+        tei(
+          body: """
+          <div1 type="acto" n="1"><head>Acto I</head>
+            <sp who="#a"><speaker>A</speaker><p>Buenos días.</p></sp>
+            <sp who="#b"><speaker>B</speaker><p>Buenas tardes.</p></sp></div1>
+          """
+        )
+      )
+
+    Playcode.Statistics.recompute(play.id)
+    {:ok, lv, _html} = live(conn, ~p"/admin/plays/#{play.id}")
+
+    assert has_element?(lv, "#play-counts a", t("speeches"))
+    refute has_element?(lv, "#play-counts a", t("verses"))
+    assert has_element?(lv, "li", "Acto I · " <> n("%{count} speech", "%{count} speeches", 2))
+    refute has_element?(lv, "li", n("%{count} verse", "%{count} verses", 0))
+  end
+
+  test "a play without a text invites adding one from Word", %{conn: conn} do
+    play = play_without_text_fixture()
+    {:ok, lv, _html} = live(conn, ~p"/admin/plays/#{play.id}")
+
+    assert has_element?(lv, "#play-counts a[href='/admin/plays/#{play.id}/text']", t("No text"))
+    assert has_element?(lv, "#play-counts a[href='/admin/plays/#{play.id}/text']", t("add"))
+  end
+
+  # The text is added from Word, not verse by verse: a count of none is not an invitation.
+  test "a text with none of what its form counts offers nothing to add", %{conn: conn} do
+    play =
+      import_tei!(
+        tei(
+          body: """
+          <div1 type="acto" n="1"><head>Acto I</head>
+            <sp who="#a"><speaker>A</speaker><p>Buenos días.</p></sp></div1>
+          """
+        )
+      )
+
+    {:ok, play} = Playcode.Catalogue.update_play(play, %{form: "verse"})
+    {:ok, lv, _html} = live(conn, ~p"/admin/plays/#{play.id}")
+
+    text_tile = "#play-counts a:first-child"
+    assert has_element?(lv, text_tile, t("verses"))
+    refute has_element?(lv, text_tile, t("add"))
+  end
+
+  test "a play in verse and prose gives its verses, and its speeches under them",
+       %{conn: conn} do
+    play = import_tei!(tei(body: mixed_play()))
+    Playcode.Statistics.recompute(play.id)
+    {:ok, lv, _html} = live(conn, ~p"/admin/plays/#{play.id}")
+
+    assert has_element?(lv, "#play-counts a", t("verses"))
+    assert has_element?(lv, "#play-counts a", n("%{count} speech", "%{count} speeches", 4))
+
+    assert has_element?(
+             lv,
+             "li",
+             "Acto I · " <>
+               n("%{count} verse", "%{count} verses", 2) <>
+               " · " <> n("%{count} speech", "%{count} speeches", 3)
+           )
+  end
+
+  test "a play in prose with occasional verse gives its speeches, and its verses under them",
+       %{conn: conn} do
+    play =
+      import_tei!(
+        tei(
+          body: """
+          <div1 type="acto" n="1"><head>Acto I</head>
+            <sp who="#a"><speaker>A</speaker><p>#{String.duplicate("Buenos días, señora mía. ", 20)}</p></sp>
+            <sp who="#b"><speaker>B</speaker><l n="1">Hola.</l></sp></div1>
+          """
+        )
+      )
+
+    Playcode.Statistics.recompute(play.id)
+    {:ok, lv, _html} = live(conn, ~p"/admin/plays/#{play.id}")
+
+    assert has_element?(lv, "#play-counts a", t("speeches"))
+    assert has_element?(lv, "#play-counts a", n("%{count} verse", "%{count} verses", 1))
+
+    assert has_element?(
+             lv,
+             "li",
+             "Acto I · " <>
+               n("%{count} speech", "%{count} speeches", 2) <>
+               " · " <> n("%{count} verse", "%{count} verses", 1)
+           )
+  end
+
   test "the structure prints a heading's italics as italics, not as markers", %{conn: conn} do
     play =
       import_tei!(

@@ -105,12 +105,19 @@ defmodule PlaycodeWeb.AdminComponents do
     """
   end
 
-  @doc "A count that links to its section; none reads as an invitation to add one."
+  @doc """
+  A count that links to its section; none reads as an invitation to add one, unless `add`
+  says otherwise. A nil count shows a dash.
+  """
   attr :count, :integer, required: true
   attr :label, :string, required: true
+  attr :detail, :string, default: nil
+  attr :add, :boolean, default: nil
   attr :navigate, :string, required: true
 
   def count_tile(assigns) do
+    assigns = update(assigns, :add, &if(is_nil(&1), do: assigns.count == 0, else: &1))
+
     ~H"""
     <.link
       navigate={@navigate}
@@ -118,13 +125,14 @@ defmodule PlaycodeWeb.AdminComponents do
     >
       <span class={[
         "block text-2xl font-semibold tabular-nums",
-        @count == 0 && "text-base-content/70"
+        @count in [0, nil] && "text-base-content/70"
       ]}>
-        {@count}
+        {@count || "—"}
       </span>
       <span class="text-sm text-base-content/70">
-        {@label}<span :if={@count == 0} class="font-semibold text-primary"> · {gettext("add")}</span>
+        {@label}<span :if={@add} class="font-semibold text-primary"> · {gettext("add")}</span>
       </span>
+      <span :if={@detail} class="block text-xs text-base-content/70">{@detail}</span>
     </.link>
     """
   end
