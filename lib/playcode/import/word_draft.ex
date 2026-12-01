@@ -370,7 +370,6 @@ defmodule Playcode.Import.WordDraft do
         id: stable_id(play_id, :front_matter),
         play_id: play_id,
         kind: "nota_edicion_digital",
-        heading: "Front matter",
         content: content,
         position: 0,
         origin: "word"
