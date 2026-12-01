@@ -8,6 +8,8 @@ defmodule PlaycodeWeb.Admin.PlaySourcesLive do
   alias Playcode.Catalogue
   alias Playcode.Catalogue.PlaySource
   alias PlaycodeWeb.Admin.LiveHelpers
+  alias PlaycodeWeb.Components.PlayText
+  alias PlaycodeWeb.PlayLabels
 
   # The form's own fields: the browser could add `play_id`, which the changeset casts, and move
   # the row into another play (CLAUDE.md, *Access control*).
@@ -205,8 +207,8 @@ defmodule PlaycodeWeb.Admin.PlaySourcesLive do
               </label>
               <.input
                 field={@source_form[:editor_role]}
-                type="text"
-                placeholder={gettext("e.g. traductor")}
+                type="select"
+                options={PlayLabels.editor_role_options(@source_form[:editor_role].value)}
               />
             </div>
             <div>
@@ -219,7 +221,11 @@ defmodule PlaycodeWeb.Admin.PlaySourcesLive do
               <label class="label" for={@source_form[:language].id}>
                 <span class="label-text font-medium">{gettext("Language")}</span>
               </label>
-              <.input field={@source_form[:language]} type="text" />
+              <.input
+                field={@source_form[:language]}
+                type="select"
+                options={PlayLabels.source_language_options(@source_form[:language].value)}
+              />
             </div>
             <div>
               <label class="label" for={@source_form[:publisher].id}>
@@ -245,6 +251,9 @@ defmodule PlaycodeWeb.Admin.PlaySourcesLive do
               <span class="label-text font-medium">{gettext("Reference / citation")}</span>
             </label>
             <.input field={@source_form[:note]} type="textarea" rows="3" />
+            <p class="mt-1 text-xs text-base-content/70">
+              {gettext("Mark italics «<<like this>>», as in FileMaker.")}
+            </p>
           </div>
           <div class="mt-4">
             <label class="label" for={@source_form[:distributor].id}>
@@ -305,7 +314,7 @@ defmodule PlaycodeWeb.Admin.PlaySourcesLive do
           <:item :if={source.editor} label={gettext("Editor")}>
             {source.editor}
             <span :if={source.editor_role} class="text-xs text-base-content/70">
-              ({source.editor_role})
+              ({PlayLabels.editor_role_label(source.editor_role)})
             </span>
           </:item>
           <:item :if={source.canon60_editor} label={gettext("CANON 60 editor")}>
@@ -314,8 +323,12 @@ defmodule PlaycodeWeb.Admin.PlaySourcesLive do
           <:item :if={source.publisher} label={gettext("Publisher")}>{source.publisher}</:item>
           <:item :if={source.pub_place} label={gettext("Place")}>{source.pub_place}</:item>
           <:item :if={source.pub_date} label={gettext("Date")}>{source.pub_date}</:item>
-          <:item :if={source.language} label={gettext("Language")}>{source.language}</:item>
-          <:item :if={source.note} label={gettext("Reference")}>{source.note}</:item>
+          <:item :if={source.language} label={gettext("Language")}>
+            {PlayLabels.source_language_label(source.language)}
+          </:item>
+          <:item :if={source.note} label={gettext("Reference")}>
+            <PlayText.inline_content text={source.note} />
+          </:item>
           <:item :if={source.distributor} label={gettext("Provenance")}>
             {source.distributor}
           </:item>

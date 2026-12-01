@@ -34,6 +34,18 @@ defmodule Playcode.Catalogue.PlaySource do
     timestamps(type: :utc_datetime)
   end
 
+  # The words the corpus files and FileMaker wrote before the lists; a placeholder left in
+  # a template reads as no language.
+  @old_editor_roles %{"traductor" => "translator"}
+  @old_languages %{
+    "Inglés" => "eng",
+    "Francés" => "fra",
+    "Español" => "spa",
+    "Italiano" => "ita",
+    "Portugués" => "por",
+    "LenguajeFuente" => nil
+  }
+
   def changeset(source, attrs) do
     source
     |> cast(attrs, [
@@ -53,6 +65,8 @@ defmodule Playcode.Catalogue.PlaySource do
       :origin
     ])
     |> update_change(:distributor, &Text.squeeze/1)
+    |> update_change(:editor_role, &Map.get(@old_editor_roles, &1, &1))
+    |> update_change(:language, &Map.get(@old_languages, &1, &1))
     |> validate_inclusion(:origin, Playcode.Catalogue.origins())
   end
 end
