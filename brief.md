@@ -1,35 +1,35 @@
-# Playcode daily brief 2026-12-01 (main @ 2421701)
+# Playcode brief, 2026-12-02 (cc8ec30)
 
-Current focus: none.
+## 21 of 76 questions open
+**Easiest** (one fact or a choice):
+- [q7](docs/stakeholder/preguntas.html#q7) The Rover's 40 hidden stage directions: show or not, yes/no
+- [q76](docs/stakeholder/preguntas.html#q76) Le Cid's date: 1637 or 1660, one fact
+- [q70](docs/stakeholder/preguntas.html#q70) Genders a character may have: pick a list
+- [q75](docs/stakeholder/preguntas.html#q75) Indent the first verse of each stanza: yes/no
+- [q72](docs/stakeholder/preguntas.html#q72) Link translations to the original's RoleCall chart: yes/no
 
-## 20 of 75 questions open ([preguntas.html](docs/stakeholder/preguntas.html))
-**5 easiest** (one fact or a plain choice):
-- [q73](docs/stakeholder/preguntas.html#q73) Whose name after "Edición digital para CANON 60": one name to give.
-- [q54](docs/stakeholder/preguntas.html#q54) English names of the relation kinds: the team offered to translate; ours are listed.
-- [q37](docs/stakeholder/preguntas.html#q37) Mark the Spanish Tragedy Additions "Q4"?: yes/no for one play.
-- [q13](docs/stakeholder/preguntas.html#q13) Whom the 11 "Jodelle" witnesses should name instead: one fact.
-- [q7](docs/stakeholder/preguntas.html#q7) Show The Rover's 40 hidden stage directions?: yes/no.
+**Most important** (unblock work):
+- [q76](docs/stakeholder/preguntas.html#q76) Le Cid's date: last open point of PC-69, the lead researcher's priority
+- [q66](docs/stakeholder/preguntas.html#q66) Prologues on the wrong side: gates PC-23 (45 texts, 33 plays)
+- [q75](docs/stakeholder/preguntas.html#q75) Indented verses: PC-70 would otherwise erase 15,785 indents from the corpus on the next export
+- [q68](docs/stakeholder/preguntas.html#q68)/[q69](docs/stakeholder/preguntas.html#q69) Citation word and recount of 16 hand-numbered plays: the Numbering section
+- [q28](docs/stakeholder/preguntas.html#q28) Original cast visible: PC-19 and the cast-list output
 
-**5 most important** (what they unblock):
-- [q66](docs/stakeholder/preguntas.html#q66) Prologues on the wrong side: 45 texts in 33 plays; backlog C1 and the file corrections wait on it.
-- [q69](docs/stakeholder/preguntas.html#q69) Recount 16 hand-numbered plays: backlog "Numbering", then Generate.
-- [q68](docs/stakeholder/preguntas.html#q68) Word before a cited number: touches every play's citations.
-- [q28](docs/stakeholder/preguntas.html#q28) Show the original cast?: decides the Round trip item (actors printed nowhere).
-- [q14](docs/stakeholder/preguntas.html#q14) Pyrame et Thisbé editions and three plays with no text: corpus content and publishing.
-
-## Round trip (ida-y-vuelta, backlog "Round trip")
-- Verse/prose label (q23 follow-up): the 61 "mixed" plays are still labelled `verso` in the corpus copies; correct when the project answers.
-- Original cast (q28): `characters.actor` is kept and exported but printed nowhere, as on emothe.uv.es.
-- Hamlet variants stay off (EMOTHE0010 `show_variants`) until its editor finishes the file; q2 is answered.
-- Corpus copies keep stray numbers of 33 settled plays; a forced re-import makes them Manual again.
+## Round trip
+- PC-70 indented verse (`<l rend="indent">`): 62 files, 15,785 lines lost on import; export would erase them (wants q75)
+- PC-19 original cast (`characters.actor`) written back but printed nowhere (q28)
+- PC-18 mixed form: 61 plays' `verso` label not read back; waits on q23 follow-up
 
 ## Top 3 features (clear to implement, verified in code)
-1. **Word importer reads document.xml with regexes**: `<w:t[^>]*>` also matches `<w:tab/>`, so text after a tab or break can be swallowed or misread, and only 5 entities are decoded. `lib/playcode/import/word_parser.ex:39-42` (unescape at :27). Fix: parse with Saxy, as TeiParser does.
-2. **Word import position collisions**: the import numbers acts from a fixed 1 or 2, so a hand-typed paratext sharing a position is ordered by random id. `lib/playcode/import/word_draft.ex:34-36` (cast list at :257). Fix: renumber kept paratexts after the imported ones.
-3. **Import page's warnings column is dead**: always `[]`, the column and its gettext strings never show anything. `lib/playcode_web/live/admin/import_live.ex:172`. Fix: fill from `TeiValidator`, or drop the column (small choice, the backlog allows either).
+1. **PC-69 Several sources per play**: Le Cid cannot be found as an adaptation and as an obra fuente; no relations table exists (latest migration 20261202120000). Design is in `docs/superpowers/specs/2026-12-01-several-sources-per-play.md`; only q76's date is open, and it does not block the table. Fix: a relations table replaces `parent_play_id`/`relationship_type`, plus form, filter and TEI.
+2. **PC-40 Import page warnings never filled**: the column always shows nothing (`lib/playcode_web/live/admin/import_live.ex:172`, `validation_warnings = []`). Fix: fill it from `TeiValidator`, or drop the column.
+3. **PC-41 Word importer reads document.xml with regexes**: text split by `<w:tab/>` or `<w:br/>` is missed (`lib/playcode/import/word_parser.ex:39,41`). Fix: parse with Saxy as `TeiParser` does.
 
-Stale in backlog: none found among those checked. Skipped as waiting on a choice or an answer: Folio words in search (open the switch or drop them), Word import activity log (asked of the owner), the import page's double write (two options).
+Stale in backlog: none found among the candidates read. (PC-43 also holds: no ActivityLog in `word_parser.ex`.)
 
-## Speed win
-- `lib/playcode/export/static_site.ex:490-495` (families/reached over `plays`) and `:515`: not profiled. Candidate for next time; the previous brief's search.ex idea (:131-146) is still unmeasured, so no new claim here.
-- Honest note: this brief's search budget went to the features; no new speed win was verified. Next: grep `Repo.` calls inside `Enum` loops in `lib/playcode/export/static_site/pages/`.
+## One speed win
+- `lib/playcode/export/static_site/edition.ex:426-427` `scene_page/2` does a linear `Enum.find` over all pages, called per scene from `components.ex:371`.
+- Change: build a `scene_id => page` map once in `Edition.load` and use `Map.get`.
+- Faster: per-play cost drops from O(scenes x pages) to O(scenes). Small for a play with fewer than 100 pages, so expect milliseconds. Measure with `:timer.tc` around one `Components` render for the largest play.
+- Risk: low. A scene on a shared division page must still return nil.
+- Skipped: `Fingerprint.translations` is already cached in persistent_term, and PC-45 (preview writes the file twice) is already in the backlog.
