@@ -1,39 +1,37 @@
-# Playcode brief 2026-12-03 (main @ cc8ec30)
+# Playcode daily brief, 2026-12-04 (cc8ec30)
 
-Focus: none.
+Current focus: none.
 
-## Questions: 21 of 76 questions open
-Easiest (yes/no or one fact), links `docs/stakeholder/preguntas.html#qN`:
-- [q7](docs/stakeholder/preguntas.html#q7) Rover stage directions: show the 40 the old site hid? yes/no.
-- [q76](docs/stakeholder/preguntas.html#q76) Le Cid date: 1637 or 1660? One fact.
-- [q72](docs/stakeholder/preguntas.html#q72) Translation links to the original's RoleCall chart? yes/no.
-- [q75](docs/stakeholder/preguntas.html#q75) Indent each stanza's first verse? yes/no.
-- [q28](docs/stakeholder/preguntas.html#q28) Show the original cast's actors? yes/no.
+## 21 of 76 questions open ([preguntas](docs/stakeholder/preguntas.html))
+**Easiest** (one fact or a yes/no):
+- [q7](docs/stakeholder/preguntas.html#q7) The Rover's 40 hidden stage directions: show or not? One yes/no.
+- [q72](docs/stakeholder/preguntas.html#q72) Translation links to the original's RoleCall chart? Yes/no.
+- [q70](docs/stakeholder/preguntas.html#q70) Genders a character may have: proposal is woman, man, X; confirm.
+- [q75](docs/stakeholder/preguntas.html#q75) Indent the first verse of every stanza? Yes/no.
+- [q13](docs/stakeholder/preguntas.html#q13) Who replaces Jodelle on 11 witnesses? One name.
 
-Most important:
-- [q76](docs/stakeholder/preguntas.html#q76) Le Cid date: the catalogue's date search needs it, and PC-69 (priority) starts from Le Cid.
-- [q53-q56](docs/stakeholder/preguntas.html#q53) Relation kinds (q55, q56 also adaptation vs appropriation): PC-69's table of relations and its filter wait on them.
-- [q66](docs/stakeholder/preguntas.html#q66) List of prologues on the wrong side: 45 texts in 33 plays, blocks PC-23.
-- [q68](docs/stakeholder/preguntas.html#q68), [q69](docs/stakeholder/preguntas.html#q69) Citing word and renumbering 16 hand-numbered plays: the whole Numbering section waits.
-- [q75](docs/stakeholder/preguntas.html#q75) Indent: PC-70 (15,785 verses in 62 files, lost on import and export).
+**Most important** (what each unblocks):
+- [q76](docs/stakeholder/preguntas.html#q76) Le Cid's date (1637/1660): last open point of PC-69, the priority item.
+- [q66](docs/stakeholder/preguntas.html#q66) List of 45 prologues on the wrong side: all of PC-23 (C1) waits on it.
+- [q75](docs/stakeholder/preguntas.html#q75) Indent: PC-70 is a round-trip loss in 62 files (15,785 verses); a re-export would erase the indents.
+- [q68](docs/stakeholder/preguntas.html#q68) / [q69](docs/stakeholder/preguntas.html#q69) Citation word and re-count of hand-numbered plays: the whole Numbering section waits.
+- [q28](docs/stakeholder/preguntas.html#q28) Show the original cast? PC-19: `characters.actor` is stored and printed nowhere.
 
-## Round trip (docs/backlog.md, ida-y-vuelta.html)
-- PC-70: `<l rend="indent">` is ignored by `TeiParser` and `TeiXml`, so an export erases 15,785 indents (waits on q75).
-- PC-19: the original cast (`characters.actor`) is stored and exported but printed nowhere (q28).
-- PC-18: 61 plays labelled `verso` in our copies are "mixed" in Playcode; unmarked in the file, not read back (q23).
-- PC-36: Hamlet v. 2632 exports as three stage directions, the source has one.
+## Round trip (backlog PC-70, PC-18, PC-19, PC-34..39)
+- PC-70 `<l rend="indent">`: `TeiParser` and `TeiXml` ignore it; indents lost on import (waits on q75).
+- PC-19 original cast stored, edited, written to TEI, printed nowhere (q28).
+- PC-34 `<code>` holds literal HTML shown as text: 1,211 in 7 plays (Hamlet 1,022).
+- PC-38 `sp@who` naming no cast role: 2,508 references in 29 plays lose their character and statistics.
 
-## Top 3 features (clear to implement, checked in code)
-1. **PC-45 The import page writes each file twice.** `import_live.ex:93` calls `TeiImport.preview_import/1`, and `tei_import.ex:183-187` writes the whole file in a rolled-back transaction for the numbering (4.2 s against 4.1 s). Fix: show the numbering rule after the import, or compute it from the parsed file.
-2. **PC-41 Word importer reads `document.xml` with regexes.** `word_parser.ex:39-42` scans `<w:p>` and `<w:t>` with `Regex.scan`, so text split by `<w:tab/>` or `<w:br/>` is missed, and `unescape_xml/1` (line 27) skips numeric entities. Fix: parse with Saxy, or read through `WordLayout`.
-3. **PC-42 A Word import's rows collide in position with the paratexts it keeps.** `word_draft.ex:34` numbers acts from 1 or 2 while a hand-typed paratext keeps its own `position`, so two items at one position come out in random id order. Fix: renumber the kept paratexts after the imported ones.
+## Top 3 features (clear to implement, verified in code)
+1. **PC-69 Several sources per play** (`docs/superpowers/specs/2026-12-01-several-sources-per-play.md`). *Le Cid* cannot be both a version of 0807 and an adaptation of 0625: one `parent_play_id` only (`lib/playcode/catalogue/play.ex:81`, 10 more modules read it). Fix: a table of relations replacing `parent_play_id`/`relationship_type`, form list, *obra fuente* filter, TEI. Only q76 (a date) is open.
+2. **PC-41 Word importer reads `document.xml` by regex.** A `<w:t>` split by `<w:tab/>`/`<w:br/>` is lost and only 5 entities decode (`lib/playcode/import/word_parser.ex:27-42`). Fix: Saxy SimpleForm, as `TeiParser` does.
+3. **PC-40 Import page's warnings column is dead.** `validation_warnings = []` is hardcoded (`lib/playcode_web/live/admin/import_live.ex:172`), so staff never see schema problems. Fix: fill it from `TeiValidator` (or drop the column).
 
-Skipped: PC-2 and PC-40 are a choice between options, PC-43 was put to the owner, PC-37 needs corpus file edits.
-Stale in backlog: none found among the items read.
+Stale in backlog: none found among those checked (PC-2, PC-3, PC-42..45 not verified, budget).
 
 ## One speed win
-- `lib/playcode/import/tei_import.ex:347-357` `edited_count/1` runs 11 separate `Repo.aggregate(:count)` queries on every preview, import-page visit and `--dry-run`.
-- Change: one `UNION ALL` of the 11 counts (or `select count(*)` per table in a single `Repo.query`), summed once.
-- Faster: 11 round trips become 1 on every preview (the corpus dry run does 370 of them); expect tens of ms per play on Fly's database link. Measure with `:timer.tc(fn -> TeiImport.preview_import(path, numbering: false) end)`.
-- Risk: low; keep `origin: "tei"` only on the six file-origin tables.
-- Skipped: yesterday's `Edition.scene_page/2`; PC-45 is a feature above.
+- `lib/playcode/export/static_site/edition.ex:50,67` + `lib/playcode/catalogue.ex:541`: `Edition.load` preloads `:statistic` through `get_play_with_all!`, then `Statistics.get_statistics/2` (`statistics.ex:28-46`) reads `content_version` and the statistic row again.
+- Change: pass the already-loaded `play.statistic` and `play.content_version` to `get_statistics` (or drop the redundant preload for the page paths).
+- Faster: 2 queries fewer per play, and the statistic's JSON is fetched once instead of twice, across every play of a Generate; small per play (a few ms on Fly), measure the query count with Ecto telemetry over one `Edition.load`.
+- Risk: low; keep the `content_version` staleness check so a play edited mid-load is still flagged (its comment at `edition.ex:47`). Differs from yesterday's `edited_count/1`.
