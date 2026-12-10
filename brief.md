@@ -1,34 +1,36 @@
-# Playcode daily brief 2026-12-09 (cc8ec30)
+# Playcode brief 2026-12-10 (cc8ec30)
 
-## Questions: 21 of 76 questions open
-**5 easiest** ([preguntas](docs/stakeholder/preguntas.html))
-- [q7](docs/stakeholder/preguntas.html#q7) The Rover's 40 stage directions: show or hide, one yes/no
-- [q76](docs/stakeholder/preguntas.html#q76) Le Cid date, 1637 or 1660: one fact
-- [q73](docs/stakeholder/preguntas.html#q73) Whose name after "Edición digital para CANON 60": one name, 44 plays differ
-- [q54](docs/stakeholder/preguntas.html#q54) English names for the relation kinds: they correct our list
-- [q70](docs/stakeholder/preguntas.html#q70) Which genders a character may have: pick from a short list
+Current focus: none.
+
+## 21 of 76 questions open ([preguntas.html](docs/stakeholder/preguntas.html))
+**5 easiest**
+- [q75](docs/stakeholder/preguntas.html#q75) Indent first verse of a stanza? yes/no; also unblocks PC-70 (15,785 lines)
+- [q70](docs/stakeholder/preguntas.html#q70) Which genders a character may have: one short list
+- [q71](docs/stakeholder/preguntas.html#q71) Where readers see gender: a choice
+- [q73](docs/stakeholder/preguntas.html#q73) Whose name after "Edición digital para CANON 60": one name
+- [q76](docs/stakeholder/preguntas.html#q76) Le Cid: 1637 or 1660? one fact
 
 **5 most important**
-- [q75](docs/stakeholder/preguntas.html#q75) Indent the first verse of stanzas: unblocks PC-70 (15,785 verses, 62 files; the export would erase them)
-- [q66](docs/stakeholder/preguntas.html#q66) Prologues on the wrong side: whole C1 section waits (45 texts, 33 plays)
-- [q68](docs/stakeholder/preguntas.html#q68) Word before a cited number, and [q69](docs/stakeholder/preguntas.html#q69) recounting 16 hand-numbered plays: the Numbering section
-- [q55](docs/stakeholder/preguntas.html#q55) / [q56](docs/stakeholder/preguntas.html#q56) transform vs imitate, borrowings: shape PC-69 and relations (priority)
-- [q28](docs/stakeholder/preguntas.html#q28) Show the original cast: decides PC-19 (data stored, printed nowhere)
+- [q76](docs/stakeholder/preguntas.html#q76) Le Cid date: the date PC-69 (priority, Next) is built around
+- [q66](docs/stakeholder/preguntas.html#q66) Prologues on the wrong side: PC-23 / C1 waits on it (two backlog refs)
+- [q69](docs/stakeholder/preguntas.html#q69) Renumber 16 hand-numbered plays: PC-24, corpus-wide
+- [q53](docs/stakeholder/preguntas.html#q53) Which "version" plays are later versions: feeds PC-26/PC-31 relations
+- [q75](docs/stakeholder/preguntas.html#q75) Stanza indent: PC-70 would otherwise erase 15,785 indents on the next corpus export
 
-## Round trip (backlog, 3 open)
-- PC-70 indent of verse lines lost on import and export; waits on q75
-- PC-18 verse/prose "mixed" rule (61 plays); corpus copies still say `verso`; q23 follow-up open
-- PC-19 `characters.actor` stored and exported, printed nowhere; q28
+## Round trip (backlog, ida-y-vuelta)
+- PC-70 `<l rend="indent">`: 62 files, 15,785 lines; import and export both drop it (waits on q75)
+- PC-19 original cast: stored and exported, printed nowhere (q28)
+- PC-18 verse/prose form: our 9/10 threshold stands until the project answers q23
 
-## Top 3 features (clear to implement, verified in code)
-1. **PC-45 Import page writes each file twice**: preview rolls back a full write, so a TEI upload costs double (4.2 s vs 4.1 s on a fixture). `import_live.ex:93` calls `preview_import(path)`; fix: `numbering: false` as the round-trip sweep does, show the rule after the import.
-2. **PC-41 Word reader parses `document.xml` with regexes**: misses `<w:t>` split by `<w:tab/>`/`<w:br/>`; entities decoded by hand, five only. `word_parser.ex:39-42` and `:27`; fix: read with Saxy SimpleForm like `TeiParser`.
-3. **PC-42/44** (not re-verified for line; `word_draft.ex:34,257,269` number front matter and acts from 1/2 while kept paratexts keep their own position): renumber the kept paratexts after the imported ones. Check before starting.
+## Top 3 features (clear, verified in code)
+1. **PC-68 Header texts printed raw** - an `<emph>` in a title, author or editor name shows `<<…>>` in HTML/PDF/EPUB front matter. `lib/playcode/export/download.ex:52,53,108,126,148` use `escape/1`; fix: print through `NoteMarkup.inline/3` (already `inline/3` at :413).
+2. **PC-41 Word importer reads document.xml with regexes** - text split by `<w:tab/>`/`<w:br/>` is lost, numeric entities not decoded. `lib/playcode/import/word_parser.ex:27,39,41`; fix: read it with Saxy SimpleForm as `TeiParser` does.
+3. **PC-54 Shared line's lead carries no note numbers** - a part after a noted part starts up to ~28px short. `lib/playcode/play_content/split_verses.ex:52` (`leads/1`), `download.ex:409` (`ghost/2`); fix: print the markers as plain `<sup>` (no id/link) in each renderer.
 
-Stale in backlog: PC-40 is still true (`import_live.ex:172`) but offers two fixes, so left out as a choice. PC-2, PC-69 wait on a choice or questions. None found fixed.
+Stale in backlog: none found among those read. Skipped (waiting): PC-69 (q76), PC-70 (q75), PC-1 (UV), PC-2/40/42/45 (state options), PC-3 (checked only by name).
 
 ## Speed win
-- `lib/playcode/export/static_site/edition.ex:67` -> `statistics.ex:28-46`: `get_statistics/2` re-queries `content_version` (and the stats row) per play though `Edition.load` has just loaded `play.content_version` (`:49`).
-- Change: pass `play.content_version` in; drop the `content_version/1` query. Deletes code.
-- Gain: one round trip per play, about 400 per Generate; small (seconds). Measure by counting queries (telemetry) in one `Edition.load`.
-- Risk: low; keep the "version read before content" order. Nothing compiled or run. Different place from the last brief (`static_site.ex` `relatives/3`).
+- `lib/playcode/import/tei_import.ex:308-325`: preview/summary runs ~18 `count_rows` aggregates per play (each schema counted twice: total and `origin == "tei"`).
+- Change: one `GROUP BY origin` count per schema, derive both numbers. Fewer queries, less code.
+- Gain: ~9 round trips per preview/dry-run; with 370 files in `--dry-run`, ~3,300 fewer queries (seconds, more on Fly's shared CPU). Measure with Ecto telemetry query count on one `preview_import`.
+- Risk: low; counts must stay identical (test via existing preview tests). Different place from last brief (Edition/statistics). Nothing compiled or run.
