@@ -8,7 +8,9 @@ defmodule PlaycodeWeb.Admin.PlayTextLiveTest do
 
   import Phoenix.LiveViewTest
   import Playcode.TestFixtures
-  import Playcode.ImportHelpers, only: [docx: 1, docx_body: 1, write_tmp!: 2]
+
+  import Playcode.ImportHelpers,
+    only: [docx: 1, docx_body: 1, write_tmp!: 2, export_tei: 1, xml_elements: 2, xml_texts: 2]
 
   alias Playcode.{ActivityLog, Catalogue, PlayContent}
 
@@ -482,6 +484,80 @@ defmodule PlaycodeWeb.Admin.PlayTextLiveTest do
       assert has_element?(lv, "#text-panes button[aria-pressed=true]", t("Review"))
       lv |> element("#text-panes button", t("Reading view")) |> render_click()
       assert has_element?(lv, "#text-panes button[aria-pressed=true]", t("Reading view"))
+    end
+  end
+
+  # FileMaker's premarking writes {M} on the verse that opens a stanza, with or without the
+  # verse's own tag before it: "{v} {M}The savage roar…" in The Great Semiramis.
+  describe "a stanza's mark, {M}" do
+    @semiramis "{a}Act I\n{p}MENON\n{v} {M}The savage roar of the fearful assault,\n{v}which ignites and chills human hearts,\n{M}{ti}rose through the air\n{p}ZOPYRUS {tf}to the highest point"
+
+    defp opens_stanza?(lv, id), do: has_element?(lv, "#row-#{id} [data-stanza]")
+
+    test "marks the verse it opens, which keeps its words and its number",
+         %{conn: conn, play: play} do
+      lv = conn |> open_page(play) |> paste(@semiramis)
+
+      assert has_element?(lv, "#row-2 [data-reading]", "The savage roar of the fearful assault,")
+      assert tag_of(lv, "The savage roar") =~ "V"
+      assert opens_stanza?(lv, 2)
+      refute opens_stanza?(lv, 3)
+      assert opens_stanza?(lv, 4)
+      assert numbered?(lv, 2, "1")
+      assert numbered?(lv, 3, "2")
+      assert has_element?(lv, "#row-3 [data-reading]", "which ignites")
+    end
+
+    test "is a box of the verse's own, kept when its kind changes",
+         %{conn: conn, play: play} do
+      lv = conn |> open_page(play) |> paste(@semiramis)
+
+      piece(lv, "The savage roar") |> render_click()
+      assert has_element?(lv, "#text-stanza[checked]")
+
+      choose(lv, t("initial part"))
+      assert opens_stanza?(lv, 2)
+
+      piece(lv, "The savage roar") |> render_click()
+      choose(lv, t("stage direction"))
+      piece(lv, "The savage roar") |> render_click()
+      choose(lv, t("verse"))
+      assert opens_stanza?(lv, 2)
+
+      piece(lv, "The savage roar") |> render_click()
+      lv |> element("#text-stanza") |> render_click()
+      refute opens_stanza?(lv, 2)
+
+      piece(lv, "which ignites") |> render_click()
+      refute has_element?(lv, "#text-stanza[checked]")
+      lv |> element("#text-stanza") |> render_click()
+      assert opens_stanza?(lv, 3)
+    end
+
+    test "is imported as a stanza whose first verse is indented, with no empty verse",
+         %{conn: conn, play: play} do
+      lv = conn |> open_page(play) |> paste(@semiramis)
+      render_async(lv)
+      import_text(lv)
+
+      xml = export_tei(play)
+
+      assert xml_texts(xml, "l") == [
+               "The savage roar of the fearful assault,",
+               "which ignites and chills human hearts,",
+               "rose through the air",
+               "to the highest point"
+             ]
+
+      assert [
+               {%{"rend" => "indent"}, "The savage roar of the fearful assault,"},
+               {attrs, "which ignites and chills human hearts,"},
+               {%{"rend" => "indent", "part" => "I"}, "rose through the air"},
+               {final, "to the highest point"}
+             ] = xml_elements(xml, "l")
+
+      refute Map.has_key?(attrs, "rend")
+      refute Map.has_key?(final, "rend")
     end
   end
 

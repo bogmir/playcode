@@ -321,6 +321,13 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
 
   defp event("aside", _params, socket), do: {:noreply, socket}
 
+  defp event("stanza", _params, %{assigns: %{open: id}} = socket) when id != nil do
+    piece = Enum.at(socket.assigns.pieces, id)
+    {:noreply, review(socket, id, stanza: not piece.stanza)}
+  end
+
+  defp event("stanza", _params, socket), do: {:noreply, socket}
+
   defp event("fix", _params, %{assigns: %{open: id}} = socket) when id != nil do
     %{review: review, pieces: pieces} = socket.assigns
 
@@ -649,7 +656,8 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
         |> start_async(:review, fn -> PieceDraft.build(pieces, play) end)
   end
 
-  defp same_text?(was, piece), do: {was.kind, was.aside} == {piece.kind, piece.aside}
+  defp same_text?(was, piece),
+    do: {was.kind, was.aside, was.stanza} == {piece.kind, piece.aside, piece.stanza}
 
   defp said(was, piece) do
     if was.kind != piece.kind,

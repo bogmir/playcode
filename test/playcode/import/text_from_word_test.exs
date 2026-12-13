@@ -281,6 +281,41 @@ defmodule Playcode.Import.TextFromWordTest do
       assert restored == reviewed
     end
 
+    test "comes back with the stanzas opened and closed in it" do
+      paragraphs =
+        Enum.map(["{e}Escena 1", "{p}FEBO {M}Uno,", "{v}dos,", "{v}tres."], &paragraph/1)
+
+      pieces = TextFromWord.tagged(paragraphs)
+      [uno, dos] = Enum.filter(pieces, &(&1.text in ["Uno,", "dos,"]))
+
+      reviewed =
+        pieces
+        |> TextFromWord.review(uno.id, stanza: false)
+        |> TextFromWord.review(dos.id, stanza: true)
+
+      assert {:ok, _paragraphs, ^reviewed} =
+               KeptReview.restore(
+                 :premarked,
+                 through_json(paragraphs),
+                 through_json(KeptReview.corrections(reviewed)),
+                 "es"
+               )
+
+      kept_before_the_mark = [
+        %{"id" => uno.id, "text" => "Uno,", "kind" => "v", "aside" => false, "reviewed" => true}
+      ]
+
+      assert {:ok, _paragraphs, restored} =
+               KeptReview.restore(
+                 :premarked,
+                 through_json(paragraphs),
+                 kept_before_the_mark,
+                 "es"
+               )
+
+      assert %{stanza: true, reviewed: true} = Enum.at(restored, uno.id)
+    end
+
     test "drops a correction whose piece no longer has its text" do
       paragraphs = Enum.map(@scene, &paragraph/1)
       pieces = TextFromWord.propose(paragraphs, "en")
@@ -380,12 +415,20 @@ defmodule Playcode.Import.TextFromWordTest do
       assert pieces |> TextFromWord.premarked() =~ "\nEnter BARABAS."
     end
 
-    test "words wholly said aside are an aside piece; a stanza keeps its tag" do
-      assert [_, _, %{kind: :v, text: "Dos", aside: true}, %{kind: :stanza}] =
-               tagged(["{e}Escena 1\n{p}FEBO {v}((Dos))\n{m}"])
+    # {M} used to be a piece of its own, kept as typed even with no verse after it. Since
+    # 2026-12-12 it is a mark on the verse it opens, so one with no verse after it marks nothing.
+    test "words wholly said aside are an aside piece; {M} marks the verse after it" do
+      pieces = tagged(["{e}Escena 1\n{p}FEBO\n{m}\n{v}((Dos))\n{v}Tres\n{m}"])
 
-      assert tagged(["{e}Escena 1\n{p}FEBO {v}((Dos))\n{m}"]) |> TextFromWord.premarked() ==
-               "{E}Escena 1\n{P}FEBO {V}((Dos))\n{M}"
+      assert [_, _, %{kind: :v, text: "Dos", aside: true, stanza: true}, %{stanza: false}] =
+               pieces
+
+      assert TextFromWord.premarked(pieces) == "{E}Escena 1\n{P}FEBO\n\n{M}{V}((Dos))\n{V}Tres"
+    end
+
+    test "{M} after a verse's empty tag at the end of a line marks the next verse" do
+      assert [_, %{kind: :speaker}, %{text: "uno", stanza: true}, %{text: "dos", stanza: false}] =
+               tagged(["{e}Escena 1", "{p}FEBO {v} {M}", "{v}uno", "{v}dos"])
     end
 
     test "reviewing a piece with no tag gives it one" do

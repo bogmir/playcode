@@ -33,6 +33,7 @@ defmodule Playcode.Import.TextFromWord do
           id: id,
           reviewed: false,
           front_matter: false,
+          stanza: false,
           proposed_kind: piece.kind,
           proposed_aside: piece.aside,
           source: :rules
@@ -64,7 +65,8 @@ defmodule Playcode.Import.TextFromWord do
   A premarked text's pieces: each segment `WordParser` reads, of its tag's kind (`source:
   :tag`), or, with no tag, of the kind the rules propose for its paragraph (`:untagged`),
   written as typed until it is reviewed. The import's checks, not the rules, say what is
-  wrong with it, so no piece is a doubt.
+  wrong with it, so no piece is a doubt. `{M}` is a mark on the verse after it, on its line
+  or a later one; with no verse after it, it marks nothing.
   """
   def tagged(paragraphs) do
     segments =
@@ -78,15 +80,37 @@ defmodule Playcode.Import.TextFromWord do
         else: %{}
 
     segments
-    |> Enum.with_index(fn {line, tag, words}, id ->
+    |> stanza_on_its_verse()
+    |> Enum.with_index(fn {line, tag, words, stanza}, id ->
       piece = tagged_piece(tag, words, Map.get(proposals, line))
 
       struct!(
         Piece,
-        Map.merge(piece, %{id: id, line: line, sure: true, reviewed: false, front_matter: false})
+        Map.merge(piece, %{
+          id: id,
+          line: line,
+          stanza: stanza,
+          sure: true,
+          reviewed: false,
+          front_matter: false
+        })
       )
     end)
     |> mark_front_matter()
+  end
+
+  defp stanza_on_its_verse(segments) do
+    {segments, _open?} =
+      Enum.flat_map_reduce(segments, false, fn
+        {_line, :stanza, _words}, _open? ->
+          {[], true}
+
+        {line, tag, words}, open? ->
+          spoken? = tag != :text and Piece.is_spoken(Piece.of_segment(tag))
+          {[{line, tag, words, open? and spoken?}], open? and not spoken?}
+      end)
+
+    segments
   end
 
   defp tagged_piece(:text, words, proposal) do
@@ -140,14 +164,20 @@ defmodule Playcode.Import.TextFromWord do
     |> Map.new(fn {pieces, line} -> {line, List.first(pieces)} end)
   end
 
-  @doc "Gives the piece `kind:` and/or `aside:`, and marks it reviewed; `[]` confirms it."
+  @doc """
+  Gives the piece `kind:`, `aside:` and/or `stanza:`, and marks it reviewed; `[]` confirms
+  it. A piece keeps its stanza mark whatever its kind, unused on one that is not
+  a verse, for when it is a verse again.
+  """
   def review(pieces, id, changes) when is_integer(id) and id >= 0 and id < length(pieces) do
     pieces
     |> List.update_at(id, fn piece ->
       kind = Keyword.get(changes, :kind, piece.kind)
       aside = Piece.is_spoken(kind) and Keyword.get(changes, :aside, piece.aside)
+      stanza = Keyword.get(changes, :stanza, piece.stanza)
       source = if piece.source == :untagged, do: :tag, else: piece.source
-      %{piece | kind: kind, aside: aside, reviewed: true, source: source}
+
+      %{piece | kind: kind, aside: aside, stanza: stanza, reviewed: true, source: source}
     end)
     |> mark_front_matter()
   end
@@ -253,7 +283,10 @@ defmodule Playcode.Import.TextFromWord do
 
   defp premarked_line(line, _before), do: Enum.map_join(line, " ", &with_tag/1)
 
-  defp with_tag(piece), do: "{#{Piece.tag(piece.kind)}}" <> words(piece)
+  defp with_tag(piece),
+    do: stanza_mark(piece) <> "{#{Piece.tag(piece.kind)}}" <> words(piece)
+
+  defp stanza_mark(piece), do: if(Piece.opens_stanza?(piece), do: "{M}", else: "")
 
   defp words(%{aside: true, text: "(" <> _ = text}) do
     case Regex.run(~r/^(.*\))([.,;:!?–—]+)$/su, text, capture: :all_but_first) do
