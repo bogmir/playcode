@@ -485,6 +485,19 @@ defmodule PlaycodeWeb.Admin.PlayTextLiveTest do
     end
   end
 
+  test "closing words under {e} show as their act's close, not a scene", %{conn: conn, play: play} do
+    lv =
+      conn
+      |> open_page(play)
+      |> paste(
+        "{a}Act I\n{p}CELABUS {v}Let's go.\n{e}FIN DE LA PRIMERA JORNADA\n{a}Act II\n{p}NINUS {v}Come.\n{e}END OF THE SECOND ACT"
+      )
+
+    assert has_element?(lv, "#row-3", t("closes the act"))
+    assert has_element?(lv, "#row-7", t("closes the act"))
+    refute has_element?(lv, "#row-0", t("closes the act"))
+  end
+
   describe "going through a long play" do
     @long ["{e}Escena 1", "{p}FEBO"] ++
             for(n <- 1..15, do: "{v}Verso #{n}") ++

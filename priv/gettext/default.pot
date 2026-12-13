@@ -991,8 +991,8 @@ msgid "You must log in to access this page."
 msgstr ""
 
 #: lib/playcode_web/live/admin/content_editor/content.ex:389
-#: lib/playcode_web/live/admin/play_text_row.ex:281
-#: lib/playcode_web/live/admin/play_text_row.ex:340
+#: lib/playcode_web/live/admin/play_text_row.ex:282
+#: lib/playcode_web/live/admin/play_text_row.ex:344
 #, elixir-autogen, elixir-format
 msgid "aside"
 msgstr ""
@@ -3314,7 +3314,7 @@ msgstr ""
 #: lib/playcode_web/components/play_text.ex:708
 #: lib/playcode_web/components/play_text.ex:726
 #: lib/playcode_web/live/admin/play_bibliography_live.ex:364
-#: lib/playcode_web/live/admin/play_text_row.ex:418
+#: lib/playcode_web/live/admin/play_text_row.ex:422
 #, elixir-autogen, elixir-format
 msgid "Close"
 msgstr ""
@@ -3425,7 +3425,7 @@ msgstr ""
 #: lib/playcode_web/live/admin/content_editor/content.ex:681
 #: lib/playcode_web/live/admin/content_editor/paratexts.ex:98
 #: lib/playcode_web/live/admin/entry_fields.ex:24
-#: lib/playcode_web/live/admin/play_text_row.ex:353
+#: lib/playcode_web/live/admin/play_text_row.ex:357
 #, elixir-autogen, elixir-format
 msgid "Kind"
 msgstr ""
@@ -7063,7 +7063,7 @@ msgstr ""
 msgid "%{count} short lines running in the speech"
 msgstr ""
 
-#: lib/playcode_web/live/admin/play_text_row.ex:346
+#: lib/playcode_web/live/admin/play_text_row.ex:350
 #, elixir-autogen, elixir-format
 msgid "(the rules doubt it)"
 msgstr ""
@@ -7087,12 +7087,12 @@ msgstr[1] ""
 msgid "A click on any piece opens it."
 msgstr ""
 
-#: lib/playcode_web/live/admin/play_text_row.ex:329
+#: lib/playcode_web/live/admin/play_text_row.ex:333
 #, elixir-autogen, elixir-format
 msgid "As typed · line %{number}"
 msgstr ""
 
-#: lib/playcode_web/live/admin/play_text_row.ex:262
+#: lib/playcode_web/live/admin/play_text_row.ex:263
 #, elixir-autogen, elixir-format
 msgid "Doubt:"
 msgstr ""
@@ -7102,7 +7102,7 @@ msgstr ""
 msgid "Front matter"
 msgstr ""
 
-#: lib/playcode_web/live/admin/play_text_row.ex:370
+#: lib/playcode_web/live/admin/play_text_row.ex:374
 #, elixir-autogen, elixir-format
 msgid "It is fine"
 msgstr ""
@@ -7112,7 +7112,7 @@ msgstr ""
 msgid "Only the rules have read this text: what carries no doubt is not checked, so read the play through."
 msgstr ""
 
-#: lib/playcode_web/live/admin/play_text_row.ex:338
+#: lib/playcode_web/live/admin/play_text_row.ex:342
 #, elixir-autogen, elixir-format
 msgid "Playcode proposes"
 msgstr ""
@@ -7357,7 +7357,7 @@ msgstr ""
 msgid "review"
 msgstr ""
 
-#: lib/playcode_web/live/admin/play_text_row.ex:380
+#: lib/playcode_web/live/admin/play_text_row.ex:384
 #, elixir-autogen, elixir-format
 msgid "said aside"
 msgstr ""
@@ -7429,12 +7429,12 @@ msgstr ""
 msgid "Drop the play's .docx, premarked or as it was typed: Playcode reads it into pieces, beside the play they make. Nothing is stored until you import."
 msgstr ""
 
-#: lib/playcode_web/live/admin/play_text_row.ex:260
+#: lib/playcode_web/live/admin/play_text_row.ex:261
 #, elixir-autogen, elixir-format
 msgid "Error:"
 msgstr ""
 
-#: lib/playcode_web/live/admin/play_text_row.ex:350
+#: lib/playcode_web/live/admin/play_text_row.ex:354
 #, elixir-autogen, elixir-format
 msgid "Make “%{words}” the initial part"
 msgstr ""
@@ -7471,12 +7471,12 @@ msgstr ""
 msgid "The text"
 msgstr ""
 
-#: lib/playcode_web/live/admin/play_text_row.ex:261
+#: lib/playcode_web/live/admin/play_text_row.ex:262
 #, elixir-autogen, elixir-format
 msgid "Warning:"
 msgstr ""
 
-#: lib/playcode_web/live/admin/play_text_row.ex:284
+#: lib/playcode_web/live/admin/play_text_row.ex:288
 #, elixir-autogen, elixir-format
 msgid "no tag"
 msgstr ""
@@ -7501,7 +7501,7 @@ msgstr ""
 msgid "Reading view"
 msgstr ""
 
-#: lib/playcode_web/live/admin/play_text_row.ex:571
+#: lib/playcode_web/live/admin/play_text_row.ex:577
 #, elixir-autogen, elixir-format
 msgid "no tag: stored as unrecognised"
 msgstr ""
@@ -7537,7 +7537,7 @@ msgid_plural "… %{count} lines with no doubt"
 msgstr[0] ""
 msgstr[1] ""
 
-#: lib/playcode_web/live/admin/play_text_row.ex:551
+#: lib/playcode_web/live/admin/play_text_row.ex:557
 #, elixir-autogen, elixir-format
 msgid "(%{count} lines)"
 msgstr ""
@@ -7547,7 +7547,7 @@ msgstr ""
 msgid "Original: %{title}"
 msgstr ""
 
-#: lib/playcode_web/live/admin/play_text_row.ex:561
+#: lib/playcode_web/live/admin/play_text_row.ex:567
 #, elixir-autogen, elixir-format
 msgid "speech"
 msgstr ""
@@ -7644,12 +7644,12 @@ msgid_plural "%{count} tags"
 msgstr[0] ""
 msgstr[1] ""
 
-#: lib/playcode_web/live/admin/play_text_row.ex:286
+#: lib/playcode_web/live/admin/play_text_row.ex:290
 #, elixir-autogen, elixir-format
 msgid "Bookmarked:"
 msgstr ""
 
-#: lib/playcode_web/live/admin/play_text_row.ex:400
+#: lib/playcode_web/live/admin/play_text_row.ex:404
 #, elixir-autogen, elixir-format
 msgid "Keep"
 msgstr ""
@@ -7669,23 +7669,23 @@ msgstr ""
 msgid "Premarked: every line as you tagged it."
 msgstr ""
 
-#: lib/playcode_web/live/admin/play_text_row.ex:413
+#: lib/playcode_web/live/admin/play_text_row.ex:417
 #, elixir-autogen, elixir-format
 msgid "Remove bookmark"
 msgstr ""
 
-#: lib/playcode_web/live/admin/play_text_row.ex:414
+#: lib/playcode_web/live/admin/play_text_row.ex:418
 #, elixir-autogen, elixir-format
 msgid "To come back to"
 msgstr ""
 
-#: lib/playcode_web/live/admin/play_text_row.ex:392
-#: lib/playcode_web/live/admin/play_text_row.ex:393
+#: lib/playcode_web/live/admin/play_text_row.ex:396
+#: lib/playcode_web/live/admin/play_text_row.ex:397
 #, elixir-autogen, elixir-format
 msgid "Why come back to it (optional)"
 msgstr ""
 
-#: lib/playcode_web/live/admin/play_text_row.ex:364
+#: lib/playcode_web/live/admin/play_text_row.ex:368
 #, elixir-autogen, elixir-format
 msgid "more…"
 msgstr ""
@@ -7754,3 +7754,8 @@ msgid "%{count} prologue"
 msgid_plural "%{count} prologues"
 msgstr[0] ""
 msgstr[1] ""
+
+#: lib/playcode_web/live/admin/play_text_row.ex:285
+#, elixir-autogen, elixir-format
+msgid "closes the act"
+msgstr ""

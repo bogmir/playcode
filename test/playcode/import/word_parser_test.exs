@@ -546,7 +546,16 @@ defmodule Playcode.Import.WordParserTest do
        ["EJERCICIO", "", "JORNADA I", "{e}Escena 1", "{p}FEBO  {v}Hello."],
        [{"jornada", "1", "JORNADA I", ["Escena 1"]}]},
       {"{e}THE END closes the play instead of opening a scene",
-       ["{e}1.1", "{p}JOHN  {v}Hello.", "{e}THE END"], [{"acto", "1", "Act 1", ["1.1"]}]}
+       ["{e}1.1", "{p}JOHN  {v}Hello.", "{e}THE END"], [{"acto", "1", "Act 1", ["1.1"]}]},
+      {"{e}END OF THE FIRST ACT closes its act instead of opening a scene (The Great Semiramis)",
+       [
+         "{e}1.1",
+         "{p}MENON  {v}One.",
+         "{e}END OF THE FIRST ACT",
+         "{e}2.1",
+         "{p}MENON  {v}Two.",
+         "{e}END OF THE TRAGEDY"
+       ], [{"acto", "1", "Act 1", ["1.1"]}, {"acto", "2", "Act 2", ["2.1"]}]}
     ]
 
     for {what, paragraphs, expected} <- @outlines do

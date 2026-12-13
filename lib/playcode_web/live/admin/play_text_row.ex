@@ -232,6 +232,7 @@ defmodule PlaycodeWeb.Admin.PlayTextRow do
   attr :error, :boolean, required: true
 
   attr :bookmark, :string, default: nil
+  attr :closes_act, :boolean, default: false
 
   defp piece(assigns) do
     ~H"""
@@ -279,6 +280,9 @@ defmodule PlaycodeWeb.Admin.PlayTextRow do
         <.inline_content text={@piece.text} />
         <span :if={@piece.aside} class="badge badge-sm badge-outline ml-1 not-italic">
           {gettext("aside")}
+        </span>
+        <span :if={@closes_act} class="badge badge-sm badge-outline ml-1 font-sans font-normal">
+          {gettext("closes the act")}
         </span>
         <span :if={@piece.source == :untagged} class="badge badge-sm badge-outline ml-1 font-sans">
           {gettext("no tag")}
@@ -464,6 +468,7 @@ defmodule PlaycodeWeb.Admin.PlayTextRow do
   attr :lead, :map, default: nil
   attr :open, :map, default: nil, doc: "the editor's runs and initial, when the row is open"
   attr :changed, :integer, default: nil, doc: "the review that last changed the row"
+  attr :closes_act, :boolean, default: false
 
   def row(assigns) do
     ~H"""
@@ -492,6 +497,7 @@ defmodule PlaycodeWeb.Admin.PlayTextRow do
           doubt={@doubt}
           warning={@warning}
           error={@errors != []}
+          closes_act={@closes_act}
         />
       </div>
       <div

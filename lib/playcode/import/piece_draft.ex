@@ -2,7 +2,8 @@ defmodule Playcode.Import.PieceDraft do
   @moduledoc """
   The play a review's pieces would make (`WordParser.draft/2` over
   `TextFromWord.premarked_lines/1`), told back on the pieces: the import's warnings and errors
-  on the piece each is about, and each verse's number and split-verse lead.
+  on the piece each is about, each verse's number and split-verse lead, and the headings the
+  import reads as their act's closing words.
 
   The draft speaks of lines; a line's pieces share them by kind. A verse line or prose
   element takes the line's spoken pieces in order, so prose the import joins onto the line
@@ -13,7 +14,14 @@ defmodule Playcode.Import.PieceDraft do
   require Piece
   alias Playcode.PlayContent.{Element, SplitVerses}
 
-  @empty %{draft: nil, warnings: %{}, errors: %{}, numbers: %{}, leads: %{}}
+  @empty %{
+    draft: nil,
+    warnings: %{},
+    errors: %{},
+    numbers: %{},
+    leads: %{},
+    closings: MapSet.new()
+  }
 
   def build(pieces, play) do
     lines = TextFromWord.premarked_lines(pieces)
@@ -49,7 +57,8 @@ defmodule Playcode.Import.PieceDraft do
             piece_id = spoken[element_id],
             into: %{},
             do: {piece_id, lead}
-          )
+          ),
+        closings: act_closing_headings(draft, on_line)
       }
     end
   end
@@ -71,7 +80,8 @@ defmodule Playcode.Import.PieceDraft do
       warnings: Map.get(review.warnings, piece.id, []),
       errors: Map.get(review.errors, piece.id, []),
       number: review.numbers[piece.id],
-      lead: review.leads[piece.id]
+      lead: review.leads[piece.id],
+      closes_act: piece.id in review.closings
     }
   end
 
@@ -121,6 +131,15 @@ defmodule Playcode.Import.PieceDraft do
       Enum.zip_with(elements, pieces, &{&1.id, &2.id})
     end)
     |> Map.new()
+  end
+
+  defp act_closing_headings(draft, on_line) do
+    for element <- all_elements(draft.divisions),
+        element.type == "trailer",
+        piece <- elem(on_line, Map.fetch!(draft.lines, element.id)),
+        Piece.is_heading(piece.kind),
+        into: MapSet.new(),
+        do: piece.id
   end
 
   defp all_elements(divisions) do
