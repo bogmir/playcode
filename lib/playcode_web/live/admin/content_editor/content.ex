@@ -8,7 +8,7 @@ defmodule PlaycodeWeb.Admin.ContentEditor.Content do
 
   import PlaycodeWeb.Admin.ContentEditor.Components
 
-  alias Playcode.PlayContent.InlineMarkup
+  alias Playcode.PlayContent.{InlineMarkup, Stanzas}
   alias PlaycodeWeb.Components.PlayText
   alias PlaycodeWeb.PlayLabels
 
@@ -748,7 +748,7 @@ defmodule PlaycodeWeb.Admin.ContentEditor.Content do
         <label class="label" for={@form[:verse_type].id}>
           <span class="label-text font-medium">{gettext("Verse Type")}</span>
         </label>
-        <.input field={@form[:verse_type]} type="select" options={verse_types()} />
+        <.input field={@form[:verse_type]} type="select" options={[{"", ""} | Stanzas.options()]} />
         <label class="label mt-4" for={@form[:content].id}>
           <span class="label-text font-medium">{gettext("Heading")}</span>
         </label>
@@ -823,25 +823,6 @@ defmodule PlaycodeWeb.Admin.ContentEditor.Content do
       user={@user}
     />
     """
-  end
-
-  defp verse_types do
-    [
-      {"", ""},
-      {"Redondilla", "redondilla"},
-      {"Romance", "romance"},
-      {"Romance tirada", "romance_tirada"},
-      {"Octava real", "octava_real"},
-      {"Soneto", "soneto"},
-      {"Decima", "decima"},
-      {"Terceto", "terceto"},
-      {"Silva", "silva"},
-      {"Quintilla", "quintilla"},
-      {"Lira", "lira"},
-      {"Cancion", "cancion"},
-      {"Free", "free"},
-      {"Otro", "otro"}
-    ]
   end
 
   defp part_options do
