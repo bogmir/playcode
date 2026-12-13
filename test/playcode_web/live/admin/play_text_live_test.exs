@@ -12,6 +12,8 @@ defmodule PlaycodeWeb.Admin.PlayTextLiveTest do
   import Playcode.ImportHelpers,
     only: [docx: 1, docx_body: 1, write_tmp!: 2, export_tei: 1, xml_elements: 2, xml_texts: 2]
 
+  import PlaycodeWeb.PlayContentEditorHelpers, only: [exported_stanza_types: 1]
+
   alias Playcode.{ActivityLog, Catalogue, PlayContent}
 
   @ejercicio "test/fixtures/word_files/ejercicio.docx"
@@ -572,6 +574,76 @@ defmodule PlaycodeWeb.Admin.PlayTextLiveTest do
     assert has_element?(lv, "#row-3", t("closes the act"))
     assert has_element?(lv, "#row-7", t("closes the act"))
     refute has_element?(lv, "#row-0", t("closes the act"))
+  end
+
+  # FileMaker's button: a type given to one {M} goes to every {M} after it with none, up to
+  # the first that has one, so a researcher types a run of 70 redondillas once.
+  describe "a stanza's type" do
+    @stanzas "{e}Escena 1\n{p}LAURA {M}Uno,\n{v}dos,\n{p}FEBO {M}tres,\n{v}cuatro,\n{p}LAURA {M}cinco,\n{v}seis,\n{p}FEBO {M}siete,\n{v}ocho."
+
+    defp give_type(lv, words, type) do
+      piece(lv, words) |> render_click()
+      lv |> form("#text-stanza-type", stanza_type: type) |> render_change()
+    end
+
+    defp typed?(lv, id, name), do: has_element?(lv, "#row-#{id} [data-stanza]", name)
+
+    test "is shown on its {M}, given down to the first stanza that has one, and imported",
+         %{conn: conn, play: play} do
+      lv = conn |> open_page(play) |> paste(@stanzas)
+
+      give_type(lv, "cinco", "quintilla")
+      give_type(lv, "Uno,", "redondilla")
+      assert typed?(lv, 2, t("Redondilla"))
+      refute typed?(lv, 5, t("Redondilla"))
+
+      lv |> element("#text-fill") |> render_click()
+
+      assert typed?(lv, 5, t("Redondilla"))
+      assert typed?(lv, 8, t("Quintilla"))
+      refute typed?(lv, 11, t("Redondilla"))
+
+      render_async(lv)
+      import_text(lv)
+
+      assert exported_stanza_types(play) == ["redondilla", "redondilla", "quintilla", nil]
+    end
+
+    test "given down, leaves the warnings of the stanzas it reaches open",
+         %{conn: conn, play: play} do
+      lv =
+        conn
+        |> open_page(play)
+        |> paste("{e}Escena 1\n{p}LAURA {M}Uno,\n{v}dos,\n{p}FEBO {M}{tf}tres,\n{v}cuatro.")
+
+      render_async(lv)
+      assert has_element?(lv, "#piece-5[data-warning]")
+      assert has_element?(lv, "#text-summary", n("1 warning", "%{count} warnings", 1))
+
+      give_type(lv, "Uno,", "redondilla")
+      lv |> element("#text-fill") |> render_click()
+      render_async(lv)
+
+      assert typed?(lv, 5, t("Redondilla"))
+      assert has_element?(lv, "#piece-5[data-warning]")
+      assert has_element?(lv, "#text-summary", n("1 warning", "%{count} warnings", 1))
+    end
+
+    test "of each of two stanzas one line opens is imported on its own stanza",
+         %{conn: conn, play: play} do
+      import_typed = fn types ->
+        lv = conn |> open_page(play) |> paste("{e}Escena 1\n{p}FEBO {M}uno {M}dos")
+        for {words, type} <- types, do: give_type(lv, words, type)
+        render_async(lv)
+        import_text(lv)
+        exported_stanza_types(play)
+      end
+
+      assert import_typed.([{"dos", "redondilla"}]) == [nil, "redondilla"]
+
+      assert import_typed.([{"uno", "quintilla"}, {"dos", "redondilla"}]) ==
+               ["quintilla", "redondilla"]
+    end
   end
 
   describe "going through a long play" do

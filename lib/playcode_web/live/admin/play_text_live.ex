@@ -26,7 +26,7 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
   }
 
   require Piece
-  alias Playcode.PlayContent.InlineMarkup
+  alias Playcode.PlayContent.{InlineMarkup, Stanzas}
   alias PlaycodeWeb.Admin.PlayTextRow
 
   import PlaycodeWeb.Components.PlayText, only: [inline_content: 1]
@@ -328,6 +328,28 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
 
   defp event("stanza", _params, socket), do: {:noreply, socket}
 
+  defp event("stanza_type", %{"stanza_type" => type}, %{assigns: %{open: id}} = socket)
+       when id != nil do
+    if type in ["" | Stanzas.types()],
+      do: {:noreply, review(socket, id, stanza_type: if(type != "", do: type))},
+      else: {:noreply, socket}
+  end
+
+  defp event("stanza_type", _params, socket), do: {:noreply, socket}
+
+  defp event("fill_stanza", _params, %{assigns: %{open: id}} = socket) when id != nil do
+    pieces = TextFromWord.fill_stanza_type(socket.assigns.pieces, id)
+
+    {:noreply,
+     socket
+     |> assign(pieces: pieces, doubts: Enum.count(pieces, &Piece.doubt?/1))
+     |> assign_review(socket.assigns.review)
+     |> flash_rows()
+     |> push_event("text:keep", %{corrections: KeptReview.corrections(pieces)})}
+  end
+
+  defp event("fill_stanza", _params, socket), do: {:noreply, socket}
+
   defp event("fix", _params, %{assigns: %{open: id}} = socket) when id != nil do
     %{review: review, pieces: pieces} = socket.assigns
 
@@ -348,7 +370,9 @@ defmodule PlaycodeWeb.Admin.PlayTextLive do
     %{play: play, pieces: pieces} = socket.assigns
     paragraphs = pieces |> TextFromWord.premarked() |> WordParser.paragraphs_from_text()
 
-    case WordParser.import_content(play.id, paragraphs) do
+    case WordParser.import_content(play.id, paragraphs,
+           stanza_types: TextFromWord.stanza_types(pieces)
+         ) do
       {:ok, _play} ->
         if socket.assigns.format == :unmarked, do: log_review(socket)
 

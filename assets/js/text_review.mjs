@@ -14,6 +14,7 @@ export function keyAction(event, open) {
   if (!open) return null
   if (key === "m") return "bookmark"
   if (key === "e") return "stanza"
+  if (key === "a") return "fill_stanza"
   if (key === "escape") return "close"
   if (key === "enter") return "fine"
   if (/^[0-9]$/.test(key)) return {kind: (Number(key) + 9) % 10}
@@ -108,6 +109,7 @@ export const TextReview = {
     else if (action === "next_bookmark") this.pushEvent("next_bookmark", {})
     else if (action === "bookmark") this.pushEvent("bookmark", {id: open})
     else if (action === "stanza") click("#text-stanza")
+    else if (action === "fill_stanza") click("#text-fill")
     else if (action === "close") click("#text-close")
     else if (action === "fine") click("#text-fine")
     else if (action?.kind !== undefined) document.querySelectorAll("#text-editor [data-kind]")[action.kind]?.click()

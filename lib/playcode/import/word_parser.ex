@@ -136,7 +136,7 @@ defmodule Playcode.Import.WordParser do
   defp tag_to_atom("a"), do: :act
   defp tag_to_atom("text"), do: :text
 
-  defp parse_content(paragraphs) do
+  defp parse_content(paragraphs, stanza_types) do
     {lines, closings, aside_resumes} = paragraphs |> Enum.map(&segments/1) |> mend()
     parsed_lines = Enum.with_index(lines)
 
@@ -145,6 +145,7 @@ defmodule Playcode.Import.WordParser do
     state = %{
       current_speech: nil,
       line: nil,
+      stanza_types: stanza_types,
       closings: closings,
       aside_resumes: aside_resumes,
       dropped: []
@@ -665,10 +666,15 @@ defmodule Playcode.Import.WordParser do
   defp build_children(segments, state) do
     segments
     |> Enum.reject(fn {tag, _} -> tag in [:speaker, :scene, :aside, :text, :act] end)
-    |> Enum.map(fn
-      {:stanza, ""} -> %{type: "line_group", content: nil, children: []}
-      segment -> child(segment)
+    |> Enum.map_reduce(Map.get(state.stanza_types, state.line, []), fn
+      {:stanza, ""}, types ->
+        {%{type: "line_group", content: nil, verse_type: List.first(types), children: []},
+         Enum.drop(types, 1)}
+
+      segment, types ->
+        {child(segment), types}
     end)
+    |> elem(0)
     |> Enum.map(&Map.put(&1, :line, state.line))
     |> Enum.reduce([], &join_pieces_split_by_stage/2)
     |> Enum.reverse()
@@ -869,10 +875,12 @@ defmodule Playcode.Import.WordParser do
   @doc """
   The play `paragraphs` would make, as `WordDraft` builds it, without writing anything:
   `{:ok, %{divisions, paratexts, lines, warnings, summary}}`. `play` comes with its
-  paratexts, the ones the import keeps printed beside the new ones.
+  paratexts, the ones the import keeps printed beside the new ones. `stanza_types:` gives
+  the stanzas `{M}` opens on a line their types, by the line's index: a list in the order of
+  the line's `{M}`s, `nil` for a stanza with none.
   """
-  def draft(paragraphs, play) do
-    with {:ok, parsed} <- parse_content(paragraphs) do
+  def draft(paragraphs, play, opts \\ []) do
+    with {:ok, parsed} <- parse_content(paragraphs, Keyword.get(opts, :stanza_types, %{})) do
       draft = parsed |> WordDraft.build(play) |> refuse_empty(paragraphs)
       texts = paragraphs |> Enum.map(&String.trim/1) |> List.to_tuple()
 
@@ -906,7 +914,7 @@ defmodule Playcode.Import.WordParser do
     with {:ok, paragraphs} <- paragraphs(path), do: import_content(play_id, paragraphs)
   end
 
-  def import_content(play_id, paragraphs) when is_list(paragraphs) do
+  def import_content(play_id, paragraphs, opts \\ []) when is_list(paragraphs) do
     alias Playcode.Repo
     alias Playcode.Catalogue.Paratext
     alias Playcode.PlayContent.{Character, Division, Element}
@@ -915,7 +923,7 @@ defmodule Playcode.Import.WordParser do
     play = Catalogue.get_play_with_all!(play_id)
 
     with false <- play.is_complete,
-         {:ok, draft} <- draft(paragraphs, play),
+         {:ok, draft} <- draft(paragraphs, play, opts),
          [] <- draft.errors do
       Repo.transaction(fn ->
         Repo.delete_all(from e in Element, where: e.play_id == ^play_id)

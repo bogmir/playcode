@@ -332,6 +332,7 @@ defmodule Playcode.Import.WordDraft do
           speaker_label: element[:speaker_label],
           part: element[:part],
           rend: element[:rend],
+          verse_type: element[:verse_type],
           is_aside: element[:is_aside] || false,
           aside_continues: element[:aside_continues] || false,
           position: position

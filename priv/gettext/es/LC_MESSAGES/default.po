@@ -991,8 +991,8 @@ msgid "You must log in to access this page."
 msgstr "Debe iniciar sesión para acceder a esta página."
 
 #: lib/playcode_web/live/admin/content_editor/content.ex:389
-#: lib/playcode_web/live/admin/play_text_row.ex:288
-#: lib/playcode_web/live/admin/play_text_row.ex:350
+#: lib/playcode_web/live/admin/play_text_row.ex:294
+#: lib/playcode_web/live/admin/play_text_row.ex:356
 #, elixir-autogen, elixir-format
 msgid "aside"
 msgstr "aparte"
@@ -1835,13 +1835,13 @@ msgstr "Proyecto y editorial"
 msgid "Project Description"
 msgstr "Descripción del proyecto"
 
-#: lib/playcode_web/live/admin/play_text_live.ex:358
+#: lib/playcode_web/live/admin/play_text_live.ex:382
 #, elixir-autogen, elixir-format
 msgid "Content imported successfully."
 msgstr "Contenido importado correctamente."
 
 #: lib/playcode_web/live/admin/play_text_live.ex:106
-#: lib/playcode_web/live/admin/play_text_live.ex:1021
+#: lib/playcode_web/live/admin/play_text_live.ex:1045
 #, elixir-autogen, elixir-format
 msgid "Only .docx files are accepted."
 msgstr "Solo se aceptan archivos .docx."
@@ -3320,7 +3320,7 @@ msgstr "Libro o revista"
 #: lib/playcode_web/components/play_text.ex:708
 #: lib/playcode_web/components/play_text.ex:726
 #: lib/playcode_web/live/admin/play_bibliography_live.ex:364
-#: lib/playcode_web/live/admin/play_text_row.ex:439
+#: lib/playcode_web/live/admin/play_text_row.ex:473
 #, elixir-autogen, elixir-format
 msgid "Close"
 msgstr "Cerrar"
@@ -3431,7 +3431,7 @@ msgstr "Artículo de revista"
 #: lib/playcode_web/live/admin/content_editor/content.ex:681
 #: lib/playcode_web/live/admin/content_editor/paratexts.ex:98
 #: lib/playcode_web/live/admin/entry_fields.ex:24
-#: lib/playcode_web/live/admin/play_text_row.ex:363
+#: lib/playcode_web/live/admin/play_text_row.ex:369
 #, elixir-autogen, elixir-format
 msgid "Kind"
 msgstr "Tipo"
@@ -6515,7 +6515,7 @@ msgstr "Edición digital"
 msgid "Research"
 msgstr "Investigación"
 
-#: lib/playcode_web/live/admin/play_text_live.ex:509
+#: lib/playcode_web/live/admin/play_text_live.ex:533
 #: lib/playcode_web/play_labels.ex:294
 #, elixir-autogen, elixir-format
 msgid "Review"
@@ -6923,21 +6923,21 @@ msgstr "Completas"
 msgid "(( with no )): the aside is not read"
 msgstr "(( sin )): el aparte no se lee"
 
-#: lib/playcode_web/live/admin/play_text_live.ex:831
+#: lib/playcode_web/live/admin/play_text_live.ex:855
 #, elixir-autogen, elixir-format
 msgid "1 act"
 msgid_plural "%{count} acts"
 msgstr[0] "1 acto"
 msgstr[1] "%{count} actos"
 
-#: lib/playcode_web/live/admin/play_text_live.ex:833
+#: lib/playcode_web/live/admin/play_text_live.ex:857
 #, elixir-autogen, elixir-format
 msgid "1 scene"
 msgid_plural "%{count} scenes"
 msgstr[0] "1 escena"
 msgstr[1] "%{count} escenas"
 
-#: lib/playcode_web/live/admin/play_text_live.ex:834
+#: lib/playcode_web/live/admin/play_text_live.ex:858
 #, elixir-autogen, elixir-format
 msgid "1 verse"
 msgid_plural "%{count} verses"
@@ -6974,7 +6974,7 @@ msgstr "Marca que Playcode no conoce: queda en el texto tal cual"
 msgid "An initial part no final part closes"
 msgstr "Parte inicial de un verso partido que ninguna parte final cierra"
 
-#: lib/playcode_web/live/admin/play_text_live.ex:869
+#: lib/playcode_web/live/admin/play_text_live.ex:893
 #, elixir-autogen, elixir-format
 msgid "Import and replace the text"
 msgstr "Importar y sustituir el texto"
@@ -6984,17 +6984,17 @@ msgstr "Importar y sustituir el texto"
 msgid "Markup Playcode cannot store: correct it to import"
 msgstr "Marcado que Playcode no puede guardar: corrígelo para importar"
 
-#: lib/playcode_web/live/admin/play_text_live.ex:841
+#: lib/playcode_web/live/admin/play_text_live.ex:865
 #, elixir-autogen, elixir-format
 msgid "No warnings."
 msgstr "Sin avisos."
 
-#: lib/playcode_web/live/admin/play_text_live.ex:872
+#: lib/playcode_web/live/admin/play_text_live.ex:896
 #, elixir-autogen, elixir-format
 msgid "Replaces the play's text, its characters and their notes. Keeps the play's details, editors, sources, bibliography, witnesses, places, performances and the paratexts typed by hand. Warnings do not stop the import: an unrecognised line is stored, to correct in the content editor."
 msgstr "Sustituye el texto de la obra, sus personajes y sus notas. Conserva los datos de la obra, editores, fuentes, bibliografía, testimonios, lugares, representaciones y los paratextos escritos a mano. Los avisos no impiden importar: una línea no reconocida se guarda y se corrige luego en el editor de contenido."
 
-#: lib/playcode_web/live/admin/play_text_live.ex:851
+#: lib/playcode_web/live/admin/play_text_live.ex:875
 #, elixir-autogen, elixir-format
 msgid "Speeches by speaker"
 msgstr "Parlamentos por personaje"
@@ -7004,12 +7004,12 @@ msgstr "Parlamentos por personaje"
 msgid "Text before the line's first tag, which is lost"
 msgstr "Texto antes de la primera marca de la línea: se pierde"
 
-#: lib/playcode_web/live/admin/play_text_live.ex:776
+#: lib/playcode_web/live/admin/play_text_live.ex:800
 #, elixir-autogen, elixir-format
 msgid "The text is too long to read."
 msgstr "El texto es demasiado largo para leerlo."
 
-#: lib/playcode_web/live/admin/play_text_live.ex:365
+#: lib/playcode_web/live/admin/play_text_live.ex:389
 #, elixir-autogen, elixir-format
 msgid "The text was not imported."
 msgstr "El texto no se ha importado."
@@ -7034,12 +7034,12 @@ msgstr "acotación"
 msgid "verse"
 msgstr "verso"
 
-#: lib/playcode_web/live/admin/play_text_live.ex:744
+#: lib/playcode_web/live/admin/play_text_live.ex:768
 #, elixir-autogen, elixir-format
 msgid "Drop or choose the .docx"
 msgstr "Suelta o elige el .docx"
 
-#: lib/playcode_web/live/admin/play_text_live.ex:826
+#: lib/playcode_web/live/admin/play_text_live.ex:850
 #, elixir-autogen, elixir-format
 msgid "Summary"
 msgstr "Resumen"
@@ -7049,12 +7049,12 @@ msgstr "Resumen"
 msgid "A scene with nothing but its heading"
 msgstr "Una escena sin más que su título"
 
-#: lib/playcode_web/live/admin/play_text_live.ex:1023
+#: lib/playcode_web/live/admin/play_text_live.ex:1047
 #, elixir-autogen, elixir-format
 msgid "One file at a time."
 msgstr "Un archivo cada vez."
 
-#: lib/playcode_web/live/admin/play_text_live.ex:1022
+#: lib/playcode_web/live/admin/play_text_live.ex:1046
 #, elixir-autogen, elixir-format
 msgid "The file is over 10 MB."
 msgstr "El archivo pasa de 10 MB."
@@ -7064,31 +7064,31 @@ msgstr "El archivo pasa de 10 MB."
 msgid "%{count} short lines running in the speech"
 msgstr "%{count} líneas cortas seguidas en el parlamento"
 
-#: lib/playcode_web/live/admin/play_text_row.ex:356
+#: lib/playcode_web/live/admin/play_text_row.ex:362
 #, elixir-autogen, elixir-format
 msgid "(the rules doubt it)"
 msgstr "(las reglas dudan)"
 
-#: lib/playcode_web/live/admin/play_text_live.ex:836
+#: lib/playcode_web/live/admin/play_text_live.ex:860
 #, elixir-autogen, elixir-format
 msgid "1 doubt"
 msgid_plural "%{count} doubts"
 msgstr[0] "1 duda"
 msgstr[1] "%{count} dudas"
 
-#: lib/playcode_web/live/admin/play_text_live.ex:843
+#: lib/playcode_web/live/admin/play_text_live.ex:867
 #, elixir-autogen, elixir-format
 msgid "1 reviewed"
 msgid_plural "%{count} reviewed"
 msgstr[0] "1 revisado"
 msgstr[1] "%{count} revisados"
 
-#: lib/playcode_web/live/admin/play_text_live.ex:936
+#: lib/playcode_web/live/admin/play_text_live.ex:960
 #, elixir-autogen, elixir-format
 msgid "A click on any piece opens it."
 msgstr "Un clic en cualquier trozo lo abre."
 
-#: lib/playcode_web/live/admin/play_text_row.ex:339
+#: lib/playcode_web/live/admin/play_text_row.ex:345
 #, elixir-autogen, elixir-format
 msgid "As typed · line %{number}"
 msgstr "Como se escribió · línea %{number}"
@@ -7098,27 +7098,27 @@ msgstr "Como se escribió · línea %{number}"
 msgid "Doubt:"
 msgstr "Duda:"
 
-#: lib/playcode_web/live/admin/play_text_live.ex:1009
+#: lib/playcode_web/live/admin/play_text_live.ex:1033
 #, elixir-autogen, elixir-format
 msgid "Front matter"
 msgstr "Preliminares"
 
-#: lib/playcode_web/live/admin/play_text_row.ex:380
+#: lib/playcode_web/live/admin/play_text_row.ex:386
 #, elixir-autogen, elixir-format
 msgid "It is fine"
 msgstr "Está bien"
 
-#: lib/playcode_web/live/admin/play_text_live.ex:847
+#: lib/playcode_web/live/admin/play_text_live.ex:871
 #, elixir-autogen, elixir-format
 msgid "Only the rules have read this text: what carries no doubt is not checked, so read the play through."
 msgstr "Solo las reglas han leído este texto: lo que no lleva duda no está comprobado, así que conviene leer la obra entera."
 
-#: lib/playcode_web/live/admin/play_text_row.ex:348
+#: lib/playcode_web/live/admin/play_text_row.ex:354
 #, elixir-autogen, elixir-format
 msgid "Playcode proposes"
 msgstr "Playcode propone"
 
-#: lib/playcode_web/live/admin/play_text_live.ex:738
+#: lib/playcode_web/live/admin/play_text_live.ex:762
 #, elixir-autogen, elixir-format
 msgid "The .docx"
 msgstr "El .docx"
@@ -7358,7 +7358,7 @@ msgstr "empieza por un verbo de entrada o salida"
 msgid "review"
 msgstr "revisión"
 
-#: lib/playcode_web/live/admin/play_text_row.ex:390
+#: lib/playcode_web/live/admin/play_text_row.ex:396
 #, elixir-autogen, elixir-format
 msgid "said aside"
 msgstr "dicho aparte"
@@ -7413,7 +7413,7 @@ msgstr "todo el párrafo en cursiva"
 msgid "with the verse before it makes the measure of one verse: does it continue it?"
 msgstr "con el verso anterior da la medida de un verso: ¿lo continúa?"
 
-#: lib/playcode_web/live/admin/play_text_live.ex:839
+#: lib/playcode_web/live/admin/play_text_live.ex:863
 #, elixir-autogen, elixir-format
 msgid "1 warning"
 msgid_plural "%{count} warnings"
@@ -7425,7 +7425,7 @@ msgstr[1] "%{count} avisos"
 msgid "Drop the play's .docx, premarked or as it was typed, and review the play before importing."
 msgstr "Suelta el .docx de la obra, premarcado o tal como se escribió, y revisa la obra antes de importarla."
 
-#: lib/playcode_web/live/admin/play_text_live.ex:725
+#: lib/playcode_web/live/admin/play_text_live.ex:749
 #, elixir-autogen, elixir-format
 msgid "Drop the play's .docx, premarked or as it was typed: Playcode reads it into pieces, beside the play they make. Nothing is stored until you import."
 msgstr "Suelta el .docx de la obra, premarcado o tal como se escribió: Playcode lo lee en trozos, junto a la obra que forman. Nada se guarda hasta importar."
@@ -7435,39 +7435,39 @@ msgstr "Suelta el .docx de la obra, premarcado o tal como se escribió: Playcode
 msgid "Error:"
 msgstr "Error:"
 
-#: lib/playcode_web/live/admin/play_text_row.ex:360
+#: lib/playcode_web/live/admin/play_text_row.ex:366
 #, elixir-autogen, elixir-format
 msgid "Make “%{words}” the initial part"
 msgstr "Hacer de «%{words}» la parte inicial"
 
-#: lib/playcode_web/live/admin/play_text_live.ex:901
+#: lib/playcode_web/live/admin/play_text_live.ex:925
 #, elixir-autogen, elixir-format
 msgid "Next (%{count})"
 msgstr "Siguiente (%{count})"
 
-#: lib/playcode_web/live/admin/play_text_live.ex:772
+#: lib/playcode_web/live/admin/play_text_live.ex:796
 #, elixir-autogen, elixir-format
 msgid "Read the text"
 msgstr "Leer el texto"
 
 #: lib/playcode_web/live/admin/play_detail_live.ex:567
 #: lib/playcode_web/live/admin/play_text_live.ex:46
-#: lib/playcode_web/live/admin/play_text_live.ex:723
+#: lib/playcode_web/live/admin/play_text_live.ex:747
 #, elixir-autogen, elixir-format
 msgid "Text from Word"
 msgstr "Texto desde Word"
 
-#: lib/playcode_web/live/admin/play_text_live.ex:892
+#: lib/playcode_web/live/admin/play_text_live.ex:916
 #, elixir-autogen, elixir-format
 msgid "The play as tagged"
 msgstr "La obra tal como está marcada"
 
-#: lib/playcode_web/live/admin/play_text_live.ex:891
+#: lib/playcode_web/live/admin/play_text_live.ex:915
 #, elixir-autogen, elixir-format
 msgid "The play as the rules read it"
 msgstr "La obra tal como la leen las reglas"
 
-#: lib/playcode_web/live/admin/play_text_live.ex:765
+#: lib/playcode_web/live/admin/play_text_live.ex:789
 #, elixir-autogen, elixir-format
 msgid "The text"
 msgstr "El texto"
@@ -7477,78 +7477,78 @@ msgstr "El texto"
 msgid "Warning:"
 msgstr "Aviso:"
 
-#: lib/playcode_web/live/admin/play_text_row.ex:294
+#: lib/playcode_web/live/admin/play_text_row.ex:300
 #, elixir-autogen, elixir-format
 msgid "no tag"
 msgstr "sin marca"
 
-#: lib/playcode_web/live/admin/play_text_live.ex:763
+#: lib/playcode_web/live/admin/play_text_live.ex:787
 #, elixir-autogen, elixir-format
 msgid "or paste the text"
 msgstr "o pega el texto"
 
-#: lib/playcode_web/live/admin/play_text_live.ex:748
+#: lib/playcode_web/live/admin/play_text_live.ex:772
 #, elixir-autogen, elixir-format
 msgid "premarked with {P} {V} {AC}…, or as typed, with no tags"
 msgstr "premarcado con {P} {V} {AC}…, o tal como se escribió, sin marcas"
 
-#: lib/playcode_web/live/admin/play_text_live.ex:972
+#: lib/playcode_web/live/admin/play_text_live.ex:996
 #, elixir-autogen, elixir-format
 msgid "Panes"
 msgstr "Paneles"
 
-#: lib/playcode_web/live/admin/play_text_live.ex:510
+#: lib/playcode_web/live/admin/play_text_live.ex:534
 #, elixir-autogen, elixir-format
 msgid "Reading view"
 msgstr "Vista de lectura"
 
-#: lib/playcode_web/live/admin/play_text_row.ex:594
+#: lib/playcode_web/live/admin/play_text_row.ex:628
 #, elixir-autogen, elixir-format
 msgid "no tag: stored as unrecognised"
 msgstr "sin marca: se guarda como no reconocida"
 
-#: lib/playcode_web/live/admin/play_text_live.ex:789
-#: lib/playcode_web/live/admin/play_text_live.ex:906
+#: lib/playcode_web/live/admin/play_text_live.ex:813
+#: lib/playcode_web/live/admin/play_text_live.ex:930
 #, elixir-autogen, elixir-format
 msgid "1 bookmark"
 msgid_plural "%{count} bookmarks"
 msgstr[0] "1 marcador"
 msgstr[1] "%{count} marcadores"
 
-#: lib/playcode_web/live/admin/play_text_live.ex:955
-#: lib/playcode_web/live/admin/play_text_live.ex:958
+#: lib/playcode_web/live/admin/play_text_live.ex:979
+#: lib/playcode_web/live/admin/play_text_live.ex:982
 #, elixir-autogen, elixir-format
 msgid "Go to"
 msgstr "Ir a"
 
-#: lib/playcode_web/live/admin/play_text_live.ex:922
+#: lib/playcode_web/live/admin/play_text_live.ex:946
 #, elixir-autogen, elixir-format
 msgid "On the open piece: M. To the next bookmark: '"
 msgstr "En el trozo abierto: M. Al marcador siguiente: '"
 
-#: lib/playcode_web/live/admin/play_text_live.ex:934
+#: lib/playcode_web/live/admin/play_text_live.ex:958
 #, elixir-autogen, elixir-format
 msgid "Show every line"
 msgstr "Mostrar todas las líneas"
 
-#: lib/playcode_web/live/admin/play_text_live.ex:711
+#: lib/playcode_web/live/admin/play_text_live.ex:735
 #, elixir-autogen, elixir-format
 msgid "… 1 line with no doubt"
 msgid_plural "… %{count} lines with no doubt"
 msgstr[0] "… 1 línea sin dudas"
 msgstr[1] "… %{count} líneas sin dudas"
 
-#: lib/playcode_web/live/admin/play_text_row.ex:574
+#: lib/playcode_web/live/admin/play_text_row.ex:608
 #, elixir-autogen, elixir-format
 msgid "(%{count} lines)"
 msgstr "(%{count} líneas)"
 
-#: lib/playcode_web/live/admin/play_text_live.ex:511
+#: lib/playcode_web/live/admin/play_text_live.ex:535
 #, elixir-autogen, elixir-format
 msgid "Original: %{title}"
 msgstr "Original: %{title}"
 
-#: lib/playcode_web/live/admin/play_text_row.ex:584
+#: lib/playcode_web/live/admin/play_text_row.ex:618
 #, elixir-autogen, elixir-format
 msgid "speech"
 msgstr "parlamento"
@@ -7583,24 +7583,24 @@ msgstr "(( o )) separado de su pareja por una marca: el aparte no se lee"
 msgid "The browser could not keep this review: reloading the page would lose it."
 msgstr "El navegador no pudo guardar esta revisión: al recargar la página se perdería."
 
-#: lib/playcode_web/live/admin/play_text_live.ex:785
+#: lib/playcode_web/live/admin/play_text_live.ex:809
 #, elixir-autogen, elixir-format
 msgid "%{name} would replace the text you are reviewing. Its review would be lost: %{reviewed}, %{bookmarks}."
 msgstr "%{name} sustituiría el texto que estás revisando. Se perdería su revisión: %{reviewed}, %{bookmarks}."
 
-#: lib/playcode_web/live/admin/play_text_live.ex:788
+#: lib/playcode_web/live/admin/play_text_live.ex:812
 #, elixir-autogen, elixir-format
 msgid "1 reviewed piece"
 msgid_plural "%{count} reviewed pieces"
 msgstr[0] "1 trozo revisado"
 msgstr[1] "%{count} trozos revisados"
 
-#: lib/playcode_web/live/admin/play_text_live.ex:797
+#: lib/playcode_web/live/admin/play_text_live.ex:821
 #, elixir-autogen, elixir-format
 msgid "Keep reviewing"
 msgstr "Seguir revisando"
 
-#: lib/playcode_web/live/admin/play_text_live.ex:794
+#: lib/playcode_web/live/admin/play_text_live.ex:818
 #, elixir-autogen, elixir-format
 msgid "Replace the review"
 msgstr "Sustituir la revisión"
@@ -7631,67 +7631,67 @@ msgid_plural "%{count} syllables, near the play's verse of %{measure}, opening w
 msgstr[0] "1 sílaba, cerca de los versos de %{measure} de la obra, y empieza con mayúscula, como la línea de al lado: ¿verso dentro de la prosa?"
 msgstr[1] "%{count} sílabas, cerca de los versos de %{measure} de la obra, y empieza con mayúscula, como la línea de al lado: ¿verso dentro de la prosa?"
 
-#: lib/playcode_web/live/admin/play_text_live.ex:950
+#: lib/playcode_web/live/admin/play_text_live.ex:974
 #, elixir-autogen, elixir-format
 msgid "1 line number changed."
 msgid_plural "%{count} line numbers changed."
 msgstr[0] "Cambió 1 número de línea."
 msgstr[1] "Cambiaron %{count} números de línea."
 
-#: lib/playcode_web/live/admin/play_text_live.ex:805
+#: lib/playcode_web/live/admin/play_text_live.ex:829
 #, elixir-autogen, elixir-format
 msgid "1 tag"
 msgid_plural "%{count} tags"
 msgstr[0] "1 marca"
 msgstr[1] "%{count} marcas"
 
-#: lib/playcode_web/live/admin/play_text_row.ex:296
+#: lib/playcode_web/live/admin/play_text_row.ex:302
 #, elixir-autogen, elixir-format
 msgid "Bookmarked:"
 msgstr "Marcada para volver:"
 
-#: lib/playcode_web/live/admin/play_text_row.ex:421
+#: lib/playcode_web/live/admin/play_text_row.ex:455
 #, elixir-autogen, elixir-format
 msgid "Keep"
 msgstr "Guardar"
 
-#: lib/playcode_web/live/admin/play_text_live.ex:944
+#: lib/playcode_web/live/admin/play_text_live.ex:968
 #, elixir-autogen, elixir-format
 msgid "Line %{line}: %{from} became %{to}."
 msgstr "Línea %{line}: %{from} pasó a %{to}."
 
-#: lib/playcode_web/live/admin/play_text_live.ex:807
+#: lib/playcode_web/live/admin/play_text_live.ex:831
 #, elixir-autogen, elixir-format
 msgid "No tags: Playcode tagged it with its rules."
 msgstr "Sin marcas: Playcode lo ha marcado con sus reglas."
 
-#: lib/playcode_web/live/admin/play_text_live.ex:804
+#: lib/playcode_web/live/admin/play_text_live.ex:828
 #, elixir-autogen, elixir-format
 msgid "Premarked: every line as you tagged it."
 msgstr "Premarcado: cada línea tal como la marcaste."
 
-#: lib/playcode_web/live/admin/play_text_row.ex:434
+#: lib/playcode_web/live/admin/play_text_row.ex:468
 #, elixir-autogen, elixir-format
 msgid "Remove bookmark"
 msgstr "Quitar marca"
 
-#: lib/playcode_web/live/admin/play_text_row.ex:435
+#: lib/playcode_web/live/admin/play_text_row.ex:469
 #, elixir-autogen, elixir-format
 msgid "To come back to"
 msgstr "Para volver"
 
-#: lib/playcode_web/live/admin/play_text_row.ex:413
-#: lib/playcode_web/live/admin/play_text_row.ex:414
+#: lib/playcode_web/live/admin/play_text_row.ex:447
+#: lib/playcode_web/live/admin/play_text_row.ex:448
 #, elixir-autogen, elixir-format
 msgid "Why come back to it (optional)"
 msgstr "¿Por qué volver? (opcional)"
 
-#: lib/playcode_web/live/admin/play_text_row.ex:374
+#: lib/playcode_web/live/admin/play_text_row.ex:380
 #, elixir-autogen, elixir-format
 msgid "more…"
 msgstr "más…"
 
-#: lib/playcode_web/live/admin/play_text_live.ex:818
+#: lib/playcode_web/live/admin/play_text_live.ex:842
 #, elixir-autogen, elixir-format
 msgid "Download premarked .docx"
 msgstr "Descargar el .docx premarcado"
@@ -7756,13 +7756,28 @@ msgid_plural "%{count} prologues"
 msgstr[0] "%{count} prólogo"
 msgstr[1] "%{count} prólogos"
 
-#: lib/playcode_web/live/admin/play_text_row.ex:291
+#: lib/playcode_web/live/admin/play_text_row.ex:297
 #, elixir-autogen, elixir-format
 msgid "closes the act"
 msgstr "cierra el acto"
 
-#: lib/playcode_web/live/admin/play_text_row.ex:279
-#: lib/playcode_web/live/admin/play_text_row.ex:400
+#: lib/playcode_web/live/admin/play_text_row.ex:282
+#: lib/playcode_web/live/admin/play_text_row.ex:406
 #, elixir-autogen, elixir-format
 msgid "opens a stanza"
 msgstr "abre estrofa"
+
+#: lib/playcode_web/live/admin/play_text_row.ex:433
+#, elixir-autogen, elixir-format
+msgid "Give it to the next {M}, up to one with a type"
+msgstr "Aplicar a las {M} siguientes"
+
+#: lib/playcode_web/live/admin/play_text_row.ex:415
+#, elixir-autogen, elixir-format
+msgid "Stanza"
+msgstr "Estrofa"
+
+#: lib/playcode_web/live/admin/play_text_row.ex:422
+#, elixir-autogen, elixir-format
+msgid "none yet"
+msgstr "sin estrofa aún"

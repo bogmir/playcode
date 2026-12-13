@@ -6,13 +6,14 @@ defmodule Playcode.Import.Piece do
   aside tell a correction from a confirmation, and `source` says what gave its kind:
   `:rules`, a `:tag`, or the rules for text typed with no tag in a premarked file
   (`:untagged`). What comes before the first heading is front matter, written as typed and
-  never a doubt. `stanza` is the `{M}` before a verse: the verse opens a stanza.
+  never a doubt. `stanza` is the `{M}` before a verse: the verse opens a stanza, of
+  `stanza_type` (`Stanzas.types/0`) or of none yet.
 
   Each kind has its premarking tag and the segment `WordParser.segments/1` reads it as.
   """
 
-  @enforce_keys ~w(id line text kind aside stanza sure reasons reviewed front_matter
-                   proposed_kind proposed_aside source)a
+  @enforce_keys ~w(id line text kind aside stanza stanza_type sure reasons reviewed
+                   front_matter proposed_kind proposed_aside source)a
   defstruct @enforce_keys
 
   @kinds [

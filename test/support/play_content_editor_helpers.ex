@@ -60,6 +60,9 @@ defmodule PlaycodeWeb.PlayContentEditorHelpers do
     "#element-#{id}"
   end
 
+  def exported_stanza_types(play),
+    do: for({attrs, _text} <- play |> export_tei() |> xml_elements("lg"), do: attrs["type"])
+
   def lines(play) do
     play
     |> export_tei()

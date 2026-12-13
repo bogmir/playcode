@@ -39,15 +39,16 @@ test('with a modifier the key is the browser’s', () => {
 });
 
 test('the open piece’s keys do nothing with no piece open', () => {
-  for (const name of ['m', 'e', 'Escape', 'Enter', '7']) {
+  for (const name of ['m', 'e', 'a', 'Escape', 'Enter', '7']) {
     assert.equal(keyAction(key(name), false), null, name);
   }
   assert.equal(keyAction(key("'"), false), 'next_bookmark');
 });
 
-test('with a piece open: bookmark, stanza, close, fine, and a digit for a kind', () => {
+test('with a piece open: bookmark, stanza and its fill, close, fine, and a digit for a kind', () => {
   assert.equal(keyAction(key('m'), true), 'bookmark');
   assert.equal(keyAction(key('e'), true), 'stanza');
+  assert.equal(keyAction(key('a'), true), 'fill_stanza');
   assert.equal(keyAction(key('Escape'), true), 'close');
   assert.equal(keyAction(key('Enter'), true), 'fine');
   assert.deepEqual(keyAction(key('1'), true), { kind: 0 });

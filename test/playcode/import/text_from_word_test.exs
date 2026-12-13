@@ -291,7 +291,7 @@ defmodule Playcode.Import.TextFromWordTest do
       reviewed =
         pieces
         |> TextFromWord.review(uno.id, stanza: false)
-        |> TextFromWord.review(dos.id, stanza: true)
+        |> TextFromWord.review(dos.id, stanza: true, stanza_type: "quintilla")
 
       assert {:ok, _paragraphs, ^reviewed} =
                KeptReview.restore(
@@ -314,6 +314,32 @@ defmodule Playcode.Import.TextFromWordTest do
                )
 
       assert %{stanza: true, reviewed: true} = Enum.at(restored, uno.id)
+    end
+
+    test "comes back with the stanza types given down, on pieces not reviewed" do
+      paragraphs =
+        Enum.map(
+          ["{e}Escena 1", "{p}FEBO {M}Uno,", "{v}dos,", "{M}tres,", "{v}cuatro."],
+          &paragraph/1
+        )
+
+      pieces = TextFromWord.tagged(paragraphs)
+      [uno, tres] = Enum.filter(pieces, &(&1.text in ["Uno,", "tres,"]))
+
+      filled =
+        pieces
+        |> TextFromWord.review(uno.id, stanza_type: "redondilla")
+        |> TextFromWord.fill_stanza_type(uno.id)
+
+      assert %{stanza_type: "redondilla", reviewed: false} = Enum.at(filled, tres.id)
+
+      assert {:ok, _paragraphs, ^filled} =
+               KeptReview.restore(
+                 :premarked,
+                 through_json(paragraphs),
+                 through_json(KeptReview.corrections(filled)),
+                 "es"
+               )
     end
 
     test "drops a correction whose piece no longer has its text" do
