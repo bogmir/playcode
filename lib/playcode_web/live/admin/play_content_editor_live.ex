@@ -567,13 +567,15 @@ defmodule PlaycodeWeb.Admin.PlayContentEditorLive do
       element_type = params["type"]
       pos = PlayContent.next_element_position(div_id, parent_id)
 
-      attrs = %{
-        "play_id" => play.id,
-        "division_id" => div_id,
-        "parent_id" => parent_id,
-        "type" => element_type,
-        "position" => pos
-      }
+      attrs =
+        %{
+          "play_id" => play.id,
+          "division_id" => div_id,
+          "parent_id" => parent_id,
+          "type" => element_type,
+          "position" => pos
+        }
+        |> Map.merge(opening_verse(element_type, parent_id, pos, play.id))
 
       assign(socket,
         modal: :element,
@@ -893,6 +895,17 @@ defmodule PlaycodeWeb.Admin.PlayContentEditorLive do
       form: to_form(PlayContent.change_element(element))
     )
   end
+
+  defp opening_verse("verse_line", parent_id, 0, play_id) when is_binary(parent_id) do
+    stanza = PlayContent.get_element(play_id, parent_id)
+
+    if stanza.type == "line_group" and stanza.verse_type != "free" and
+         not Stanzas.untyped?(stanza.verse_type),
+       do: %{"rend" => "indent"},
+       else: %{}
+  end
+
+  defp opening_verse(_type, _parent_id, _position, _play_id), do: %{}
 
   defp with_row(socket, nil, _fun), do: {:noreply, gone(socket)}
   defp with_row(_socket, row, fun), do: {:noreply, fun.(row)}

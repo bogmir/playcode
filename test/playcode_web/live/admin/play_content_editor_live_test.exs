@@ -154,6 +154,46 @@ defmodule PlaycodeWeb.Admin.PlayContentEditorLiveTest do
     assert [{%{"type" => "pareado"}, _}] = xml_elements(export_tei(play), "lg")
   end
 
+  # Question 75: the files indent a stanza's first verse, `<l rend="indent">`.
+  test "a verse indented in its form is indented in the file and stepped in in the list",
+       %{conn: conn, play: play} do
+    lv = open_scene(conn, play)
+    edit = fn -> element(lv, "#{card(lv, "Segunda línea")} button[aria-label='#{t("Edit")}']") end
+
+    render_click(edit.())
+    lv |> form("#element-form", element: %{"rend" => "indent"}) |> render_submit()
+
+    assert [_, {%{"rend" => "indent"}, "Segunda línea"}, _] = xml_elements(export_tei(play), "l")
+    assert has_element?(lv, card(lv, "Segunda línea"), t("indented"))
+    refute has_element?(lv, card(lv, "Primera línea"), t("indented"))
+
+    render_click(edit.())
+    assert has_element?(lv, "#element-indented[checked]")
+    lv |> form("#element-form", element: %{"rend" => ""}) |> render_submit()
+
+    refute Enum.any?(xml_elements(export_tei(play), "l"), &match?({%{"rend" => _}, _}, &1))
+  end
+
+  test "a new stanza's first verse starts indented when the stanza has a type, not free",
+       %{conn: conn, play: play} do
+    lv = open_scene(conn, play)
+
+    first_verse_of_new_stanza = fn type ->
+      lv |> element("button", t("Add Line Group")) |> render_click()
+      lv |> form("#element-form", element: %{"verse_type" => type}) |> render_submit()
+
+      stanza = row(play, &(&1.type == "line_group" and &1.verse_type == type))
+
+      lv |> element("#element-#{stanza.id} button", t("Add Verse Line")) |> render_click()
+      checked? = has_element?(lv, "#element-indented[checked]")
+      lv |> form("#element-form", element: %{"content" => "Verso de #{type}"}) |> render_submit()
+      checked?
+    end
+
+    assert first_verse_of_new_stanza.("quintilla")
+    refute first_verse_of_new_stanza.("free")
+  end
+
   # Every save recounts a play that is not Manual by its numbering rule (numbering spec,
   # 2026-11-08); a Manual play's numbers are the edition's, typed by hand, and adding or
   # deleting a verse renumbers no other there (decided 2026-10-22, when every play was so).

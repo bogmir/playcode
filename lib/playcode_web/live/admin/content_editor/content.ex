@@ -322,7 +322,7 @@ defmodule PlaycodeWeb.Admin.ContentEditor.Content do
       id={"element-#{@element.id}"}
       class={[
         "rounded-box border border-base-300 bg-base-100 shadow-sm",
-        @depth > 0 && "ml-4 mt-1",
+        @depth > 0 && if(@element.rend == "indent", do: "ml-11 mt-1", else: "ml-4 mt-1"),
         @depth == 0 && MapSet.member?(@selected_elements, @element.id) && "ring-2 ring-primary/30"
       ]}
     >
@@ -444,6 +444,9 @@ defmodule PlaycodeWeb.Admin.ContentEditor.Content do
           </span>
           <span :if={paragraph_number(@element)} class="text-xs text-base-content/70 ml-1">
             L{paragraph_number(@element)}
+          </span>
+          <span :if={@element.type == "verse_line" && @element.rend == "indent"} class="sr-only">
+            {gettext("indented")}
           </span>
           <span :if={@element.is_aside} class="badge badge-ghost badge-sm ml-1">
             {gettext("aside")}
@@ -868,6 +871,20 @@ defmodule PlaycodeWeb.Admin.ContentEditor.Content do
               <span class="label-text font-medium">{gettext("Part (split line)")}</span>
             </label>
             <.input field={@form[:part]} type="select" options={part_options()} />
+          </div>
+          <div class="flex items-end pb-2">
+            <input type="hidden" name={@form[:rend].name} value="" />
+            <label for="element-indented" class="flex items-center gap-2">
+              <input
+                id="element-indented"
+                type="checkbox"
+                name={@form[:rend].name}
+                value="indent"
+                checked={@form[:rend].value == "indent"}
+                class="checkbox checkbox-sm"
+              />
+              {gettext("Indented")}
+            </label>
           </div>
         </div>
       </div>
