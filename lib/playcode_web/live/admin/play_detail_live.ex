@@ -14,6 +14,7 @@ defmodule PlaycodeWeb.Admin.PlayDetailLive do
   alias Playcode.PlayContent
   alias Playcode.PlayContent.InlineMarkup
   alias Playcode.Statistics
+  alias Playcode.Statistics.Metrics
   alias PlaycodeWeb.Admin.LiveHelpers
   alias PlaycodeWeb.Components.PlayText
   alias PlaycodeWeb.PlayLabels
@@ -202,7 +203,31 @@ defmodule PlaycodeWeb.Admin.PlayDetailLive do
     end
   end
 
-  defp acts(divisions), do: Enum.reject(divisions, &(&1.type == "elenco"))
+  defp acts(divisions), do: Enum.filter(divisions, &(&1.type in Metrics.act_types()))
+
+  defp beside_acts(divisions, paratexts) do
+    counts =
+      divisions
+      |> Enum.reject(&(&1.type == "elenco" or &1.type in Metrics.act_types()))
+      |> Enum.frequencies_by(&beside_act(&1.type))
+
+    [
+      {counts[:prologue], &ngettext("%{count} prologue", "%{count} prologues", &1)},
+      {counts[:epilogue], &ngettext("%{count} epilogue", "%{count} epilogues", &1)},
+      {counts[:other], &ngettext("%{count} other part", "%{count} other parts", &1)},
+      {length(paratexts), &ngettext("%{count} paratext", "%{count} paratexts", &1)}
+    ]
+    |> Enum.reject(fn {count, _label} -> count in [nil, 0] end)
+    |> Enum.map_join(" · ", fn {count, label} -> label.(count) end)
+    |> case do
+      "" -> nil
+      detail -> detail
+    end
+  end
+
+  defp beside_act(type) when type in ~w(prologo prologue), do: :prologue
+  defp beside_act("epilogue"), do: :epilogue
+  defp beside_act(_type), do: :other
 
   # The top divisions by the play's own name for them: "jornadas", "actos".
   defp acts_label(%{data: %{"act_label" => label}}) when is_binary(label),
@@ -305,8 +330,11 @@ defmodule PlaycodeWeb.Admin.PlayDetailLive do
           navigate={tile.navigate}
         />
         <.count_tile
+          id="play-acts"
           count={length(acts(@divisions))}
           label={acts_label(@statistic)}
+          detail={beside_acts(@divisions, @play.paratexts)}
+          add={Enum.all?(@divisions, &(&1.type == "elenco"))}
           navigate={~p"/admin/plays/#{@play.id}/content"}
         />
         <.count_tile

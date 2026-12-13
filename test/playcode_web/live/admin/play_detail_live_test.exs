@@ -142,6 +142,53 @@ defmodule PlaycodeWeb.Admin.PlayDetailLiveTest do
     assert has_element?(lv, "#play-counts a", String.downcase(t("Jornadas")))
   end
 
+  # The Great Semiramis showed "4 actos" for a prologue and three acts.
+  test "counts acts apart from a prologue or epilogue and from the paratexts", %{conn: conn} do
+    play =
+      import_tei!(
+        tei(
+          front: ~s(<div type="dedicatoria"><p>Al lector</p></div>),
+          body: """
+          <div1 type="prologo"><head>Prologue</head>
+            <sp who="#a"><speaker>A</speaker><l n="1">Cero</l></sp></div1>
+          <div1 type="acto" n="1"><head>Acto primero</head>
+            <sp who="#a"><speaker>A</speaker><l n="2">Uno</l></sp></div1>
+          <div1 type="acto" n="2"><head>Acto segundo</head>
+            <sp who="#a"><speaker>A</speaker><l n="3">Dos</l></sp></div1>
+          <div1 type="acto" n="3"><head>Acto tercero</head>
+            <sp who="#a"><speaker>A</speaker><l n="4">Tres</l></sp></div1>
+          <div1 type="epilogue"><head>Epilogue</head>
+            <sp who="#a"><speaker>A</speaker><l n="5">Fin</l></sp></div1>
+          """
+        )
+      )
+
+    Playcode.Statistics.recompute(play.id)
+    {:ok, lv, _html} = live(conn, ~p"/admin/plays/#{play.id}")
+
+    assert has_element?(lv, "#play-acts", "3")
+    refute has_element?(lv, "#play-acts", "4")
+    assert has_element?(lv, "#play-acts", n("%{count} prologue", "%{count} prologues", 1))
+    assert has_element?(lv, "#play-acts", n("%{count} epilogue", "%{count} epilogues", 1))
+    assert has_element?(lv, "#play-acts", n("%{count} paratext", "%{count} paratexts", 1))
+    assert has_element?(lv, "nav a[aria-current]", t("Overview"))
+  end
+
+  test "a text not parted into acts has no acts to add", %{conn: conn} do
+    play =
+      import_tei!(
+        tei(
+          body:
+            ~s(<div1 type="play"><sp who="#a"><speaker>A</speaker><l n="1">Uno</l></sp></div1>)
+        )
+      )
+
+    {:ok, lv, _html} = live(conn, ~p"/admin/plays/#{play.id}")
+
+    assert has_element?(lv, "#play-acts", n("%{count} other part", "%{count} other parts", 1))
+    refute has_element?(lv, "#play-acts", t("add"))
+  end
+
   test "the structure gives each act its verses, its scenes' included", %{conn: conn} do
     play = import_tei!(tei(body: mixed_play()))
     Playcode.Statistics.recompute(play.id)
