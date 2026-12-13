@@ -651,13 +651,7 @@ defmodule Playcode.Import.WordParser do
     end)
     |> Enum.map(fn
       :stanza -> %{type: "line_group", content: nil, children: []}
-      {:verse, text} -> %{type: "verse_line", content: text, part: nil, is_aside: false}
-      {:verse_initial, text} -> %{type: "verse_line", content: text, part: "I", is_aside: false}
-      {:verse_middle, text} -> %{type: "verse_line", content: text, part: "M", is_aside: false}
-      {:verse_final, text} -> %{type: "verse_line", content: text, part: "F", is_aside: false}
-      {:prose, text} -> %{type: "prose", content: text, is_aside: false}
-      {:stage_direction, text} -> %{type: "stage_direction", content: text}
-      {_other, text} -> %{type: "text", content: text}
+      segment -> child(segment)
     end)
     |> Enum.map(&Map.put(&1, :line, state.line))
     |> Enum.reduce([], &join_pieces_split_by_stage/2)
@@ -666,6 +660,22 @@ defmodule Playcode.Import.WordParser do
     |> continue_aside(state.line in state.aside_resumes)
     |> then(&add_children(%{children: []}, &1).children)
   end
+
+  defp child({:verse, text}),
+    do: %{type: "verse_line", content: text, part: nil, is_aside: false}
+
+  defp child({:verse_initial, text}),
+    do: %{type: "verse_line", content: text, part: "I", is_aside: false}
+
+  defp child({:verse_middle, text}),
+    do: %{type: "verse_line", content: text, part: "M", is_aside: false}
+
+  defp child({:verse_final, text}),
+    do: %{type: "verse_line", content: text, part: "F", is_aside: false}
+
+  defp child({:prose, text}), do: %{type: "prose", content: text, is_aside: false}
+  defp child({:stage_direction, text}), do: %{type: "stage_direction", content: text}
+  defp child({_other, text}), do: %{type: "text", content: text}
 
   defp say_aside(children, segments) do
     {marked, _delivery} =
