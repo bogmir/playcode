@@ -8,7 +8,7 @@ defmodule PlaycodeWeb.Admin.ContentEditor.Content do
 
   import PlaycodeWeb.Admin.ContentEditor.Components
 
-  alias Playcode.PlayContent.InlineMarkup
+  alias Playcode.PlayContent.{InlineMarkup, Stanzas}
   alias PlaycodeWeb.Components.PlayText
   alias PlaycodeWeb.PlayLabels
 
@@ -20,6 +20,10 @@ defmodule PlaycodeWeb.Admin.ContentEditor.Content do
   attr :selected_elements, :any, required: true
   attr :characters, :list, required: true
   attr :inline_editing_id, :string, default: nil
+
+  attr :filling_stanza, :map,
+    default: nil,
+    doc: "the stanza whose fill waits to be confirmed, with how many line groups it would type"
 
   def tab(assigns) do
     ~H"""
@@ -252,6 +256,7 @@ defmodule PlaycodeWeb.Admin.ContentEditor.Content do
             depth={0}
             selected_elements={@selected_elements}
             inline_editing_id={@inline_editing_id}
+            filling_stanza={@filling_stanza}
           />
         </div>
       </div>
@@ -307,6 +312,7 @@ defmodule PlaycodeWeb.Admin.ContentEditor.Content do
   attr :depth, :integer, default: 0
   attr :selected_elements, :any, default: MapSet.new()
   attr :inline_editing_id, :string, default: nil
+  attr :filling_stanza, :map, default: nil
 
   defp element_card(assigns) do
     assigns = assign(assigns, :is_inline_editing, assigns.inline_editing_id == assigns.element.id)
@@ -316,7 +322,7 @@ defmodule PlaycodeWeb.Admin.ContentEditor.Content do
       id={"element-#{@element.id}"}
       class={[
         "rounded-box border border-base-300 bg-base-100 shadow-sm",
-        @depth > 0 && "ml-4 mt-1",
+        @depth > 0 && if(@element.rend == "indent", do: "ml-11 mt-1", else: "ml-4 mt-1"),
         @depth == 0 && MapSet.member?(@selected_elements, @element.id) && "ring-2 ring-primary/30"
       ]}
     >
@@ -376,14 +382,71 @@ defmodule PlaycodeWeb.Admin.ContentEditor.Content do
               phx-keydown="inline_cancel"
             />
           </form>
-          <span :if={@element.verse_type} class="text-xs text-base-content/70 ml-2">
+          <span
+            :if={@element.verse_type && @element.type != "line_group"}
+            class="text-xs text-base-content/70 ml-2"
+          >
             ({@element.verse_type})
           </span>
+          <form
+            :if={@element.type == "line_group"}
+            phx-change="set_stanza_type"
+            aria-label={"#{gettext("Stanza")}: #{first_line(@element)}"}
+            class="ml-1 flex items-center gap-2"
+          >
+            <input type="hidden" name="stanza_id" value={@element.id} />
+            <span
+              :if={Stanzas.untyped?(@element.verse_type)}
+              class="badge badge-sm badge-outline badge-error"
+            >
+              {gettext("no type")}
+            </span>
+            <select
+              name="stanza_type"
+              aria-label={gettext("Stanza")}
+              class="select select-xs w-36"
+            >
+              {Phoenix.HTML.Form.options_for_select(
+                Stanzas.options(@element.verse_type),
+                @element.verse_type || ""
+              )}
+            </select>
+            <%= if @filling_stanza && @filling_stanza.id == @element.id do %>
+              <button
+                type="button"
+                phx-click="confirm_fill_stanza_type"
+                phx-value-id={@element.id}
+                class="btn btn-xs btn-primary"
+              >
+                {ngettext(
+                  "Give the type to 1 line group",
+                  "Give the type to %{count} line groups",
+                  @filling_stanza.count
+                )}
+              </button>
+              <button type="button" phx-click="cancel_fill_stanza_type" class="btn btn-xs btn-ghost">
+                {gettext("Cancel")}
+              </button>
+            <% else %>
+              <button
+                type="button"
+                phx-click="fill_stanza_type"
+                phx-value-id={@element.id}
+                disabled={Stanzas.untyped?(@element.verse_type)}
+                class="btn btn-xs btn-ghost btn-outline"
+              >
+                {gettext("Give it to the next stanzas, up to one with a type")}
+              </button>
+            <% end %>
+          </form>
           <span :if={@element.line_number} class="text-xs text-base-content/70 ml-1">
             L{@element.line_number}
           </span>
           <span :if={paragraph_number(@element)} class="text-xs text-base-content/70 ml-1">
             L{paragraph_number(@element)}
+          </span>
+          <span :if={@element.type == "verse_line" && @element.rend == "indent"} class="sr-only">
+            {gettext("indented")}
           </span>
           <span :if={@element.is_aside} class="badge badge-ghost badge-sm ml-1">
             {gettext("aside")}
@@ -480,6 +543,7 @@ defmodule PlaycodeWeb.Admin.ContentEditor.Content do
           depth={@depth + 1}
           selected_elements={@selected_elements}
           inline_editing_id={@inline_editing_id}
+          filling_stanza={@filling_stanza}
         />
       </div>
       <div :if={@element.type == "speech"} class="border-t border-base-300 px-3 py-2">
@@ -748,7 +812,11 @@ defmodule PlaycodeWeb.Admin.ContentEditor.Content do
         <label class="label" for={@form[:verse_type].id}>
           <span class="label-text font-medium">{gettext("Verse Type")}</span>
         </label>
-        <.input field={@form[:verse_type]} type="select" options={verse_types()} />
+        <.input
+          field={@form[:verse_type]}
+          type="select"
+          options={Stanzas.options(@form[:verse_type].value)}
+        />
         <label class="label mt-4" for={@form[:content].id}>
           <span class="label-text font-medium">{gettext("Heading")}</span>
         </label>
@@ -804,6 +872,20 @@ defmodule PlaycodeWeb.Admin.ContentEditor.Content do
             </label>
             <.input field={@form[:part]} type="select" options={part_options()} />
           </div>
+          <div class="flex items-end pb-2">
+            <input type="hidden" name={@form[:rend].name} value="" />
+            <label for="element-indented" class="flex items-center gap-2">
+              <input
+                id="element-indented"
+                type="checkbox"
+                name={@form[:rend].name}
+                value="indent"
+                checked={@form[:rend].value == "indent"}
+                class="checkbox checkbox-sm"
+              />
+              {gettext("Indented")}
+            </label>
+          </div>
         </div>
       </div>
 
@@ -823,25 +905,6 @@ defmodule PlaycodeWeb.Admin.ContentEditor.Content do
       user={@user}
     />
     """
-  end
-
-  defp verse_types do
-    [
-      {"", ""},
-      {"Redondilla", "redondilla"},
-      {"Romance", "romance"},
-      {"Romance tirada", "romance_tirada"},
-      {"Octava real", "octava_real"},
-      {"Soneto", "soneto"},
-      {"Decima", "decima"},
-      {"Terceto", "terceto"},
-      {"Silva", "silva"},
-      {"Quintilla", "quintilla"},
-      {"Lira", "lira"},
-      {"Cancion", "cancion"},
-      {"Free", "free"},
-      {"Otro", "otro"}
-    ]
   end
 
   defp part_options do
@@ -874,5 +937,12 @@ defmodule PlaycodeWeb.Admin.ContentEditor.Content do
     if Map.has_key?(form.params, "number"),
       do: form.params["number"],
       else: form[:content].value |> InlineMarkup.paragraph_number() |> elem(0)
+  end
+
+  defp first_line(stanza) do
+    case Enum.find(Map.get(stanza, :children, []), &(&1.type == "verse_line")) do
+      nil -> ""
+      verse -> InlineMarkup.plain(verse.content)
+    end
   end
 end

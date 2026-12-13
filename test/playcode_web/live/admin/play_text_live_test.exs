@@ -8,7 +8,11 @@ defmodule PlaycodeWeb.Admin.PlayTextLiveTest do
 
   import Phoenix.LiveViewTest
   import Playcode.TestFixtures
-  import Playcode.ImportHelpers, only: [docx: 1, docx_body: 1, write_tmp!: 2]
+
+  import Playcode.ImportHelpers,
+    only: [docx: 1, docx_body: 1, write_tmp!: 2, export_tei: 1, xml_elements: 2, xml_texts: 2]
+
+  import PlaycodeWeb.PlayContentEditorHelpers, only: [exported_stanza_types: 1]
 
   alias Playcode.{ActivityLog, Catalogue, PlayContent}
 
@@ -482,6 +486,163 @@ defmodule PlaycodeWeb.Admin.PlayTextLiveTest do
       assert has_element?(lv, "#text-panes button[aria-pressed=true]", t("Review"))
       lv |> element("#text-panes button", t("Reading view")) |> render_click()
       assert has_element?(lv, "#text-panes button[aria-pressed=true]", t("Reading view"))
+    end
+  end
+
+  # FileMaker's premarking writes {M} on the verse that opens a stanza, with or without the
+  # verse's own tag before it: "{v} {M}The savage roar…" in The Great Semiramis.
+  describe "a stanza's mark, {M}" do
+    @semiramis "{a}Act I\n{p}MENON\n{v} {M}The savage roar of the fearful assault,\n{v}which ignites and chills human hearts,\n{M}{ti}rose through the air\n{p}ZOPYRUS {tf}to the highest point"
+
+    defp opens_stanza?(lv, id), do: has_element?(lv, "#row-#{id} [data-stanza]")
+
+    test "marks the verse it opens, which keeps its words and its number",
+         %{conn: conn, play: play} do
+      lv = conn |> open_page(play) |> paste(@semiramis)
+
+      assert has_element?(lv, "#row-2 [data-reading]", "The savage roar of the fearful assault,")
+      assert tag_of(lv, "The savage roar") =~ "V"
+      assert opens_stanza?(lv, 2)
+      refute opens_stanza?(lv, 3)
+      assert opens_stanza?(lv, 4)
+      assert numbered?(lv, 2, "1")
+      assert numbered?(lv, 3, "2")
+      assert has_element?(lv, "#row-3 [data-reading]", "which ignites")
+    end
+
+    test "is a box of the verse's own, kept when its kind changes",
+         %{conn: conn, play: play} do
+      lv = conn |> open_page(play) |> paste(@semiramis)
+
+      piece(lv, "The savage roar") |> render_click()
+      assert has_element?(lv, "#text-stanza[checked]")
+
+      choose(lv, t("initial part"))
+      assert opens_stanza?(lv, 2)
+
+      piece(lv, "The savage roar") |> render_click()
+      choose(lv, t("stage direction"))
+      piece(lv, "The savage roar") |> render_click()
+      choose(lv, t("verse"))
+      assert opens_stanza?(lv, 2)
+
+      piece(lv, "The savage roar") |> render_click()
+      lv |> element("#text-stanza") |> render_click()
+      refute opens_stanza?(lv, 2)
+
+      piece(lv, "which ignites") |> render_click()
+      refute has_element?(lv, "#text-stanza[checked]")
+      lv |> element("#text-stanza") |> render_click()
+      assert opens_stanza?(lv, 3)
+    end
+
+    test "is imported as a stanza whose first verse is indented, with no empty verse",
+         %{conn: conn, play: play} do
+      lv = conn |> open_page(play) |> paste(@semiramis)
+      render_async(lv)
+      import_text(lv)
+
+      xml = export_tei(play)
+
+      assert xml_texts(xml, "l") == [
+               "The savage roar of the fearful assault,",
+               "which ignites and chills human hearts,",
+               "rose through the air",
+               "to the highest point"
+             ]
+
+      assert [
+               {%{"rend" => "indent"}, "The savage roar of the fearful assault,"},
+               {attrs, "which ignites and chills human hearts,"},
+               {%{"rend" => "indent", "part" => "I"}, "rose through the air"},
+               {final, "to the highest point"}
+             ] = xml_elements(xml, "l")
+
+      refute Map.has_key?(attrs, "rend")
+      refute Map.has_key?(final, "rend")
+    end
+  end
+
+  test "closing words under {e} show as their act's close, not a scene", %{conn: conn, play: play} do
+    lv =
+      conn
+      |> open_page(play)
+      |> paste(
+        "{a}Act I\n{p}CELABUS {v}Let's go.\n{e}FIN DE LA PRIMERA JORNADA\n{a}Act II\n{p}NINUS {v}Come.\n{e}END OF THE SECOND ACT"
+      )
+
+    assert has_element?(lv, "#row-3", t("closes the act"))
+    assert has_element?(lv, "#row-7", t("closes the act"))
+    refute has_element?(lv, "#row-0", t("closes the act"))
+  end
+
+  # FileMaker's button: a type given to one {M} goes to every {M} after it with none, up to
+  # the first that has one, so a researcher types a run of 70 redondillas once.
+  describe "a stanza's type" do
+    @stanzas "{e}Escena 1\n{p}LAURA {M}Uno,\n{v}dos,\n{p}FEBO {M}tres,\n{v}cuatro,\n{p}LAURA {M}cinco,\n{v}seis,\n{p}FEBO {M}siete,\n{v}ocho."
+
+    defp give_type(lv, words, type) do
+      piece(lv, words) |> render_click()
+      lv |> form("#text-stanza-type", stanza_type: type) |> render_change()
+    end
+
+    defp typed?(lv, id, name), do: has_element?(lv, "#row-#{id} [data-stanza]", name)
+
+    test "is shown on its {M}, given down to the first stanza that has one, and imported",
+         %{conn: conn, play: play} do
+      lv = conn |> open_page(play) |> paste(@stanzas)
+
+      give_type(lv, "cinco", "quintilla")
+      give_type(lv, "Uno,", "redondilla")
+      assert typed?(lv, 2, t("Redondilla"))
+      refute typed?(lv, 5, t("Redondilla"))
+
+      lv |> element("#text-fill") |> render_click()
+
+      assert typed?(lv, 5, t("Redondilla"))
+      assert typed?(lv, 8, t("Quintilla"))
+      refute typed?(lv, 11, t("Redondilla"))
+
+      render_async(lv)
+      import_text(lv)
+
+      assert exported_stanza_types(play) == ["redondilla", "redondilla", "quintilla", nil]
+    end
+
+    test "given down, leaves the warnings of the stanzas it reaches open",
+         %{conn: conn, play: play} do
+      lv =
+        conn
+        |> open_page(play)
+        |> paste("{e}Escena 1\n{p}LAURA {M}Uno,\n{v}dos,\n{p}FEBO {M}{tf}tres,\n{v}cuatro.")
+
+      render_async(lv)
+      assert has_element?(lv, "#piece-5[data-warning]")
+      assert has_element?(lv, "#text-summary", n("1 warning", "%{count} warnings", 1))
+
+      give_type(lv, "Uno,", "redondilla")
+      lv |> element("#text-fill") |> render_click()
+      render_async(lv)
+
+      assert typed?(lv, 5, t("Redondilla"))
+      assert has_element?(lv, "#piece-5[data-warning]")
+      assert has_element?(lv, "#text-summary", n("1 warning", "%{count} warnings", 1))
+    end
+
+    test "of each of two stanzas one line opens is imported on its own stanza",
+         %{conn: conn, play: play} do
+      import_typed = fn types ->
+        lv = conn |> open_page(play) |> paste("{e}Escena 1\n{p}FEBO {M}uno {M}dos")
+        for {words, type} <- types, do: give_type(lv, words, type)
+        render_async(lv)
+        import_text(lv)
+        exported_stanza_types(play)
+      end
+
+      assert import_typed.([{"dos", "redondilla"}]) == [nil, "redondilla"]
+
+      assert import_typed.([{"uno", "quintilla"}, {"dos", "redondilla"}]) ==
+               ["quintilla", "redondilla"]
     end
   end
 

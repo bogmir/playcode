@@ -81,6 +81,119 @@ defmodule PlaycodeWeb.Admin.PlayContentEditorLiveTest do
     assert xml =~ ~r{<lg type="redondilla">\s*<head>A <emph>Song</emph></head>\s*<l}
   end
 
+  # FileMaker's button, as on the review page of a text from Word: one type given down a run
+  # of stanzas, up to the first that has one. `free` is one: a file's speech, not a stanza.
+  test "a stanza's type is given down to the stanzas after it, up to one that has one",
+       %{conn: conn} do
+    play =
+      import_tei!(
+        tei(
+          body: """
+          <div1 type="acto" n="1"><head>ACTO PRIMERO</head>
+            <div2 type="escena" n="1"><head>ESCENA I</head>
+              <sp><speaker>ANA</speaker><lg><l n="1">Uno</l><l n="2">Dos</l></lg></sp>
+              <sp><speaker>DON</speaker><lg><l n="3">Tres</l></lg></sp>
+              <sp><speaker>ANA</speaker><lg type="free"><l n="4">Cuatro</l></lg></sp>
+              <sp><speaker>DON</speaker><lg><l n="5">Cinco</l></lg></sp>
+            </div2>
+          </div1>
+          """
+        )
+      )
+
+    lv = open_scene(conn, play)
+    stanza = fn first -> "form[aria-label='#{t("Stanza")}: #{first}']" end
+
+    fill = t("Give it to the next stanzas, up to one with a type")
+    confirm = n("Give the type to 1 line group", "Give the type to %{count} line groups", 1)
+
+    lv |> form(stanza.("Uno"), stanza_type: "redondilla") |> render_change()
+
+    # A file that leaves its speeches' line groups untyped has hundreds after one stanza:
+    # EMOTHE0204 has 1,082. The fill names how many before it types them.
+    lv |> element("#{stanza.("Uno")} button", fill) |> render_click()
+    lv |> element("#{stanza.("Uno")} button", t("Cancel")) |> render_click()
+
+    assert exported_stanza_types(play) == ["redondilla", nil, "free", nil]
+    refute has_element?(lv, "#{stanza.("Uno")} button", confirm)
+
+    lv |> element("#{stanza.("Uno")} button", fill) |> render_click()
+    lv |> element("#{stanza.("Uno")} button", confirm) |> render_click()
+
+    assert exported_stanza_types(play) == ["redondilla", "redondilla", "free", nil]
+    refute has_element?(lv, "#{stanza.("Uno")} button", confirm)
+    assert has_element?(lv, stanza.("Tres") <> " select option[selected][value=redondilla]")
+  end
+
+  # The corpus types some 40 stanzas Stanzas' list does not name: pareado, nona, oitava…
+  test "a stanza of a type the list does not name keeps it, shown and saved",
+       %{conn: conn} do
+    play =
+      import_tei!(
+        tei(
+          body: """
+          <div1 type="acto" n="1"><head>ACTO PRIMERO</head>
+            <div2 type="escena" n="1"><head>ESCENA I</head>
+              <sp><speaker>ANA</speaker><lg type="pareado"><l n="1">Uno</l><l n="2">Dos</l></lg></sp>
+            </div2>
+          </div1>
+          """
+        )
+      )
+
+    lv = open_scene(conn, play)
+
+    assert has_element?(
+             lv,
+             "form[aria-label='#{t("Stanza")}: Uno'] select option[selected][value=pareado]"
+           )
+
+    render_click(lv, "edit_element", %{"id" => row(play, &(&1.type == "line_group")).id})
+    lv |> form("#element-form") |> render_submit()
+
+    assert [{%{"type" => "pareado"}, _}] = xml_elements(export_tei(play), "lg")
+  end
+
+  # Question 75: the files indent a stanza's first verse, `<l rend="indent">`.
+  test "a verse indented in its form is indented in the file and stepped in in the list",
+       %{conn: conn, play: play} do
+    lv = open_scene(conn, play)
+    edit = fn -> element(lv, "#{card(lv, "Segunda línea")} button[aria-label='#{t("Edit")}']") end
+
+    render_click(edit.())
+    lv |> form("#element-form", element: %{"rend" => "indent"}) |> render_submit()
+
+    assert [_, {%{"rend" => "indent"}, "Segunda línea"}, _] = xml_elements(export_tei(play), "l")
+    assert has_element?(lv, card(lv, "Segunda línea"), t("indented"))
+    refute has_element?(lv, card(lv, "Primera línea"), t("indented"))
+
+    render_click(edit.())
+    assert has_element?(lv, "#element-indented[checked]")
+    lv |> form("#element-form", element: %{"rend" => ""}) |> render_submit()
+
+    refute Enum.any?(xml_elements(export_tei(play), "l"), &match?({%{"rend" => _}, _}, &1))
+  end
+
+  test "a new stanza's first verse starts indented when the stanza has a type, not free",
+       %{conn: conn, play: play} do
+    lv = open_scene(conn, play)
+
+    first_verse_of_new_stanza = fn type ->
+      lv |> element("button", t("Add Line Group")) |> render_click()
+      lv |> form("#element-form", element: %{"verse_type" => type}) |> render_submit()
+
+      stanza = row(play, &(&1.type == "line_group" and &1.verse_type == type))
+
+      lv |> element("#element-#{stanza.id} button", t("Add Verse Line")) |> render_click()
+      checked? = has_element?(lv, "#element-indented[checked]")
+      lv |> form("#element-form", element: %{"content" => "Verso de #{type}"}) |> render_submit()
+      checked?
+    end
+
+    assert first_verse_of_new_stanza.("quintilla")
+    refute first_verse_of_new_stanza.("free")
+  end
+
   # Every save recounts a play that is not Manual by its numbering rule (numbering spec,
   # 2026-11-08); a Manual play's numbers are the edition's, typed by hand, and adding or
   # deleting a verse renumbers no other there (decided 2026-10-22, when every play was so).
@@ -723,6 +836,7 @@ defmodule PlaycodeWeb.Admin.PlayContentEditorLiveTest do
       [%{entries: [their_entry]} = their_list] = Playcode.PlayContent.list_cast_lists(other.id)
       act = row(other, &match?(%Division{type: "acto"}, &1))
       verse = row(other, &(&1.type == "verse_line"))
+      stanza = row(other, &(&1.type == "line_group"))
 
       events = [
         {"edit_paratext", paratext.id},
@@ -735,7 +849,9 @@ defmodule PlaycodeWeb.Admin.PlayContentEditorLiveTest do
         {"select_division", act.id},
         {"select_division_auto", act.id},
         {"edit_element", verse.id},
-        {"delete_element", verse.id}
+        {"delete_element", verse.id},
+        {"fill_stanza_type", stanza.id},
+        {"confirm_fill_stanza_type", stanza.id}
       ]
 
       for {event, theirs} <- events, id <- [theirs, Ecto.UUID.generate(), "not-an-id"] do
@@ -759,6 +875,11 @@ defmodule PlaycodeWeb.Admin.PlayContentEditorLiveTest do
 
       search_hit = %{"division-id" => act.id, "parent-id" => "", "id" => verse.id}
       assert render_click(lv, "content_search_go", search_hit) =~ gone()
+
+      for id <- [stanza.id, Ecto.UUID.generate(), "not-an-id"] do
+        typed = %{"stanza_id" => id, "stanza_type" => "redondilla"}
+        assert render_click(lv, "set_stanza_type", typed) =~ gone(), id
+      end
 
       assert export_tei(other) == before
     end

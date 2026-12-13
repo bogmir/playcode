@@ -10,7 +10,7 @@ defmodule PlaycodeWeb.Admin.PlayTextRow do
   import PlaycodeWeb.Components.PlayText, only: [inline_content: 1]
 
   alias Playcode.Import.Piece
-  alias Playcode.PlayContent.InlineMarkup
+  alias Playcode.PlayContent.{InlineMarkup, Stanzas}
 
   require Piece
 
@@ -24,7 +24,6 @@ defmodule PlaycodeWeb.Admin.PlayTextRow do
   def kind_label(:mark), do: gettext("aside's mark")
   def kind_label(:scene), do: gettext("scene")
   def kind_label(:act), do: gettext("act")
-  def kind_label(:stanza), do: gettext("stanza")
 
   defp tag(kind), do: "{#{Piece.tag(kind)}}"
 
@@ -232,6 +231,7 @@ defmodule PlaycodeWeb.Admin.PlayTextRow do
   attr :error, :boolean, required: true
 
   attr :bookmark, :string, default: nil
+  attr :closes_act, :boolean, default: false
 
   defp piece(assigns) do
     ~H"""
@@ -271,6 +271,19 @@ defmodule PlaycodeWeb.Admin.PlayTextRow do
       >
         {if @doubt or @piece.source == :untagged, do: "?"}{Piece.tag(@piece.kind)}
       </span>
+      <span
+        :if={Piece.opens_stanza?(@piece)}
+        data-stanza
+        class={[
+          "-ml-1 shrink-0 rounded border px-1 font-mono text-xs leading-5",
+          if(@piece.stanza_type, do: "border-warning text-warning", else: "border-error text-error")
+        ]}
+      >
+        <span aria-hidden="true">M</span><span class="sr-only">{gettext("opens a stanza")}</span>
+        <span :if={@piece.stanza_type} class="font-sans">
+          {Stanzas.name(@piece.stanza_type)}
+        </span>
+      </span>
       <span class={[
         "min-w-0",
         Piece.is_heading(@piece.kind) && "font-semibold",
@@ -279,6 +292,9 @@ defmodule PlaycodeWeb.Admin.PlayTextRow do
         <.inline_content text={@piece.text} />
         <span :if={@piece.aside} class="badge badge-sm badge-outline ml-1 not-italic">
           {gettext("aside")}
+        </span>
+        <span :if={@closes_act} class="badge badge-sm badge-outline ml-1 font-sans font-normal">
+          {gettext("closes the act")}
         </span>
         <span :if={@piece.source == :untagged} class="badge badge-sm badge-outline ml-1 font-sans">
           {gettext("no tag")}
@@ -379,6 +395,45 @@ defmodule PlaycodeWeb.Admin.PlayTextRow do
           />
           {gettext("said aside")} <span class="font-mono">((…))</span>
         </label>
+        <label :if={Piece.is_verse(@piece.kind)} class="flex items-center gap-1">
+          <input
+            id="text-stanza"
+            type="checkbox"
+            class="checkbox checkbox-xs"
+            checked={@piece.stanza}
+            phx-click="stanza"
+          />
+          {gettext("opens a stanza")} <span class="font-mono">{"{M}"}</span>
+          <kbd class="kbd kbd-xs text-base-content">E</kbd>
+        </label>
+        <form
+          :if={Piece.opens_stanza?(@piece)}
+          id="text-stanza-type"
+          phx-change="stanza_type"
+          class="flex items-center gap-1"
+        >
+          <label for="text-stanza-type-select">{gettext("Stanza")}</label>
+          <select
+            id="text-stanza-type-select"
+            name="stanza_type"
+            class="select select-xs w-40"
+          >
+            {Phoenix.HTML.Form.options_for_select(
+              [{gettext("none yet"), ""} | Stanzas.options()],
+              @piece.stanza_type || ""
+            )}
+          </select>
+          <button
+            id="text-fill"
+            type="button"
+            phx-click="fill_stanza"
+            disabled={@piece.stanza_type == nil}
+            class="btn btn-ghost btn-xs border-base-300"
+          >
+            {gettext("Give it to the next {M}, up to one with a type")}
+            <kbd class="kbd kbd-xs text-base-content">A</kbd>
+          </button>
+        </form>
         <form
           :if={@noting}
           id="text-bookmark-note"
@@ -464,6 +519,7 @@ defmodule PlaycodeWeb.Admin.PlayTextRow do
   attr :lead, :map, default: nil
   attr :open, :map, default: nil, doc: "the editor's runs and initial, when the row is open"
   attr :changed, :integer, default: nil, doc: "the review that last changed the row"
+  attr :closes_act, :boolean, default: false
 
   def row(assigns) do
     ~H"""
@@ -492,6 +548,7 @@ defmodule PlaycodeWeb.Admin.PlayTextRow do
           doubt={@doubt}
           warning={@warning}
           error={@errors != []}
+          closes_act={@closes_act}
         />
       </div>
       <div
@@ -599,8 +656,6 @@ defmodule PlaycodeWeb.Admin.PlayTextRow do
     """
   end
 
-  defp reading(%{piece: %{kind: :stanza}} = assigns), do: ~H""
-
   defp reading(assigns) do
     ~H"""
     <div class={["verse-line flex items-baseline gap-2", @piece.aside && "aside"]}>
@@ -610,7 +665,8 @@ defmodule PlaycodeWeb.Admin.PlayTextRow do
         class={[
           "flex-1",
           @piece.kind == :vm && "part-m",
-          @piece.kind == :vf && "part-f"
+          @piece.kind == :vf && "part-f",
+          (Piece.opens_stanza?(@piece) and @piece.kind in [:v, :vi]) && "pl-8"
         ]}
       >
         <span :if={@lead} data-lead class={["ghost", @lead.indent && "pl-8"]} aria-hidden="true">

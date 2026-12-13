@@ -22,7 +22,8 @@ defmodule Playcode.PlayContent do
     ElementCharacter,
     InlineMarkup,
     Note,
-    SplitVerses
+    SplitVerses,
+    Stanzas
   }
 
   alias Playcode.Witnesses
@@ -64,7 +65,8 @@ defmodule Playcode.PlayContent do
   transaction: a write that fails half way leaves the numbers and the verse count as they
   were. Returns `{:ok, what write returned}`, or `{:error, reason}` when `write` called
   `Repo.rollback(reason)`. `refresh: false` skips the refresh, for an importer that settles
-  the numbers itself once its whole text is in.
+  the numbers itself once its whole text is in, or a write they do not count, as a stanza's
+  type.
   """
   def refreshing(play_id, opts \\ [], write) do
     Repo.transaction(fn ->
@@ -426,6 +428,15 @@ defmodule Playcode.PlayContent do
   top-level division, and its child division (nil in the top-level division's own text).
   """
   def reading_order(play_id) do
+    {top_rows, children, place} = rows_in_reading_order(play_id)
+
+    Enum.flat_map(top_rows, fn element ->
+      {_rank, act_id, scene_id} = place[element.division_id]
+      leaves(element, nil, children, %{act_id: act_id, scene_id: scene_id})
+    end)
+  end
+
+  defp rows_in_reading_order(play_id) do
     place =
       for {act, i} <- Enum.with_index(list_top_divisions(play_id)),
           {division, j} <- Enum.with_index([act | act.children]),
@@ -445,20 +456,58 @@ defmodule Playcode.PlayContent do
               :type,
               :part,
               :line_number,
-              :content
+              :content,
+              :verse_type
             ])
       )
       |> Enum.sort_by(& &1.position)
       |> Enum.group_by(& &1.parent_id)
 
-    children
-    |> Map.get(nil, [])
-    |> Enum.sort_by(&elem(place[&1.division_id], 0))
-    |> Enum.flat_map(fn element ->
-      {_rank, act_id, scene_id} = place[element.division_id]
-      leaves(element, nil, children, %{act_id: act_id, scene_id: scene_id})
+    top_rows = children |> Map.get(nil, []) |> Enum.sort_by(&elem(place[&1.division_id], 0))
+    {top_rows, children, place}
+  end
+
+  @doc """
+  The ids of the line groups `fill_stanza_type/2` would give the type of `stanza`, a line
+  group: the play's line groups after it in reading order that have none, up to the first
+  that has one (`Stanzas.fill_down/2`).
+  """
+  def stanzas_to_fill(%Element{type: "line_group"} = stanza) do
+    {top_rows, children, _place} = rows_in_reading_order(stanza.play_id)
+
+    stanzas =
+      top_rows
+      |> Enum.flat_map(&with_descendants(&1, children))
+      |> Enum.filter(&(&1.type == "line_group"))
+
+    types =
+      stanzas
+      |> Enum.map(& &1.verse_type)
+      |> Stanzas.fill_down(Enum.find_index(stanzas, &(&1.id == stanza.id)))
+
+    for {type, row} <- Enum.zip(types, stanzas), type != row.verse_type, do: row.id
+  end
+
+  @doc """
+  Gives the type of `stanza`, a line group, to the line groups `ids`, as
+  `stanzas_to_fill/1` names them: `{:ok, count}` of the line groups after it given the type.
+  """
+  def fill_stanza_type(%Element{type: "line_group"} = stanza, ids) do
+    refreshing(stanza.play_id, [refresh: false], fn ->
+      {count, _rows} =
+        Repo.update_all(
+          from(e in Element,
+            where: e.id in ^ids and e.play_id == ^stanza.play_id and e.type == "line_group"
+          ),
+          set: [verse_type: stanza.verse_type, updated_at: DateTime.utc_now(:second)]
+        )
+
+      count
     end)
   end
+
+  defp with_descendants(row, children),
+    do: [row | Enum.flat_map(Map.get(children, row.id, []), &with_descendants(&1, children))]
 
   defp leaves(%{type: type} = element, speech_id, _children, where)
        when type in ["verse_line", "prose"] do

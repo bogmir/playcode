@@ -235,10 +235,73 @@ defmodule Playcode.Import.WordParserTest do
              ]
     end
 
+    # The Great Semiramis types the verse's own tag before {M}: "{v} {M}The savage roar". That
+    # stored an empty verse before the stanza, numbered, and moved every later number by one.
+    test "{m} after a verse's empty tag opens the stanza with that verse, of that tag" do
+      xml =
+        import_word([
+          "{e}Scene 1",
+          "{p}MENON {v} {M}The savage roar,",
+          "{v}which ignites,",
+          "{ti} {M}rose through",
+          "{p}ZOPYRUS {tf}the air."
+        ])
+
+      assert xml_texts(xml, "lg") == ["The savage roar, which ignites,", "rose through"]
+
+      assert [
+               {%{"n" => "1"}, "The savage roar,"},
+               {%{"n" => "2"}, "which ignites,"},
+               {%{"part" => "I"}, "rose through"},
+               _final
+             ] = xml_elements(xml, "l")
+    end
+
+    test "{m} after a verse's empty tag at the end of a line opens the stanza with the next verse" do
+      xml = import_word(["{e}Scene 1", "{p}FEBO {v} {M}", "{v}uno", "{v}dos"])
+
+      assert [{%{"n" => "1", "rend" => "indent"}, "uno"}, {%{"n" => "2"}, "dos"}] =
+               xml_elements(xml, "l")
+    end
+
+    # Question 75, answered 2026-12-10: as the 62 files indent the verse a stanza opens.
+    test "the verse {m} opens is indented, an initial part too, a middle or final part not" do
+      xml =
+        import_word([
+          "{e}Escena 1",
+          "{p}DAPHNE {M}Pour te dire,",
+          "{v}je te trouve;",
+          "{m}",
+          "{ti}nous vivions",
+          "{p}TIRSIS {tf}sans fard,",
+          "{M}{tm}et puis",
+          "{v}Oui."
+        ])
+
+      assert for({%{"rend" => "indent"}, text} <- xml_elements(xml, "l"), do: text) ==
+               ["Pour te dire,", "nous vivions"]
+    end
+
     test "{m} with a verse on its line and no speaker open keeps the verse" do
       xml = import_word(["{e}Escena 1", "{m}sin hablante", "{v}todavía"])
 
       assert xml_texts(xml, "l", within: "lg") == ["sin hablante", "todavía"]
+    end
+
+    # A line opening with {M} that held a second {M} or prose raised a MatchError.
+    test "a line opening with {m} keeps every verse and prose it holds" do
+      xml =
+        import_word([
+          "{e}Escena 1",
+          "{p}FEBO {v}cero",
+          "{M}uno {M}dos",
+          "{v}tres",
+          "{M}{V}cuatro {PR}prosa"
+        ])
+
+      assert xml_texts(xml, "l") == ~w(cero uno dos tres cuatro)
+      assert xml_texts(xml, "lg") == ["uno", "dos tres", "cuatro"]
+      assert "prosa" in xml_texts(xml, "p")
     end
 
     # {ap} used to be parsed and then ignored.
@@ -546,7 +609,16 @@ defmodule Playcode.Import.WordParserTest do
        ["EJERCICIO", "", "JORNADA I", "{e}Escena 1", "{p}FEBO  {v}Hello."],
        [{"jornada", "1", "JORNADA I", ["Escena 1"]}]},
       {"{e}THE END closes the play instead of opening a scene",
-       ["{e}1.1", "{p}JOHN  {v}Hello.", "{e}THE END"], [{"acto", "1", "Act 1", ["1.1"]}]}
+       ["{e}1.1", "{p}JOHN  {v}Hello.", "{e}THE END"], [{"acto", "1", "Act 1", ["1.1"]}]},
+      {"{e}END OF THE FIRST ACT closes its act instead of opening a scene (The Great Semiramis)",
+       [
+         "{e}1.1",
+         "{p}MENON  {v}One.",
+         "{e}END OF THE FIRST ACT",
+         "{e}2.1",
+         "{p}MENON  {v}Two.",
+         "{e}END OF THE TRAGEDY"
+       ], [{"acto", "1", "Act 1", ["1.1"]}, {"acto", "2", "Act 2", ["2.1"]}]}
     ]
 
     for {what, paragraphs, expected} <- @outlines do

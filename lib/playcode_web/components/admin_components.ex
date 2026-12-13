@@ -109,6 +109,7 @@ defmodule PlaycodeWeb.AdminComponents do
   A count that links to its section; none reads as an invitation to add one, unless `add`
   says otherwise. A nil count shows a dash.
   """
+  attr :id, :string, default: nil
   attr :count, :integer, required: true
   attr :label, :string, required: true
   attr :detail, :string, default: nil
@@ -120,6 +121,7 @@ defmodule PlaycodeWeb.AdminComponents do
 
     ~H"""
     <.link
+      id={@id}
       navigate={@navigate}
       class="block rounded-box border border-base-300 bg-base-100 px-3.5 py-2.5 hover:border-primary"
     >

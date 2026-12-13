@@ -13,6 +13,7 @@ defmodule Playcode.Import.TextFromWord do
   """
 
   alias Playcode.Import.{LayoutGuesser, MeasureCheck, Piece, WordParser}
+  alias Playcode.PlayContent.Stanzas
   require Piece
 
   @wrapped_prose 100
@@ -33,6 +34,8 @@ defmodule Playcode.Import.TextFromWord do
           id: id,
           reviewed: false,
           front_matter: false,
+          stanza: false,
+          stanza_type: nil,
           proposed_kind: piece.kind,
           proposed_aside: piece.aside,
           source: :rules
@@ -64,7 +67,8 @@ defmodule Playcode.Import.TextFromWord do
   A premarked text's pieces: each segment `WordParser` reads, of its tag's kind (`source:
   :tag`), or, with no tag, of the kind the rules propose for its paragraph (`:untagged`),
   written as typed until it is reviewed. The import's checks, not the rules, say what is
-  wrong with it, so no piece is a doubt.
+  wrong with it, so no piece is a doubt. `{M}` is a mark on the verse after it, on its line
+  or a later one; with no verse after it, it marks nothing.
   """
   def tagged(paragraphs) do
     segments =
@@ -78,15 +82,38 @@ defmodule Playcode.Import.TextFromWord do
         else: %{}
 
     segments
-    |> Enum.with_index(fn {line, tag, words}, id ->
+    |> stanza_on_its_verse()
+    |> Enum.with_index(fn {line, tag, words, stanza}, id ->
       piece = tagged_piece(tag, words, Map.get(proposals, line))
 
       struct!(
         Piece,
-        Map.merge(piece, %{id: id, line: line, sure: true, reviewed: false, front_matter: false})
+        Map.merge(piece, %{
+          id: id,
+          line: line,
+          stanza: stanza,
+          stanza_type: nil,
+          sure: true,
+          reviewed: false,
+          front_matter: false
+        })
       )
     end)
     |> mark_front_matter()
+  end
+
+  defp stanza_on_its_verse(segments) do
+    {segments, _open?} =
+      Enum.flat_map_reduce(segments, false, fn
+        {_line, :stanza, _words}, _open? ->
+          {[], true}
+
+        {line, tag, words}, open? ->
+          spoken? = tag != :text and Piece.is_spoken(Piece.of_segment(tag))
+          {[{line, tag, words, open? and spoken?}], open? and not spoken?}
+      end)
+
+    segments
   end
 
   defp tagged_piece(:text, words, proposal) do
@@ -140,19 +167,73 @@ defmodule Playcode.Import.TextFromWord do
     |> Map.new(fn {pieces, line} -> {line, List.first(pieces)} end)
   end
 
-  @doc "Gives the piece `kind:` and/or `aside:`, and marks it reviewed; `[]` confirms it."
+  @doc """
+  Gives the piece `kind:`, `aside:`, `stanza:` and/or `stanza_type:`, and marks it reviewed;
+  `[]` confirms it. A piece keeps its stanza mark whatever its kind, unused on one that is not
+  a verse, for when it is a verse again.
+  """
   def review(pieces, id, changes) when is_integer(id) and id >= 0 and id < length(pieces) do
     pieces
     |> List.update_at(id, fn piece ->
       kind = Keyword.get(changes, :kind, piece.kind)
       aside = Piece.is_spoken(kind) and Keyword.get(changes, :aside, piece.aside)
+      stanza = Keyword.get(changes, :stanza, piece.stanza)
+      stanza_type = Keyword.get(changes, :stanza_type, piece.stanza_type)
       source = if piece.source == :untagged, do: :tag, else: piece.source
-      %{piece | kind: kind, aside: aside, reviewed: true, source: source}
+
+      %{
+        piece
+        | kind: kind,
+          aside: aside,
+          stanza: stanza,
+          stanza_type: stanza_type,
+          reviewed: true,
+          source: source
+      }
     end)
     |> mark_front_matter()
   end
 
   def review(pieces, _id, _changes), do: pieces
+
+  @doc """
+  The type of the stanza piece `id` opens given down to the stanzas after it that have
+  none, up to the first that has one (`Stanzas.fill_down/2`). The stanzas it reaches are not
+  marked reviewed: their warnings stay open.
+  """
+  def fill_stanza_type(pieces, id) do
+    stanzas = Enum.filter(pieces, &Piece.opens_stanza?/1)
+
+    case Enum.find_index(stanzas, &(&1.id == id)) do
+      nil ->
+        pieces
+
+      from ->
+        types =
+          stanzas
+          |> Enum.map(& &1.stanza_type)
+          |> Stanzas.fill_down(from)
+          |> Enum.zip_with(stanzas, &{&2.id, &1})
+          |> Map.new()
+
+        Enum.map(pieces, &%{&1 | stanza_type: Map.get(types, &1.id, &1.stanza_type)})
+    end
+  end
+
+  @doc """
+  The types of the stanzas the review gives one, by the line of the premarked text their
+  `{M}` is on, as `WordParser.import_content/3` takes them: a list per line, one type per
+  `{M}` in order, `nil` for a stanza with none. A line whose stanzas all have none is left out.
+  """
+  def stanza_types(pieces) do
+    by_id = Map.new(pieces, &{&1.id, &1})
+
+    for {{_text, ids}, line} <- Enum.with_index(premarked_lines(pieces)),
+        types = for(id <- ids, Piece.opens_stanza?(by_id[id]), do: by_id[id].stanza_type),
+        Enum.any?(types),
+        into: %{},
+        do: {line, types}
+  end
 
   defp mark_front_matter(pieces) do
     first = Enum.find_index(pieces, &Piece.is_heading(&1.kind))
@@ -253,7 +334,10 @@ defmodule Playcode.Import.TextFromWord do
 
   defp premarked_line(line, _before), do: Enum.map_join(line, " ", &with_tag/1)
 
-  defp with_tag(piece), do: "{#{Piece.tag(piece.kind)}}" <> words(piece)
+  defp with_tag(piece),
+    do: stanza_mark(piece) <> "{#{Piece.tag(piece.kind)}}" <> words(piece)
+
+  defp stanza_mark(piece), do: if(Piece.opens_stanza?(piece), do: "{M}", else: "")
 
   defp words(%{aside: true, text: "(" <> _ = text}) do
     case Regex.run(~r/^(.*\))([.,;:!?–—]+)$/su, text, capture: :all_but_first) do

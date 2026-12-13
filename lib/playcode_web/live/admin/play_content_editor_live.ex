@@ -15,7 +15,7 @@ defmodule PlaycodeWeb.Admin.PlayContentEditorLive do
   alias Playcode.Outline
   alias Playcode.Alignment
   alias Playcode.PlayContent
-  alias Playcode.PlayContent.{Character, Division, Element, InlineMarkup}
+  alias Playcode.PlayContent.{Character, Division, Element, InlineMarkup, Stanzas}
 
   alias PlaycodeWeb.Admin.ContentEditor.{
     Characters,
@@ -106,6 +106,7 @@ defmodule PlaycodeWeb.Admin.PlayContentEditorLive do
        content_search: "",
        content_search_results: [],
        inline_editing_id: nil,
+       filling_stanza: nil,
        editor_tab: :characters,
        play_context: %{play: play, active_tab: :content}
      )}
@@ -566,13 +567,15 @@ defmodule PlaycodeWeb.Admin.PlayContentEditorLive do
       element_type = params["type"]
       pos = PlayContent.next_element_position(div_id, parent_id)
 
-      attrs = %{
-        "play_id" => play.id,
-        "division_id" => div_id,
-        "parent_id" => parent_id,
-        "type" => element_type,
-        "position" => pos
-      }
+      attrs =
+        %{
+          "play_id" => play.id,
+          "division_id" => div_id,
+          "parent_id" => parent_id,
+          "type" => element_type,
+          "position" => pos
+        }
+        |> Map.merge(opening_verse(element_type, parent_id, pos, play.id))
 
       assign(socket,
         modal: :element,
@@ -621,6 +624,51 @@ defmodule PlaycodeWeb.Admin.PlayContentEditorLive do
     updated = Enum.reject(socket.assigns.editing_character_ids, &(&1 == id))
     {:noreply, assign(socket, editing_character_ids: updated)}
   end
+
+  def handle_event("set_stanza_type", %{"stanza_id" => id, "stanza_type" => type}, socket) do
+    with_stanza(socket, id, fn stanza ->
+      if type in ["", stanza.verse_type | Stanzas.types()] do
+        case PlayContent.update_element(stanza, %{verse_type: type}, refresh: false) do
+          {:ok, _stanza} ->
+            LiveHelpers.log_activity(socket, "update", "element", stanza.id, %{
+              type: stanza.type,
+              verse_type: type
+            })
+
+            reload_elements(socket)
+
+          {:error, changeset} ->
+            put_flash(socket, :error, save_error(changeset))
+        end
+      else
+        socket
+      end
+    end)
+  end
+
+  def handle_event("fill_stanza_type", %{"id" => id}, socket) do
+    with_stanza(socket, id, fn stanza ->
+      count = length(PlayContent.stanzas_to_fill(stanza))
+      assign(socket, filling_stanza: %{id: stanza.id, count: count})
+    end)
+  end
+
+  def handle_event("confirm_fill_stanza_type", %{"id" => id}, socket) do
+    with_stanza(socket, id, fn stanza ->
+      {:ok, count} = PlayContent.fill_stanza_type(stanza, PlayContent.stanzas_to_fill(stanza))
+
+      LiveHelpers.log_activity(socket, "update", "element", stanza.id, %{
+        type: stanza.type,
+        verse_type: stanza.verse_type,
+        stanzas: count
+      })
+
+      socket |> assign(filling_stanza: nil) |> reload_elements()
+    end)
+  end
+
+  def handle_event("cancel_fill_stanza_type", _params, socket),
+    do: {:noreply, assign(socket, filling_stanza: nil)}
 
   def handle_event("inline_edit", %{"id" => id}, socket) do
     {:noreply, assign(socket, inline_editing_id: id)}
@@ -848,8 +896,26 @@ defmodule PlaycodeWeb.Admin.PlayContentEditorLive do
     )
   end
 
+  defp opening_verse("verse_line", parent_id, 0, play_id) when is_binary(parent_id) do
+    stanza = PlayContent.get_element(play_id, parent_id)
+
+    if stanza.type == "line_group" and stanza.verse_type != "free" and
+         not Stanzas.untyped?(stanza.verse_type),
+       do: %{"rend" => "indent"},
+       else: %{}
+  end
+
+  defp opening_verse(_type, _parent_id, _position, _play_id), do: %{}
+
   defp with_row(socket, nil, _fun), do: {:noreply, gone(socket)}
   defp with_row(_socket, row, fun), do: {:noreply, fun.(row)}
+
+  defp with_stanza(socket, id, fun) do
+    case PlayContent.get_element(socket.assigns.play.id, id) do
+      %{type: "line_group"} = stanza -> with_row(socket, stanza, fun)
+      _other -> with_row(socket, nil, fun)
+    end
+  end
 
   # As `with_row/3` for an optional parent element: blank means none.
   defp with_parent(_socket, blank, fun) when blank in [nil, ""], do: {:noreply, fun.(nil)}
@@ -1527,6 +1593,7 @@ defmodule PlaycodeWeb.Admin.PlayContentEditorLive do
         selected_elements={@selected_elements}
         characters={@characters}
         inline_editing_id={@inline_editing_id}
+        filling_stanza={@filling_stanza}
       />
 
       <Preview.tab :if={@editor_tab == :preview} preview_divisions={@preview_divisions} />

@@ -48,12 +48,32 @@ defmodule Playcode.Import.WordParser do
   A line of premarked text as its segments, `{tag, text}` in order, `tag` one of :scene,
   :stage_direction, :aside, :speaker, :verse, :verse_initial, :verse_middle, :verse_final,
   :prose, :stanza, :act, or :text for words under no tag (an unknown tag stays in them).
+
+  `{:stanza, ""}` stands before the verse it opens: `{M}words` is `{M}{v}words`, and a verse's
+  empty tag before `{M}` (`{ti} {M}words`) gives the verse its kind. A verse's empty tag before
+  an empty `{M}` (`{v} {M}` at a line's end) is dropped: the `{M}` opens the next verse.
   """
   def segments(line) do
     line
     |> split_into_tag_segments()
     |> Enum.map(fn {tag, text} -> {tag_to_atom(tag), String.trim(text)} end)
+    |> stanza_before_its_verse()
   end
+
+  @verse_tags [:verse, :verse_initial, :verse_middle, :verse_final]
+
+  defp stanza_before_its_verse([{tag, ""}, {:stanza, words} | rest])
+       when tag in @verse_tags and words != "",
+       do: [{:stanza, ""}, {tag, words} | stanza_before_its_verse(rest)]
+
+  defp stanza_before_its_verse([{tag, ""}, {:stanza, ""} | rest]) when tag in @verse_tags,
+    do: [{:stanza, ""} | stanza_before_its_verse(rest)]
+
+  defp stanza_before_its_verse([{:stanza, words} | rest]) when words != "",
+    do: [{:stanza, ""}, {:verse, words} | stanza_before_its_verse(rest)]
+
+  defp stanza_before_its_verse([segment | rest]), do: [segment | stanza_before_its_verse(rest)]
+  defp stanza_before_its_verse([]), do: []
 
   @tags "e|ac|ap|p|v|ti|tm|tf|pr|m|a"
   @tag_pattern ~r/\{\s*(#{@tags})\s*\}/i
@@ -116,7 +136,7 @@ defmodule Playcode.Import.WordParser do
   defp tag_to_atom("a"), do: :act
   defp tag_to_atom("text"), do: :text
 
-  defp parse_content(paragraphs) do
+  defp parse_content(paragraphs, stanza_types) do
     {lines, closings, aside_resumes} = paragraphs |> Enum.map(&segments/1) |> mend()
     parsed_lines = Enum.with_index(lines)
 
@@ -125,6 +145,7 @@ defmodule Playcode.Import.WordParser do
     state = %{
       current_speech: nil,
       line: nil,
+      stanza_types: stanza_types,
       closings: closings,
       aside_resumes: aside_resumes,
       dropped: []
@@ -601,15 +622,16 @@ defmodule Playcode.Import.WordParser do
           el = %{type: "stage_direction", content: text, line: state.line}
           {append(acts, el, target), state}
 
-        [{:stanza, _}] ->
-          [stanza] = build_children(segments, state)
+        [{:stanza, _} | _] ->
+          children = build_children(segments, state)
 
           if state.current_speech == target do
-            {continue_last_speech(acts, [stanza], target), state}
+            {continue_last_speech(acts, children, target), state}
           else
             # No speech to hold it: the stanza sits in the scene and takes the verses
             # that follow, exactly as an open speech would.
-            {append(acts, stanza, target), %{state | current_speech: target}}
+            {Enum.reduce(children, acts, &append(&2, &1, target)),
+             %{state | current_speech: target}}
           end
 
         _ ->
@@ -644,21 +666,15 @@ defmodule Playcode.Import.WordParser do
   defp build_children(segments, state) do
     segments
     |> Enum.reject(fn {tag, _} -> tag in [:speaker, :scene, :aside, :text, :act] end)
-    |> Enum.flat_map(fn
-      {:stanza, ""} -> [:stanza]
-      {:stanza, text} -> [:stanza, {:verse, text}]
-      segment -> [segment]
+    |> Enum.map_reduce(Map.get(state.stanza_types, state.line, []), fn
+      {:stanza, ""}, types ->
+        {%{type: "line_group", content: nil, verse_type: List.first(types), children: []},
+         Enum.drop(types, 1)}
+
+      segment, types ->
+        {child(segment), types}
     end)
-    |> Enum.map(fn
-      :stanza -> %{type: "line_group", content: nil, children: []}
-      {:verse, text} -> %{type: "verse_line", content: text, part: nil, is_aside: false}
-      {:verse_initial, text} -> %{type: "verse_line", content: text, part: "I", is_aside: false}
-      {:verse_middle, text} -> %{type: "verse_line", content: text, part: "M", is_aside: false}
-      {:verse_final, text} -> %{type: "verse_line", content: text, part: "F", is_aside: false}
-      {:prose, text} -> %{type: "prose", content: text, is_aside: false}
-      {:stage_direction, text} -> %{type: "stage_direction", content: text}
-      {_other, text} -> %{type: "text", content: text}
-    end)
+    |> elem(0)
     |> Enum.map(&Map.put(&1, :line, state.line))
     |> Enum.reduce([], &join_pieces_split_by_stage/2)
     |> Enum.reverse()
@@ -666,6 +682,22 @@ defmodule Playcode.Import.WordParser do
     |> continue_aside(state.line in state.aside_resumes)
     |> then(&add_children(%{children: []}, &1).children)
   end
+
+  defp child({:verse, text}),
+    do: %{type: "verse_line", content: text, part: nil, is_aside: false}
+
+  defp child({:verse_initial, text}),
+    do: %{type: "verse_line", content: text, part: "I", is_aside: false}
+
+  defp child({:verse_middle, text}),
+    do: %{type: "verse_line", content: text, part: "M", is_aside: false}
+
+  defp child({:verse_final, text}),
+    do: %{type: "verse_line", content: text, part: "F", is_aside: false}
+
+  defp child({:prose, text}), do: %{type: "prose", content: text, is_aside: false}
+  defp child({:stage_direction, text}), do: %{type: "stage_direction", content: text}
+  defp child({_other, text}), do: %{type: "text", content: text}
 
   defp say_aside(children, segments) do
     {marked, _delivery} =
@@ -796,14 +828,30 @@ defmodule Playcode.Import.WordParser do
       case {child, List.last(acc.children)} do
         {%{type: type}, %{type: "line_group"} = stanza}
         when type in ["verse_line", "stage_direction"] ->
-          stanza = %{stanza | children: stanza.children ++ [child]}
+          stanza = add_to_stanza(stanza, child)
           %{acc | children: List.replace_at(acc.children, -1, stanza)}
+
+        _ when is_map_key(acc, :type) and acc.type == "line_group" ->
+          add_to_stanza(acc, child)
 
         _ ->
           %{acc | children: acc.children ++ [child]}
       end
     end)
   end
+
+  # Question 75: a stanza's first verse is indented, as the corpus's `rend="indent"`.
+  defp add_to_stanza(stanza, %{type: "verse_line", part: part} = verse)
+       when part in [nil, "I"] do
+    verse =
+      if Enum.any?(stanza.children, &(&1.type == "verse_line")),
+        do: verse,
+        else: Map.put(verse, :rend, "indent")
+
+    %{stanza | children: stanza.children ++ [verse]}
+  end
+
+  defp add_to_stanza(stanza, child), do: %{stanza | children: stanza.children ++ [child]}
 
   defp update_last_scene(acts, fun) do
     act = List.last(acts)
@@ -827,10 +875,12 @@ defmodule Playcode.Import.WordParser do
   @doc """
   The play `paragraphs` would make, as `WordDraft` builds it, without writing anything:
   `{:ok, %{divisions, paratexts, lines, warnings, summary}}`. `play` comes with its
-  paratexts, the ones the import keeps printed beside the new ones.
+  paratexts, the ones the import keeps printed beside the new ones. `stanza_types:` gives
+  the stanzas `{M}` opens on a line their types, by the line's index: a list in the order of
+  the line's `{M}`s, `nil` for a stanza with none.
   """
-  def draft(paragraphs, play) do
-    with {:ok, parsed} <- parse_content(paragraphs) do
+  def draft(paragraphs, play, opts \\ []) do
+    with {:ok, parsed} <- parse_content(paragraphs, Keyword.get(opts, :stanza_types, %{})) do
       draft = parsed |> WordDraft.build(play) |> refuse_empty(paragraphs)
       texts = paragraphs |> Enum.map(&String.trim/1) |> List.to_tuple()
 
@@ -864,7 +914,7 @@ defmodule Playcode.Import.WordParser do
     with {:ok, paragraphs} <- paragraphs(path), do: import_content(play_id, paragraphs)
   end
 
-  def import_content(play_id, paragraphs) when is_list(paragraphs) do
+  def import_content(play_id, paragraphs, opts \\ []) when is_list(paragraphs) do
     alias Playcode.Repo
     alias Playcode.Catalogue.Paratext
     alias Playcode.PlayContent.{Character, Division, Element}
@@ -873,7 +923,7 @@ defmodule Playcode.Import.WordParser do
     play = Catalogue.get_play_with_all!(play_id)
 
     with false <- play.is_complete,
-         {:ok, draft} <- draft(paragraphs, play),
+         {:ok, draft} <- draft(paragraphs, play, opts),
          [] <- draft.errors do
       Repo.transaction(fn ->
         Repo.delete_all(from e in Element, where: e.play_id == ^play_id)
