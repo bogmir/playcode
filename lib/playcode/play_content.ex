@@ -426,6 +426,15 @@ defmodule Playcode.PlayContent do
   top-level division, and its child division (nil in the top-level division's own text).
   """
   def reading_order(play_id) do
+    {top_rows, children, place} = rows_in_reading_order(play_id)
+
+    Enum.flat_map(top_rows, fn element ->
+      {_rank, act_id, scene_id} = place[element.division_id]
+      leaves(element, nil, children, %{act_id: act_id, scene_id: scene_id})
+    end)
+  end
+
+  defp rows_in_reading_order(play_id) do
     place =
       for {act, i} <- Enum.with_index(list_top_divisions(play_id)),
           {division, j} <- Enum.with_index([act | act.children]),
@@ -451,13 +460,8 @@ defmodule Playcode.PlayContent do
       |> Enum.sort_by(& &1.position)
       |> Enum.group_by(& &1.parent_id)
 
-    children
-    |> Map.get(nil, [])
-    |> Enum.sort_by(&elem(place[&1.division_id], 0))
-    |> Enum.flat_map(fn element ->
-      {_rank, act_id, scene_id} = place[element.division_id]
-      leaves(element, nil, children, %{act_id: act_id, scene_id: scene_id})
-    end)
+    top_rows = children |> Map.get(nil, []) |> Enum.sort_by(&elem(place[&1.division_id], 0))
+    {top_rows, children, place}
   end
 
   defp leaves(%{type: type} = element, speech_id, _children, where)
