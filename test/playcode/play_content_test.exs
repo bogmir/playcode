@@ -40,6 +40,18 @@ defmodule Playcode.PlayContentTest do
     end
   end
 
+  describe "fill_stanza_type/2" do
+    test "writes only line groups of the stanza's own play, whatever ids it is given" do
+      %{line_group: stanza, verse_line: line} = play_with_structure_fixture()
+      %{line_group: other_play_stanza} = play_with_structure_fixture()
+      {:ok, stanza} = PlayContent.update_element(stanza, %{verse_type: "redondilla"})
+
+      assert {:ok, 0} = PlayContent.fill_stanza_type(stanza, [other_play_stanza.id, line.id])
+      assert PlayContent.get_element!(other_play_stanza.id).verse_type == nil
+      assert PlayContent.get_element!(line.id).verse_type == nil
+    end
+  end
+
   describe "in-text notes" do
     test "a note hangs on an element or a division, never on both or neither" do
       %{play: play, act: act, verse_line: line} = play_with_structure_fixture()

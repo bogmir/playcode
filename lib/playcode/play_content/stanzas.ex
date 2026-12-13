@@ -28,6 +28,15 @@ defmodule Playcode.PlayContent.Stanzas do
   @doc "The types as a select's options, each named as the editors know it."
   def options, do: Enum.map(@names, fn {type, name} -> {name, type} end)
 
+  @doc """
+  A stanza's select: the blank option, the types, and `current` as stored when the list does
+  not hold it, as the corpus's pareado or nona.
+  """
+  def options(current) do
+    own = if untyped?(current) or current in types(), do: [], else: [{current, current}]
+    [{"", ""} | options()] ++ own
+  end
+
   @doc "A type's name; one no list holds, as stored."
   def name(type), do: List.keyfind(@names, type, 0, {type, type}) |> elem(1)
 
