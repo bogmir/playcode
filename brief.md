@@ -1,37 +1,37 @@
-# Playcode daily brief, 2026-12-13 (main @ d30bb49)
+# Playcode brief, 2026-12-14 (main at cb4ba2d)
 
 Current focus: none.
 
-## 21 of 76 questions open
-**5 easiest** (one fact or a yes/no)
-- [q76](docs/stakeholder/preguntas.html#q76) Le Cid's date, 1637 or 1660: one fact; PC-69 (several sources per play) waits on it.
-- [q7](docs/stakeholder/preguntas.html#q7) The Rover's 40 hidden stage directions: show them or not.
-- [q72](docs/stakeholder/preguntas.html#q72) Translation links to the original's RoleCall chart: yes/no.
-- [q68](docs/stakeholder/preguntas.html#q68) Which word goes before a cited number: one word.
-- [q54](docs/stakeholder/preguntas.html#q54) English names of the kinds of relation: a list to correct.
+## 20 of 76 questions open ([preguntas](docs/stakeholder/preguntas.html))
+**Easiest**
+- [q76](docs/stakeholder/preguntas.html#q76) Le Cid's date: 1637 or 1660, one fact.
+- [q72](docs/stakeholder/preguntas.html#q72) RoleCall link on translations: yes or no.
+- [q7](docs/stakeholder/preguntas.html#q7) The Rover's 40 hidden stage directions: show or hide.
+- [q13](docs/stakeholder/preguntas.html#q13) Who replaces Jodelle on 11 witnesses: one name.
+- [q73](docs/stakeholder/preguntas.html#q73) Whose name follows "Edición digital para CANON 60": one name.
 
-**5 most important**
-- [q66](docs/stakeholder/preguntas.html#q66) Prologues on the wrong side: 45 texts in 33 plays wait on it (backlog C1).
-- [q76](docs/stakeholder/preguntas.html#q76) Le Cid: closes the open part of PC-69, the top "Next" item.
-- [q68](docs/stakeholder/preguntas.html#q68) / [q69](docs/stakeholder/preguntas.html#q69) Citing and re-counting numbers: the Numbering section waits on both (16 hand-numbered plays).
-- [q28](docs/stakeholder/preguntas.html#q28) Original cast shown to readers: decides PC-19; the data is stored but printed nowhere.
-- [q53](docs/stakeholder/preguntas.html#q53)-[q56](docs/stakeholder/preguntas.html#q56) Kinds of relation: the "Relations between plays" section waits on them.
+**Most important**
+- [q76](docs/stakeholder/preguntas.html#q76) Last open point of PC-69 (several sources), the top "Next" item.
+- [q66](docs/stakeholder/preguntas.html#q66) Unblocks PC-23: 45 prologues in 33 plays, then the files, a re-import and Generate.
+- [q68](docs/stakeholder/preguntas.html#q68) Numbering section: the word before a cited number, corpus-wide.
+- [q69](docs/stakeholder/preguntas.html#q69) Numbering section: recount 16 hand-numbered plays.
+- [q55](docs/stakeholder/preguntas.html#q55) Relation kinds (q54-q56), the vocabulary PC-69's table needs.
 
 ## Round trip
-- PC-70: a stanza's first verse indent (15,785 `rend="indent"` in 62 files): Word `{m}` and the editor cannot set it.
-- PC-19 / q28: the original cast is exported and imported, but no output prints it.
-- ida-y-vuelta: revision history (307 files) and the text's source (Canon 60 etc., 152 plays, q24) are in the TEI but not on the page, downloads or site.
-- ida-y-vuelta: HTML typed into the text is still shown as text in 4 plays (Spanish Tragedy family); genre, places in the text and scene settings are not imported.
+- Table `ida-y-vuelta.html`: 1 part the source files hold that Playcode does not read yet, 3 FileMaker or planned parts not built.
+- PC-19 original cast printed nowhere; waits on q28.
+- PC-18 verse/prose "mixed" rule applied since 2026-11-09; q23 is answered, so the item's "question stays open" line looks stale.
 
 ## Top 3 features (clear to implement, checked in code)
-1. **PC-70 Indent a stanza's first verse** (decided 2026-12-10): a stanza from Word is never indented; the editor offers `rend` as free text (`content.ex:690-693`; `word_parser.ex:115` handles `{m}` with no `rend`). Fix: `{m}` sets `rend="indent"` on the first verse; a checkbox on verse lines.
-2. **PC-41 Word importer reads `document.xml` with regexes**: `<w:t>` split by `<w:tab/>`/`<w:br/>` is lost, `unescape_xml/1` (`word_parser.ex:27-33`, `:39-42`) decodes `&amp;` first, so `&amp;lt;` becomes `<`. Fix: parse with Saxy SimpleForm.
-3. **PC-45 The import page writes each file twice**: `import_live.ex:93` calls `preview_import(path)`, whose numbering rule writes the whole file in a rolled-back transaction (4.2 s against 4.1 s). Fix: pass `numbering: false` and show the rule after the import.
+1. **PC-41 Word importer reads `document.xml` with regexes.** A `<w:t>` split by `<w:tab/>`/`<w:br/>` loses text and `<w:tabs>` leaks into lines. `word_parser.ex:39-42`, `unescape_xml` at :27. Fix: parse with Saxy, or read through `WordLayout`.
+2. **PC-42 Word import and kept paratexts collide in position.** Rows tie and sort by random id. `word_parser.ex:934-937` deletes only `origin: "word"` paratexts and inserts the draft's from 1. Fix: renumber the kept ones after the imported ones.
+3. **PC-45 The import page writes each file twice.** The preview costs as much as the import (4.2 s against 4.1 s). `import_live.ex:93` calls `preview_import(path)`, whose `numbering/1` (`tei_import.ex:183`) writes the file in a rolled-back transaction. Fix: `numbering: false` on the page, or compute the rule from the parsed file.
 
-Stale in backlog: none found. Skipped as not clear: PC-2 and PC-40 (an either/or), PC-42, PC-43 (asked of the owner).
+Skipped: PC-69 (q76 open), PC-1 (waits on UV), PC-2 (choice of two fixes), PC-40 (fill or drop), PC-43 (asked of the owner).
+**Stale in backlog:** none found. PC-2 still holds: `search.ex:108` indexes `InlineMarkup.plain`, which keeps Folio words.
 
 ## Speed win
-- `lib/playcode/statistics.ex:94` and `statistics/metrics.ex:300,306,329`: the words of every spoken line are counted twice by `Metrics.words/1` (a regex scan per line), once for the play total and again per character.
-- Change: count each item once, keep the count in the item (or sum the characters' counts for the total) and reuse it.
-- Gain: about half the regex scans in a play's statistics; measure with `:timer.tc(&Statistics.compute/1)` on Hamlet (about 4,000 lines) and a full Generate on Fly.
-- Risk: the total must still include lines with no character, so test it against the old figure on the corpus.
+- `catalogue.ex:542` (`with_all`, called by `Edition.load`, `edition.ex:50`): preloads `:statistic`, a JSON blob per play, and `Statistics.get_statistics/2` (`edition.ex:67`, `statistics.ex:31`) then reads `PlayStatistic` again.
+- Change: have `Edition.load` skip `:statistic` (an option to `with_all`) and keep `edition.stats` as the only read.
+- Gain: one query and one JSON decode less per play on every Generate. Small per play, over about 390 plays; time `Edition.load/1` on Hamlet before and after.
+- Risk: low. The admin play page's `statistics_panel` still needs the preload, so default it on. Not checked whether other site code reads `play.statistic`.
