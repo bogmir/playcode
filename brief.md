@@ -1,36 +1,35 @@
-# Playcode brief, 2026-12-15 (cb4ba2d)
+# Playcode daily brief, 2026-12-16 (cb4ba2d)
+Current focus: none.
 
-## 20 of 76 questions open (focus: none)
-**Easiest**
-- [q76](docs/stakeholder/preguntas.html#q76) Le Cid, 1637 or 1660 - one date, and PC-69 (priority) needs it
-- [q28](docs/stakeholder/preguntas.html#q28) Show the original cast? - yes/no, backs PC-19
-- [q7](docs/stakeholder/preguntas.html#q7) The Rover's 40 hidden stage directions - yes/no
-- [q72](docs/stakeholder/preguntas.html#q72) Translation links to original's RoleCall chart - yes/no
-- [q54](docs/stakeholder/preguntas.html#q54) English names of the relation kinds - correct our list
+## 20 of 76 questions open ([preguntas](docs/stakeholder/preguntas.html))
+Easiest:
+- [q76](docs/stakeholder/preguntas.html#q76) Le Cid date: 1637 or 1660, one fact
+- [q73](docs/stakeholder/preguntas.html#q73) Name after "Edición digital para CANON 60": one name
+- [q7](docs/stakeholder/preguntas.html#q7) The Rover's 40 hidden stage directions: yes/no
+- [q34](docs/stakeholder/preguntas.html#q34) Are The Rover's epilogues part of the play: yes/no
+- [q28](docs/stakeholder/preguntas.html#q28) Show the original cast to readers: yes/no
+Most important:
+- [q69](docs/stakeholder/preguntas.html#q69) Count 16 hand-numbered plays again: unblocks PC-24, PC-25
+- [q66](docs/stakeholder/preguntas.html#q66) Prologues on the wrong side: unblocks PC-23 (C1)
+- [q76](docs/stakeholder/preguntas.html#q76) Le Cid date: Le Cid is the PC-69 priority case
+- [q54](docs/stakeholder/preguntas.html#q54)/[q55](docs/stakeholder/preguntas.html#q55)/[q56](docs/stakeholder/preguntas.html#q56) Relation kinds: names and flags for PC-69's relations table
+- [q28](docs/stakeholder/preguntas.html#q28) Original cast: PC-19 prints nothing until answered
 
-**Most important**
-- [q76](docs/stakeholder/preguntas.html#q76) Le Cid date - unblocks the priority PC-69 (several sources per play)
-- [q53](docs/stakeholder/preguntas.html#q53)/[q55](docs/stakeholder/preguntas.html#q55)/[q56](docs/stakeholder/preguntas.html#q56) Relation kinds (version/original, transform/imitate, adaptation/appropriation) - shape PC-69's relations table
-- [q66](docs/stakeholder/preguntas.html#q66) Prologues on the wrong side - 45 texts in 33 plays; whole PC-23 section waits
-- [q68](docs/stakeholder/preguntas.html#q68)/[q69](docs/stakeholder/preguntas.html#q69) Citation word and 16 hand-numbered plays - the Numbering section waits
-- [q14](docs/stakeholder/preguntas.html#q14) Two Pyrame et Thisbé editions, plays with no text - corpus content/publishing
+## Round trip (docs/backlog.md, ida-y-vuelta.html)
+- PC-18 verse/prose/mixed: 61 plays "mixed" by our rule; q23 follow-up still open
+- Cells short of "yes": the original cast (q28), who digitized the text and the revision history are "No" on the downloads, play page and site
+- Not yet: genre (82 plays in FileMaker), places named in the text and the map, where each act or scene is set
+- HTML typed into the text (PC-34, 1,211 fragments in 7 plays) is "Partly" everywhere
 
-## Round trip (cells short of "yes")
-- PC-19 original cast: stored and exported, printed nowhere (q28)
-- PC-18 verse/prose form: 61 plays "mixed" in Playcode, still labelled `verso` in corpus copies (q23)
-- Where the text came from (152 plays), revision history (310 files), verse forms (255): in TEI, not on the play page/site
-- HTML typed into text: 4 plays (Spanish Tragedy family) still show `<sup>` as text (PC-34)
-
-## Top 3 features (verified in code)
-1. **PC-41 Word importer reads `document.xml` with regexes** - text split by `<w:tab/>`/`<w:br/>` is lost, `<w:tabs>` leaks into lines. `word_parser.ex:39-42` (`unescape_xml` :27). Fix: parse with Saxy.
-2. **PC-42 Word import collides in position with kept paratexts** - ties sort by random id. `word_parser.ex:936` deletes only `origin: "word"` ones, imports from 1. Fix: renumber kept ones after.
-3. **PC-45 Import page writes each file twice** - preview costs as much as import (4.2 s vs 4.1 s). `import_live.ex:93` calls `preview_import(path)`; `tei_import.ex:181-183` supports `numbering: false`. Fix: skip it on the page or derive the rule from the parsed file.
-
-Skipped: PC-69 (q76), PC-1 (UV), PC-2 (choice of fixes), PC-40 (fill or drop), PC-43 (asked of owner).
-**Stale in backlog:** none found.
+## Top 3 features (clear to implement, verified in code)
+1. **PC-41 Word importer reads document.xml with regexes**: a `<w:t>` split by `<w:tab/>` or `<w:br/>` loses text, and numeric entities stay undecoded. `lib/playcode/import/word_parser.ex:39-42` (`Regex.scan` on `<w:p>`/`<w:t>`), `:27` (`unescape_xml`). Fix: parse with Saxy, or read through `WordLayout`, as Text from Word does.
+2. **PC-3 The cast list's note loses the tabs that align its two columns**: the note's whitespace collapses to one space. `lib/playcode/import/tei_parser.ex:2142` (`\t` replaced by " "). Fix: keep tabs and drop only the empty `<p>`s. Check `docs/tei-mapping.md` first, since it is a parser change.
+3. **PC-42 A Word import's rows collide in position with kept paratexts**: two items at one position order by random id. `lib/playcode/import/word_draft.ex:34` (`first_act_position = if cast_list, do: 2, else: 1`) and `:257` (`position: 1`). Fix: renumber the kept paratexts after the imported rows, or the reverse (the backlog states both and picks neither; the owner can choose).
+Checked and skipped: PC-2, PC-40, PC-45 (each offers a choice of fixes, so none is ready to build). PC-40 is still true (`import_live.ex:172`, `validation_warnings = []`). PC-37 is a corpus edit, not code.
+Stale in backlog: none found.
 
 ## Speed win
-- `lib/playcode/export/static_site/search.ex:131-146` (`write_play`): per play, a `flat_map` of `{word, {line, flag}}` tuples, then two `group_by` passes and a `Map.new`.
-- Change: fold the words straight into a `%{shard_key => %{word => [lines]}}` map with one `Enum.reduce`, computing `shard_key` once per distinct word, not once per occurrence.
-- Gain: fewer intermediate tuples/lists on a 1 vCPU box, maybe 10-20% of `write_play` (182 ms on The Alchemist, per history.md), x ~390 plays; time `Search.write_play/2` on a long play before/after.
-- Risk: low; shard output order must stay sorted (the search tests and fingerprint rebuild would show it). Unmeasured guess; not yet profiled.
+- `lib/playcode/export/static_site/components.ex:576` and `:630` (also `records.ex:21`): `Places.gazetteer/0` (`places.ex:256`) loads every place plus its names and preloads once per play that has performances or place links.
+- Change: a `gazetteer(place_ids)` that loads only the play's places and their containers; or build the gazetteer once per Generate and pass it in through the `site` assigns.
+- Gain: about 100+ plays with places, each reading the whole table, so thousands of rows and a preload query pair per play, a bigger share on the shared CPU. Measure with `:timer.tc(&Places.gazetteer/0)` times the plays with place links, or Generate under `mix profile.tprof`. Unmeasured guess.
+- Risk: `place_line` walks parents, so the narrower load must include ancestors; the once-per-build variant is safer, but `Fingerprint` must keep tracking `Place`.
