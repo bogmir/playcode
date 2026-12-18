@@ -291,7 +291,7 @@
     <p class="lede">New questions are added at the end of the list. A question keeps its number, so an answer to question 5 is always an answer to question 5.</p>
     <p class="lede">Some questions turned out to be ours to settle, from the files and the code. They are marked “Decided by Playcode”; if you disagree, “Change this answer” brings the question back.</p>
     <p class="lede">The questions still open come first. The answered ones, with their answers, are in the archive at the end of the page.</p>
-    <p class="meta">Prepared by Bogdan. Last updated 1 December 2026. 76 questions, 53 of them answered (eighteen decided by Playcode), lists of the credits, split verses, spaces and numbers corrected, a list of kinds to correct, and a short list of FileMaker tables we still need.</p>
+    <p class="meta">Prepared by Bogdan. Last updated 10 December 2026. 83 questions, 58 of them answered (eighteen decided by Playcode), lists of the credits, split verses, spaces and numbers corrected, a list of kinds to correct, and a short list of FileMaker tables we still need.</p>
   </header>
 
   <nav aria-label="Topics">
@@ -310,11 +310,12 @@
       <li><a href="#t-numbering">Plays numbered by hand</a><span class="nums">69</span></li>
       <li><a href="#t-gender">Characters’ gender and RoleCall</a><span class="nums">70–72</span></li>
       <li><a href="#t-stanzas">A stanza’s first verse</a><span class="nums">75</span></li>
+      <li><a href="#t-menu" lang="es">La ficha analítica</a><span class="nums">82, 83</span></li>
       <li><a href="#t-spaces-fixed">Spaces corrected</a><span class="nums">—</span></li>
       <li><a href="#t-files-fixed">Files corrected</a><span class="nums">—</span></li>
       <li><a href="#t-correct">Kinds to correct</a><span class="nums">—</span></li>
       <li><a href="#t-requests">FileMaker tables we still need</a><span class="nums">—</span></li>
-      <li><a href="#archive">Archive: the answered questions</a><span class="nums">53</span></li>
+      <li><a href="#archive">Archive: the answered questions</a><span class="nums">58</span></li>
     </ul>
   </nav>
 
@@ -982,6 +983,56 @@
     </div>
   </section>
 
+  <section id="t-menu" aria-labelledby="h-menu" lang="es">
+    <h2 id="h-menu">La ficha analítica</h2>
+    <p>Las respuestas a las preguntas 77 a 81, en el archivo, separan la edición de la ficha analítica de la obra: los testimonios, las representaciones, las relaciones con otras obras y la bibliografía. Quedan dos preguntas: dónde va la ficha en el archivo TEI y dónde en la web.</p>
+
+    <div class="q" id="q82" data-q="q82" data-n="82">
+      <span class="q-num" aria-hidden="true">82</span>
+      <div class="q-body">
+        <h3>¿Dónde debe ir en el archivo TEI la información de la ficha analítica?</h3>
+        <p class="why">Hoy las representaciones van en <code>&lt;front&gt;</code>, la bibliografía en <code>&lt;back&gt;</code> y las relaciones entre obras en <code>&lt;fileDesc&gt;</code>. Según la respuesta a la pregunta 77, no deben ir en <code>&lt;front&gt;</code> ni en <code>&lt;back&gt;</code>, porque pertenecen a la edición. TEI tampoco las admite en <code>&lt;profileDesc&gt;</code>.</p>
+        <p class="why">Los testimonios siguen en <code>&lt;sourceDesc&gt;</code> en cualquier caso.</p>
+        <fieldset>
+          <legend>Answer</legend>
+          <div class="options">
+            <label for="q82-o1"><input type="radio" id="q82-o1" name="q82-choice" value="En standOff (recomendada)">En <code>&lt;standOff&gt;</code>, la sección que TEI prevé para la información sobre un texto que no forma parte de él. El archivo conserva una sola cabecera (recomendada)</label>
+            <label for="q82-o2"><input type="radio" id="q82-o2" name="q82-choice" value="En un segundo TEI con su propia cabecera">En un segundo <code>&lt;TEI&gt;</code> dentro del archivo, con su propia cabecera. Repite el título y el autor</label>
+            <label for="q82-o3"><input type="radio" id="q82-o3" name="q82-choice" value="Donde están hoy">Donde están hoy</label>
+            <label for="q82-o4"><input type="radio" id="q82-o4" name="q82-choice" value="No estoy seguro">No estoy seguro</label>
+          </div>
+        </fieldset>
+        <div>
+          <label class="label" for="q82-text">Notes</label>
+          <textarea id="q82-text"></textarea>
+        </div>
+        <p class="status" aria-live="polite"></p>
+      </div>
+    </div>
+
+    <div class="q" id="q83" data-q="q83" data-n="83">
+      <span class="q-num" aria-hidden="true">83</span>
+      <div class="q-body">
+        <h3>¿Debe la web publicar la ficha analítica en una página aparte del texto?</h3>
+        <p class="why">Hoy la primera página de cada obra muestra los testimonios, las representaciones, los lugares y la bibliografía encima del índice del texto. La respuesta a la pregunta 77 describe dos páginas, como en la web actual de EMOTHE: el texto en una y la ficha analítica en otra.</p>
+        <p class="why">La maqueta, con <i>Abrir el ojo</i>: <a href="ficha-analitica.html">La ficha analítica en la web</a>.</p>
+        <fieldset>
+          <legend>Answer</legend>
+          <div class="options">
+            <label for="q83-o1"><input type="radio" id="q83-o1" name="q83-choice" value="Sí, dos páginas, como en la maqueta">Sí, dos páginas, como en la maqueta</label>
+            <label for="q83-o2"><input type="radio" id="q83-o2" name="q83-choice" value="Sí, dos páginas, con cambios en lo que va en cada una (indicados en las notas)">Sí, dos páginas, con cambios en lo que va en cada una (indicados en las notas)</label>
+            <label for="q83-o3"><input type="radio" id="q83-o3" name="q83-choice" value="No, una sola página, como hoy">No, una sola página, como hoy</label>
+          </div>
+        </fieldset>
+        <div>
+          <label class="label" for="q83-text">Notes</label>
+          <textarea id="q83-text"></textarea>
+        </div>
+        <p class="status" aria-live="polite"></p>
+      </div>
+    </div>
+  </section>
+
   <section id="t-spaces-fixed" aria-labelledby="h-spaces-fixed">
     <h2 id="h-spaces-fixed">Spaces corrected</h2>
     <p>Not questions: 41 places in 14 files glue a word to an italic, with no space between them, so readers saw “Dominesimplón” in <i>Fray Bacon y Fray Bungay</i>. Playcode has added the space in its copies of the files and the plays it holds, on 25 October. For your own copies, each place as your file has it, to search for; the space goes where the italic meets the word:</p>
@@ -1044,7 +1095,7 @@
   </section>
 
   <details class="archive" id="archive">
-    <summary><span class="when-closed">Show the archive: 53 answered questions</span><span class="when-open">Hide the archive</span></summary>
+    <summary><span class="when-closed">Show the archive: 58 answered questions</span><span class="when-open">Hide the archive</span></summary>
     <div class="archive-body">
       <p class="note">The questions answered, or decided by Playcode, each with its answer, under its topic. “Change this answer” still brings a question back.</p>
     <section id="t-variants" aria-labelledby="h-variants">
@@ -2864,6 +2915,158 @@
           </div>
         </div>
       </div>
+    </section>
+
+    <section id="a-menu" aria-labelledby="h-a-menu" lang="es">
+      <h2 id="h-a-menu">El menú de una obra</h2>
+      <p>La propuesta de reorganizar el menú de la izquierda dentro de una obra: <i>Vista general</i>; <i>Metadatos fichero</i> (Declaraciones, Editores, Fuentes bibl.); <i>Perfil del texto</i> (Datación, Relaciones de obras, Marco diegético, Testimonios, Representaciones, Bibliografía); <i>Texto</i>. La tarjeta <i>Metadatos de investigación</i> desaparece.</p>
+
+      <div class="q" id="q77" data-q="q77" data-n="77" data-answered="2026-12-09">
+        <span class="q-num" aria-hidden="true">77</span>
+        <div class="q-body">
+          <h3>¿Es aceptable que el menú agrupe por contenido, aunque el archivo TEI ponga esas secciones en otro sitio?</h3>
+          <p class="why">En el menú, <i>Perfil del texto</i> reunirá seis secciones: Datación, Relaciones de obras, Marco diegético, Testimonios, Representaciones y Bibliografía. El nombre viene de <code>&lt;profileDesc&gt;</code>, pero en el archivo solo la datación y el marco diegético van ahí. Las otras cuatro están en otras partes del archivo: los testimonios y las relaciones en <code>&lt;fileDesc&gt;</code>, las representaciones al principio del texto y la bibliografía al final. La propuesta era que el menú las agrupe por lo que son, y que el archivo no cambie.</p>
+          <div class="answered">
+            <p><strong>Respondida el 9 de diciembre de 2026:</strong> sí, el menú agrupa por contenido, como se recomendó. Los testimonios siguen en <code>&lt;fileDesc&gt;</code>, porque <code>&lt;listWit&gt;</code> va dentro de <code>&lt;sourceDesc&gt;</code>.</p>
+            <p>Las representaciones y la bibliografía no deben ir en <code>&lt;front&gt;</code> ni en <code>&lt;back&gt;</code>. Si la edición de la obra no tiene una lista de representaciones, el archivo no debe presentarla como parte del texto. Son información contextual de la ficha analítica de la obra, y la web debería mostrarla en una página aparte del texto, como hoy en EMOTHE: la biblioteca de textos por un lado y las fichas analíticas por otro, aunque todo se registre en un mismo archivo TEI.</p>
+            <p>Sobre <code>&lt;profileDesc&gt;</code>: TEI no admite ahí estos datos. Solo acepta abstract, creation, langUsage, textClass, calendarDesc, correspDesc, handNotes, listTranspose, textDesc, particDesc y settingDesc. Dónde van en el archivo es la pregunta 82; la página aparte, la 83.</p>
+            <p>Pendiente de construir: el menú nuevo.</p>
+            <button type="button" class="reopen" aria-expanded="false" aria-controls="q77-form">Change this answer</button>
+          </div>
+          <div class="answer-form" id="q77-form" hidden>
+          <fieldset>
+            <legend>Answer</legend>
+            <div class="options">
+              <label for="q77-o1"><input type="radio" id="q77-o1" name="q77-choice" value="Sí, en Perfil del texto: el grupo agrupa por contenido" checked>Sí, en <i>Perfil del texto</i>: el grupo agrupa por contenido</label>
+              <label for="q77-o2"><input type="radio" id="q77-o2" name="q77-choice" value="No, en otro grupo (lo indico en las notas)">No, en otro grupo (lo indico en las notas)</label>
+              <label for="q77-o3"><input type="radio" id="q77-o3" name="q77-choice" value="No estoy seguro">No estoy seguro</label>
+            </div>
+          </fieldset>
+          <div>
+            <label class="label" for="q77-text">Notes</label>
+            <textarea id="q77-text"></textarea>
+          </div>
+          <p class="status" aria-live="polite"></p>
+          </div>
+        </div>
+      </div>
+
+      <div class="q" id="q78" data-q="q78" data-n="78" data-answered="2026-12-09">
+        <span class="q-num" aria-hidden="true">78</span>
+        <div class="q-body">
+          <h3>Para las relaciones de obras, ¿basta con mover la página en el menú, o hay que cambiar también cómo lo escribe el archivo?</h3>
+          <p class="why">Hoy el archivo dice que una obra es traducción, adaptación o versión de otra en dos sitios: el tipo del título principal (<code>&lt;title type="traduccion"&gt;</code>) y una nota que da el código de la obra original. La propuesta era <code>&lt;derivation&gt;</code>, que solo puede ir dentro de <code>&lt;textDesc&gt;</code>.</p>
+          <div class="answered">
+            <p><strong>Respondida el 9 de diciembre de 2026:</strong> la pregunta partía de un error. <code>&lt;textDesc&gt;</code> exige sus ocho elementos, pero cada uno puede ir vacío, así que bastaría con rellenar <code>&lt;derivation&gt;</code>.</p>
+            <p>Habrá obras sin texto en la Biblioteca que se registrarán solo por su relación con otra obra europea (relaciones hipertextuales), y el tipo de relación debe aparecer en su ficha analítica. Si la ficha tuviera su propia cabecera, la relación podría ir en <code>&lt;title type="traduccion"&gt;</code>, como hoy.</p>
+            <p>Playcode ya admite obras sin texto: se registran, se enlazan con su original y la web las publica solo con su ficha.</p>
+            <p>Pendiente de construir: la página pasa a <i>Perfil del texto</i>. El archivo sigue escribiendo la relación en el tipo del título y en la nota con el código del original, porque <code>&lt;derivation&gt;</code> repetiría el mismo dato. Dónde va la ficha en el archivo es la pregunta 82.</p>
+            <button type="button" class="reopen" aria-expanded="false" aria-controls="q78-form">Change this answer</button>
+          </div>
+          <div class="answer-form" id="q78-form" hidden>
+          <fieldset>
+            <legend>Answer</legend>
+            <div class="options">
+              <label for="q78-o1"><input type="radio" id="q78-o1" name="q78-choice" value="Solo la página; el archivo como está">Solo la página; el archivo como está</label>
+              <label for="q78-o2"><input type="radio" id="q78-o2" name="q78-choice" value="También el archivo, con un textDesc completo (indico sus valores en las notas)">También el archivo, con un <code>&lt;textDesc&gt;</code> completo (indico sus valores en las notas)</label>
+              <label for="q78-o3"><input type="radio" id="q78-o3" name="q78-choice" value="No estoy seguro">No estoy seguro</label>
+            </div>
+          </fieldset>
+          <div>
+            <label class="label" for="q78-text">Notes</label>
+            <textarea id="q78-text"></textarea>
+          </div>
+          <p class="status" aria-live="polite"></p>
+          </div>
+        </div>
+      </div>
+
+      <div class="q" id="q79" data-q="q79" data-n="79" data-answered="2026-12-09">
+        <span class="q-num" aria-hidden="true">79</span>
+        <div class="q-body">
+          <h3>¿Dónde debe ir la forma (verso, prosa…) al final?</h3>
+          <p class="why">Mientras tanto, la forma pasaba a <i>Declaraciones</i>. Una aclaración sobre el TEI: la forma solo se escribe en <code>&lt;extent ana="verso"&gt;</code>. El elemento <code>&lt;citeStructure&gt;</code> no sale de la forma, sino de la tarjeta <i>Numeración</i>, que dice qué se numera (versos, párrafos, parlamentos) y dónde vuelve a empezar la cuenta. Cambiar la forma de una obra no cambia su numeración.</p>
+          <div class="answered">
+            <p><strong>Respondida el 9 de diciembre de 2026:</strong> en la ficha analítica, en una subsección Verso/Prosa. En ARTELOPE y CALDERÓN DIGITAL no aparece porque todas las obras de Lope y de Calderón están en verso, pero interesa saber si una obra está en prosa, en verso o en ambos. Las estadísticas también lo dan.</p>
+            <p>«Al final» quería decir «finalmente», no «al final del formulario».</p>
+            <p>Pendiente de construir: Forma pasa a <i>Perfil del texto</i>. Playcode la sigue deduciendo del texto, salvo cuando el equipo elige otra.</p>
+            <button type="button" class="reopen" aria-expanded="false" aria-controls="q79-form">Change this answer</button>
+          </div>
+          <div class="answer-form" id="q79-form" hidden>
+          <fieldset>
+            <legend>Answer</legend>
+            <div class="options">
+              <label for="q79-o1"><input type="radio" id="q79-o1" name="q79-choice" value="Se queda en Declaraciones">Se queda en <i>Declaraciones</i></label>
+              <label for="q79-o2"><input type="radio" id="q79-o2" name="q79-choice" value="Va al perfil del texto (indico sección y elemento en las notas)" checked>Va al perfil del texto (indico sección y elemento en las notas)</label>
+              <label for="q79-o3"><input type="radio" id="q79-o3" name="q79-choice" value="No estoy seguro">No estoy seguro</label>
+            </div>
+          </fieldset>
+          <div>
+            <label class="label" for="q79-text">Notes</label>
+            <textarea id="q79-text"></textarea>
+          </div>
+          <p class="status" aria-live="polite"></p>
+          </div>
+        </div>
+      </div>
+
+      <div class="q" id="q80" data-q="q80" data-n="80" data-answered="2026-12-09">
+        <span class="q-num" aria-hidden="true">80</span>
+        <div class="q-body">
+          <h3>¿Pasa la tarjeta <i>Solo en Playcode</i> de Declaraciones a Vista general?</h3>
+          <p class="why">Esa tarjeta tiene dos ajustes que no se escriben en el archivo TEI: si el lector ve las variantes textuales, y una nota que solo lee el equipo y no se publica. Como no son metadatos del fichero, no encajan en <i>Declaraciones</i>. En <i>Vista general</i> quedarían junto al botón «Marcar como completa», el otro ajuste que tampoco va en el archivo.</p>
+          <div class="answered">
+            <p><strong>Respondida el 9 de diciembre de 2026:</strong> sí, a <i>Vista general</i>.</p>
+            <p>Pendiente de construir.</p>
+            <button type="button" class="reopen" aria-expanded="false" aria-controls="q80-form">Change this answer</button>
+          </div>
+          <div class="answer-form" id="q80-form" hidden>
+          <fieldset>
+            <legend>Answer</legend>
+            <div class="options">
+              <label for="q80-o1"><input type="radio" id="q80-o1" name="q80-choice" value="A Vista general" checked>A <i>Vista general</i></label>
+              <label for="q80-o2"><input type="radio" id="q80-o2" name="q80-choice" value="Al final de Declaraciones, donde está">Al final de <i>Declaraciones</i>, donde está</label>
+              <label for="q80-o3"><input type="radio" id="q80-o3" name="q80-choice" value="No estoy seguro">No estoy seguro</label>
+            </div>
+          </fieldset>
+          <div>
+            <label class="label" for="q80-text">Notes</label>
+            <textarea id="q80-text"></textarea>
+          </div>
+          <p class="status" aria-live="polite"></p>
+          </div>
+        </div>
+      </div>
+
+      <div class="q" id="q81" data-q="q81" data-n="81" data-answered="2026-12-09">
+        <span class="q-num" aria-hidden="true">81</span>
+        <div class="q-body">
+          <h3>¿El Marco diegético muestra también los lugares que los personajes solo mencionan?</h3>
+          <p class="why">Una obra puede tener dos clases de lugares: donde transcurre la acción (Madrid, en <i>Abrir el ojo</i>) y lugares que solo se nombran en el diálogo. La propuesta era dos listas en <i>Marco diegético</i>: primero los lugares de la acción, debajo los mencionados.</p>
+          <div class="answered">
+            <p><strong>Respondida el 9 de diciembre de 2026:</strong> no. El marco diegético solo registra los lugares donde se desarrolla la acción. Los lugares mencionados, incluidos los de la acción, van en otra lista. Muy pocas obras, no más de cinco, los tienen marcados: las de «codificación avanzada», que también marcaba atrezo, cita literaria, efectos especiales, elementos escenográficos, gesto y movimiento, latinismo, mitología, oficio y vestuario. No marcaba nombres de persona ni entes personificados, que darían un índice onomástico.</p>
+            <p>Lo que hay en Playcode: los 148 lugares de la página <i>Lugares</i>, en 104 obras, son todos lugares de la acción, importados de FileMaker. Ninguno está marcado como mencionado. Los mencionados solo existen como marcas dentro del texto (<code>&lt;rs type="toponimo_aludido"&gt;</code> y <code>&lt;rs type="toponimo_accion"&gt;</code>) en cuatro obras: <i>Friar Bacon and Friar Bungay</i> (67), <i>Hamlet</i> (8), <i>La verdad sospechosa</i> (1) y <i>El bastardo Mudarra</i> (1). La ida y vuelta del TEI las conserva.</p>
+            <p>Pendiente de construir: <i>Marco diegético</i> con solo los lugares de la acción. La lista de lugares mencionados, si se quiere, se puede sacar de esas marcas del texto.</p>
+            <button type="button" class="reopen" aria-expanded="false" aria-controls="q81-form">Change this answer</button>
+          </div>
+          <div class="answer-form" id="q81-form" hidden>
+          <fieldset>
+            <legend>Answer</legend>
+            <div class="options">
+              <label for="q81-o1"><input type="radio" id="q81-o1" name="q81-choice" value="Sí, los dos en la misma lista">Sí, los dos en la misma lista</label>
+              <label for="q81-o2"><input type="radio" id="q81-o2" name="q81-choice" value="Sí, pero los mencionados aparte, debajo">Sí, pero los mencionados aparte, debajo</label>
+              <label for="q81-o3"><input type="radio" id="q81-o3" name="q81-choice" value="No estoy seguro">No estoy seguro</label>
+            </div>
+          </fieldset>
+          <div>
+            <label class="label" for="q81-text">Notes</label>
+            <textarea id="q81-text"></textarea>
+          </div>
+          <p class="status" aria-live="polite"></p>
+          </div>
+        </div>
+      </div>
+    </section>
     </div>
   </details>
 

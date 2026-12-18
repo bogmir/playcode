@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>La ficha analítica en la web</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,800&family=Archivo:wght@400;600&display=swap">
+<style>
+/* VOICE: a working comparison for one researcher, plain and exact.
+   IDEA: the same play's page today, then split into its two pages, the ficha's parts marked in red.
+   COLOUR and TYPE: as the menu comparison: white, black, signal red, one grey; Archivo wide for titles. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#111,#eee);--mute:light-dark(#5b5b5b,#a8a8a8);--line:light-dark(#d9d9d9,#333);--red:light-dark(#e4002b,#ff4d6a);--panel:light-dark(#f4f4f4,#181818)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Archivo",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px);max-width:1240px;margin:0 auto}
+.band+.band{border-top:3px solid var(--ink)}
+h1,h2{font-stretch:112%;font-weight:800;line-height:1.05;text-wrap:balance;margin:0 0 .6em}
+h1{font-size:clamp(32px,5vw,48px)}h2{font-size:clamp(24px,3vw,32px)}
+p{max-width:68ch;margin:0 0 1em}
+.mute{color:var(--mute)}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;margin-top:20px}
+@media(max-width:700px){.pair{grid-template-columns:1fr}}
+.col h3{font-size:17px;margin:0 0 10px;padding-bottom:6px;border-bottom:3px solid var(--ink)}
+.col.rec h3{border-color:var(--red)}
+.page{background:var(--panel);padding:18px;display:grid;gap:14px;align-content:start;font-size:15px}
+.page.today{grid-template-columns:150px minmax(0,1fr)}
+@media(max-width:700px){.page.today{grid-template-columns:1fr}}
+.rail{font-size:14px;display:grid;gap:2px;align-content:start}
+.rail b{font-size:13px;color:var(--mute);font-weight:600;margin-bottom:4px}
+.main{display:grid;gap:14px;align-content:start}
+.au{color:var(--mute);margin:0}
+.ti{font-stretch:112%;font-weight:800;font-size:24px;line-height:1.1;margin:0}
+.btns{display:flex;flex-wrap:wrap;gap:6px}
+.btns span{border:1px solid var(--ink);padding:3px 10px;font-size:14px}
+.btns span.go{background:var(--ink);color:var(--bg)}
+.sec{background:var(--bg);border:1px solid var(--line);padding:10px 12px}
+.sec.f{border:2px solid var(--red)}
+.sec h4{margin:0 0 6px;font-size:15px}
+.sec h5{margin:8px 0 2px;font-size:14px;color:var(--mute);font-weight:600}
+.sec ul{margin:0;padding-left:1.1em}
+.sec li{margin:2px 0}
+.more{color:var(--mute);font-size:14px}
+.link{border:2px solid var(--red);padding:10px 12px;font-weight:600;color:var(--red)}
+.link small{display:block;font-weight:400;color:var(--mute)}
+dl{margin:0;display:grid;grid-template-columns:minmax(0,8.5em) minmax(0,1fr);gap:3px 12px}
+dt{color:var(--mute)}dd{margin:0}
+.key{display:flex;gap:16px;flex-wrap:wrap;font-size:14px;color:var(--mute);margin-top:8px}
+.key i{display:inline-block;width:14px;height:14px;vertical-align:-2px;margin-right:6px;border:2px solid var(--red)}
+table{width:100%;border-collapse:collapse;margin-top:12px;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:9px 10px;border-bottom:1px solid var(--line)}
+th{border-bottom:3px solid var(--ink);font-weight:600}
+ol.qs{list-style:none;padding:0;margin:0;display:grid;gap:10px}
+ol.qs li{display:flex;gap:10px}
+ol.qs li::before{content:"○";color:var(--red);font-weight:600}
+.n83{font-stretch:112%;font-weight:800;color:var(--red)}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mute)}}
+</style>
+</head>
+<body>
+<main>
+
+<section class="band">
+  <h1>La ficha analítica en la web</h1>
+  <p>Maqueta para la pregunta <span class="n83">83</span>: ¿debe la web publicar la ficha analítica de cada obra en una página aparte del texto?</p>
+  <p>Hoy la primera página de cada obra lo reúne todo: la edición, la ficha y el índice del texto. La propuesta la divide en dos páginas, como en la web actual de EMOTHE, donde la biblioteca de textos y la base de datos son dos sitios distintos. Cada página enlaza con la otra, y las dos salen del mismo archivo TEI.</p>
+  <p class="mute">Ejemplo con <i>Abrir el ojo</i> (EMOTHE0379), con los datos que la web publica hoy. Las listas largas se muestran recortadas.</p>
+  <div class="key"><span><i></i>Información de la ficha analítica</span></div>
+</section>
+
+<section class="band" aria-labelledby="h-today">
+  <h2 id="h-today">Hoy: una sola página</h2>
+  <p>La portada de la obra muestra la ficha entre la edición y el reparto. Tiene un índice a la izquierda y la cita al final.</p>
+  <div class="page today" role="img" aria-label="La página actual de Abrir el ojo, con la ficha mezclada con la edición">
+    <div class="rail"><b>Índice</b><span>Portada</span><span>Personas que hablan en ella</span><span>Jornada I</span><span>Jornada II</span><span>Jornada III</span><span>Texto completo</span><span>Estadísticas</span><span>Acotaciones</span><span>Testimonios</span><span>Representaciones</span><span>Bibliografía</span></div>
+    <div class="main">
+      <div><p class="au">Francisco de Rojas Zorrilla</p><p class="ti">Abrir el ojo</p></div>
+      <div class="btns"><span class="go">Leer la obra</span><span>PDF</span><span>EPUB</span><span>TEI-XML</span></div>
+      <div class="sec"><dl><dt>Código</dt><dd>EMOTHE0379_AbrirElOjo</dd><dt>Idioma</dt><dd>Español</dd></dl></div>
+      <div class="sec f"><dl><dt>Forma</dt><dd>Verso · 2749 versos</dd><dt>Tiempo histórico</dt><dd>Siglo XVII. Reinado de Felipe IV.</dd><dt>Datación</dt><dd>1639–1640, desde 1639 y hasta 1640</dd></dl></div>
+      <div class="sec f"><h4>Lugares</h4>Madrid, Castilla, Europa (hoy España)</div>
+      <div class="sec"><h4>Edición</h4>Edición digital: José Martínez Rubio</div>
+      <div class="sec"><h4>Fuentes</h4>Pedraza y Rodríguez Cáceres, Canon 60, 2014</div>
+      <div class="sec f"><h4>Testimonios</h4><span class="more">7 testimonios</span></div>
+      <div class="sec f"><h4>Representaciones</h4><span class="more">6 representaciones, de 1641 a 1696</span></div>
+      <div class="sec f"><h4>Bibliografía</h4><span class="more">5 ediciones modernas, 5 estudios críticos, 3 adaptaciones</span></div>
+      <div class="sec"><h4>Personas que hablan en ella</h4><span class="more">11 personajes</span></div>
+      <div class="sec"><h4>Cite esta edición</h4><span class="more">Francisco de Rojas Zorrilla. Abrir el ojo. Ed. digital José Martínez Rubio. EMOTHE…</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="band" aria-labelledby="h-prop">
+  <h2 id="h-prop">Propuesta: dos páginas</h2>
+  <p>A la izquierda, la portada del texto: lo que describe esta edición digital y lleva a leerla. A la derecha, la ficha analítica: lo que describe la obra, en el orden de <i>Perfil del texto</i> en el menú de Playcode, con la forma al principio (pregunta 79).</p>
+  <div class="pair">
+    <div class="col">
+      <h3>Texto de la obra</h3>
+      <div class="page" role="img" aria-label="La portada del texto de Abrir el ojo según la propuesta">
+        <div><p class="au">Francisco de Rojas Zorrilla</p><p class="ti">Abrir el ojo</p></div>
+        <div class="btns"><span class="go">Leer la obra</span><span>PDF</span><span>EPUB</span><span>TEI-XML</span></div>
+        <div class="link">Ficha analítica de la obra →<small>Datación, marco diegético, testimonios, representaciones, bibliografía</small></div>
+        <div class="sec"><dl><dt>Código</dt><dd>EMOTHE0379_AbrirElOjo</dd><dt>Idioma</dt><dd>Español</dd></dl></div>
+        <div class="sec"><h4>Edición</h4>Edición digital: José Martínez Rubio</div>
+        <div class="sec"><h4>Fuentes</h4>Francisco de Rojas Zorrilla. <i>Abrir el ojo</i>. Felipe B. Pedraza y Milagros Rodríguez Cáceres. Texto incluido en la base Canon 60, TC/12. Biblioteca Virtual Miguel de Cervantes, 2014.</div>
+        <div class="sec"><h4>Personas que hablan en ella</h4>Don Clemente, Don Julián de la Mata, Juan Martínez Caniego, Doña Clara, Doña Hipólita, Doña Beatriz, Marichispa, Cartilla… <span class="more">11 personajes</span></div>
+        <div class="sec"><h4>Índice</h4><ul><li>Jornada I</li><li>Jornada II</li><li>Jornada III</li><li>Texto completo</li><li>Estadísticas</li><li>Acotaciones</li></ul></div>
+        <div class="sec"><h4>Cite esta edición</h4><span class="more">Francisco de Rojas Zorrilla. Abrir el ojo. Ed. digital José Martínez Rubio. EMOTHE…</span></div>
+      </div>
+    </div>
+    <div class="col rec">
+      <h3>Ficha analítica</h3>
+      <div class="page" role="img" aria-label="La ficha analítica de Abrir el ojo según la propuesta">
+        <div><p class="au">Francisco de Rojas Zorrilla</p><p class="ti">Abrir el ojo</p><p class="mute" style="margin:4px 0 0">Ficha analítica</p></div>
+        <div class="link">Texto de la obra →<small>Leer la obra, descargarla, sus estadísticas</small></div>
+        <div class="sec f"><h4>Verso / prosa</h4>En verso: 2749 versos. <span class="more">El detalle, en las estadísticas.</span></div>
+        <div class="sec f"><h4>Datación</h4>1639–1640<br><span class="more">desde 1639 y hasta 1640</span></div>
+        <div class="sec f"><h4>Marco diegético</h4><h5>Tiempo histórico</h5>Siglo XVII. Reinado de Felipe IV.<h5>Lugares de la acción</h5>Madrid, Castilla, Europa (hoy España)<br><span class="more">El Madrid de Felipe IV: calles del Carmen, Huertas, Lobo, Carrera de san Jerónimo, el Prado, Puerta del Sol, el Rastro, etc.</span></div>
+        <div class="sec f"><h4>Testimonios</h4><ul><li><i>Segunda parte de las comedias de don Francisco de Rojas Zorrilla</i>. Madrid, María de Quiñones, 1645.</li><li><i>Segunda parte de las comedias…</i> Madrid, Lorenzo García de la Iglesia, 1680.</li></ul><span class="more">y 5 más</span></div>
+        <div class="sec f"><h4>Representaciones</h4><ul><li>1641. Casa de comedias de Toledo · Bartolomé Romero · teatro comercial</li><li>1642. La Montería · Bartolomé Romero · teatro comercial</li><li>1680. Alcázar · José de Prado · palacio</li></ul><span class="more">y 3 más, hasta 1696. Fuente: CATCOM.</span></div>
+        <div class="sec f"><h4>Bibliografía</h4><h5>Ediciones modernas</h5><span class="more">5 entradas, de 1831 a 2014</span><h5>Bibliografía crítica</h5><span class="more">5 estudios</span><h5>Adaptaciones</h5><span class="more">3, entre ellas Caballero Bonald, 1979</span></div>
+      </div>
+      <p class="mute" style="margin-top:10px;font-size:14px">Una obra traducida o adaptada de otra muestra además <i>Relaciones de obras</i> después de la datación. <i>Abrir el ojo</i> no tiene ninguna, y la sección no aparece.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band" aria-labelledby="h-where">
+  <h2 id="h-where">Qué va en cada página</h2>
+  <table class="stack">
+    <thead><tr><th>Información</th><th>Página</th><th>Por qué</th></tr></thead>
+    <tbody>
+      <tr><td data-l="Información">Código, idioma, edición digital, fuentes, cita</td><td data-l="Página">Texto</td><td data-l="Por qué">Describen esta edición digital</td></tr>
+      <tr><td data-l="Información">Personas que hablan en ella</td><td data-l="Página">Texto</td><td data-l="Por qué">Es el reparto que imprime la edición</td></tr>
+      <tr><td data-l="Información">Estadísticas</td><td data-l="Página">Texto</td><td data-l="Por qué">Se calculan a partir del texto; la ficha enlaza con ellas desde Verso / prosa</td></tr>
+      <tr><td data-l="Información">Verso / prosa, datación, relaciones de obras, marco diegético</td><td data-l="Página">Ficha</td><td data-l="Por qué">Describen la obra, sea cual sea la edición</td></tr>
+      <tr><td data-l="Información">Testimonios, representaciones, bibliografía</td><td data-l="Página">Ficha</td><td data-l="Por qué">Información contextual reunida por los investigadores</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="band" aria-labelledby="h-also">
+  <h2 id="h-also">Lo que cambia alrededor</h2>
+  <ol class="qs">
+    <li><p><b>Una obra sin texto</b> solo tiene la ficha. Hoy su página ya es eso: la web la publica sin texto y con el aviso «EMOTHE no dispone del texto de esta obra».</p></li>
+    <li><p><b>El catálogo</b> lleva al texto cuando la obra lo tiene, y a la ficha cuando no. Cada fila del catálogo tendría además un enlace «ficha» junto al título.</p></li>
+    <li><p><b>Las direcciones actuales</b> siguen funcionando: la de cada obra lleva a la portada del texto, y la ficha tiene una dirección nueva al lado. Los enlaces que otros sitios ya tienen no se rompen.</p></li>
+    <li><p><b>El archivo TEI</b> es el mismo para las dos páginas y se descarga desde las dos. Dónde va la ficha dentro del archivo es la pregunta 82.</p></li>
+  </ol>
+</section>
+
+<section class="band" aria-labelledby="h-q">
+  <h2 id="h-q">La pregunta</h2>
+  <p><span class="n83">83.</span> ¿Debe la web publicar la ficha analítica en una página aparte del texto?</p>
+  <ul>
+    <li>Sí, dos páginas, como en esta maqueta.</li>
+    <li>Sí, dos páginas, con cambios en lo que va en cada una (indicarlos en la respuesta).</li>
+    <li>No, una sola página, como hoy.</li>
+  </ul>
+</section>
+
+</main>
+</body>
+</html>

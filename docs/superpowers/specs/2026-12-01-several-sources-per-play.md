@@ -16,14 +16,15 @@ source and as an adaptation: "obras francesas" (with "siglo XVII", say) finds it
 | Play | Language | Relation |
 |---|---|---|
 | EMOTHE0625 *Las mocedades del Cid (I)*, Guillén de Castro | es | a source |
-| EMOTHE0807 *Le Cid*, 1637, Corneille (no text) | fr | a source |
+| EMOTHE0807 *Le Cid*, 1637, Corneille (no text) | fr | an adaptation of 0625 (2026-12-02); a source |
 | EMOTHE0008 *Le Cid*, 1660, Corneille | fr | a later version of 0807; an adaptation of 0625 |
 | EMOTHE0028 *The Cid*, Roscoe, 1896 | en | a translation of 0008 |
 | EMOTHE0143 *Il Cid* | it | a translation of 0008 |
 | *Ximena; or, The Heroic Daughter*, Colley Cibber, 1712, published 1719 (no text, not in Playcode yet) | en | an adaptation of 0008 |
 
-0008 has two sources, which one `parent_play_id` and one `relationship_type` cannot hold. The team's
-answers:
+0008 has two sources, which one `parent_play_id` and one `relationship_type` cannot hold. Both
+*Le Cid* texts adapt *Las mocedades* (its "hipotexto", in the researcher's word), so 0008 reaches
+0625 directly and through 0807: a family is a graph with diamonds, not a tree. The team's answers:
 
 - **0625, not 0141, is Le Cid's source.** 0141 is the same play entered twice: FileMaker filed it as
   an adaptation of *Le Cid* by mistake (corrected to an original in `FilemakerSync`'s
@@ -80,7 +81,7 @@ answers:
 
 ## The data, once built
 
-- 0008: an adaptation of 0625 and a version of 0807; `@corrected_originals` (or what replaces it)
+- 0008: an adaptation of 0625 and a version of 0807; 0807: an adaptation of 0625. `@corrected_originals` (or what replaces it)
   holds both, or a FileMaker re-run puts the old family back.
 - A record without text for Cibber's *Ximena*, an adaptation of 0008 (question 57 allows it).
 - 0141 archived after its text is compared with 0625's.

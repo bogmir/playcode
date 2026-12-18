@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Menú de una obra</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,800&family=Archivo:wght@400;600&display=swap">
+<style>
+/* VOICE: a working comparison for one researcher, plain and exact.
+   IDEA: a timetable: two columns of the same stops, the changes marked in red.
+   PICTURE: the two sidebars side by side, then the three screens that change.
+   COLOUR and TYPE: white, black, signal red, one grey; Archivo wide for titles.
+   LAYOUT: strict left edge, numbered questions hanging in the left margin. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#111,#eee);--mute:light-dark(#5b5b5b,#a8a8a8);--line:light-dark(#d9d9d9,#333);--red:light-dark(#e4002b,#ff4d6a);--panel:light-dark(#f4f4f4,#181818)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Archivo",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px);max-width:1240px;margin:0 auto}
+.band+.band{border-top:3px solid var(--ink)}
+h1,h2{font-family:"Archivo",system-ui,sans-serif;font-stretch:112%;font-weight:800;line-height:1.05;text-wrap:balance;margin:0 0 .6em}
+h1{font-size:clamp(32px,5vw,48px)}h2{font-size:clamp(24px,3vw,32px)}
+p{max-width:68ch;margin:0 0 1em}
+.mute{color:var(--mute)}
+.red{color:var(--red)}
+code{font-size:.9em;overflow-wrap:anywhere}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;margin-top:20px}
+@media(max-width:600px){.pair{grid-template-columns:1fr}}
+.col h3{font-size:17px;margin:0 0 10px;padding-bottom:6px;border-bottom:3px solid var(--ink)}
+.col.rec h3{border-color:var(--red)}
+nav.side{background:var(--panel);padding:14px 16px;font-size:15px}
+nav.side .g{display:block;font-size:13px;font-weight:600;color:var(--mute);margin:12px 0 4px}
+nav.side .g:first-child{margin-top:0}
+nav.side div{display:flex;justify-content:space-between;gap:8px;padding:2px 0}
+nav.side small{color:var(--mute);font-variant-numeric:tabular-nums}
+.chg{color:var(--red);font-weight:600}
+.chg::after{content:" ●";font-size:10px;vertical-align:middle}
+table{width:100%;border-collapse:collapse;margin-top:12px;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:9px 10px;border-bottom:1px solid var(--line)}
+th{border-bottom:3px solid var(--ink);font-weight:600}
+td.q{white-space:nowrap;font-weight:600;color:var(--red)}
+.screen{background:var(--panel);padding:16px;display:grid;gap:12px;align-content:start}
+.screen .t{font-stretch:112%;font-weight:800;font-size:20px}
+.card{background:var(--bg);border:1px solid var(--line);padding:12px 14px}
+.card.new{border:2px solid var(--red)}
+.card b{display:block;margin-bottom:6px}
+dl{margin:0;display:grid;grid-template-columns:minmax(0,10em) minmax(0,1fr);gap:4px 12px;font-size:15px}
+dt{color:var(--mute)}dd{margin:0}
+.chk{display:flex;gap:8px;align-items:baseline;font-size:15px}
+.chk span:first-child{font-weight:600}
+.help{font-size:14px;color:var(--mute);margin:4px 0 0}
+ol.qs{list-style:none;padding:0;margin:0;display:grid;gap:14px}
+ol.qs li{display:grid;grid-template-columns:3.2em minmax(0,1fr);gap:8px}
+ol.qs .n{font-stretch:112%;font-weight:800;font-size:28px;line-height:1;color:var(--red)}
+ol.qs p{margin:0 0 .4em}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<section class="band">
+  <h1>El menú de una obra: la propuesta y nuestra recomendación</h1>
+  <p>A la izquierda, el menú tal como lo propone el correo. A la derecha, lo que recomendamos construir. Coinciden en los grupos y en los nombres; las diferencias van en rojo y cada una remite a una pregunta abierta. Los números son los de <i>Abrir el ojo</i> (EMOTHE0379), salvo el interruptor de variantes, que se muestra con <i>La paloma de Toledo</i>.</p>
+  <div class="pair">
+    <div class="col">
+      <h3>Propuesta</h3>
+      <nav class="side" aria-label="Menú propuesto">
+        <div>Vista general</div>
+        <span class="g">METADATOS FICHERO</span>
+        <div>Declaraciones</div><div>Editores <small>2</small></div><div>Fuentes bibl. <small>1</small></div>
+        <span class="g">PERFIL DEL TEXTO</span>
+        <div>Testimonios <small>7</small></div><div>Representaciones <small>6</small></div><div>Bibliografía <small>13</small></div><div>Marco diegético <small>1</small></div><div>Datación</div><div>Relaciones de obras</div>
+        <span class="g">TEXTO</span>
+        <div>Contenido</div><div>Notas <small>0</small></div><div>Estadísticas</div>
+      </nav>
+      <p class="help">El correo no indica el orden dentro de <i>Perfil del texto</i>.</p>
+    </div>
+    <div class="col rec">
+      <h3>Recomendación</h3>
+      <nav class="side" aria-label="Menú recomendado">
+        <div class="chg">Vista general</div>
+        <span class="g">METADATOS FICHERO</span>
+        <div>Declaraciones</div><div>Editores <small>2</small></div><div>Fuentes bibl. <small>1</small></div>
+        <span class="g">PERFIL DEL TEXTO</span>
+        <div class="chg">Datación</div><div class="chg">Relaciones de obras</div><div class="chg">Marco diegético <small>1</small></div><div>Testimonios <small>7</small></div><div>Representaciones <small>6</small></div><div>Bibliografía <small>13</small></div>
+        <span class="g">TEXTO</span>
+        <div>Contenido</div><div>Notas <small>0</small></div><div>Estadísticas</div>
+      </nav>
+      <p class="help">Orden: cuándo se escribió, de qué obra procede, dónde y cuándo transcurre, y después la transmisión, la escena y la crítica.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band">
+  <h2>Las diferencias</h2>
+  <table class="stack">
+    <thead><tr><th>Qué</th><th>Propuesta</th><th>Recomendación</th><th>Pregunta</th></tr></thead>
+    <tbody>
+      <tr><td>Tarjeta <i>Solo en Playcode</i> (variantes visibles, nota del equipo)</td><td>Sigue en Declaraciones</td><td>Pasa a Vista general, junto a «Marcar como completa»: nada de ella va en el archivo</td><td class="q">80</td></tr>
+      <tr><td>Marco diegético</td><td>Tiempo histórico encima de los lugares</td><td>Igual, con los lugares mencionados en una lista aparte, debajo</td><td class="q">81</td></tr>
+      <tr><td>Relaciones de obras en el archivo</td><td><code>&lt;textDesc&gt;&lt;derivation&gt;</code></td><td>Solo se mueve la página; el archivo sigue con <code>&lt;title type&gt;</code> y <code>&lt;relatedItem&gt;</code>, porque <code>&lt;textDesc&gt;</code> exige otros siete elementos</td><td class="q">78</td></tr>
+      <tr><td>Testimonios, Representaciones, Bibliografía</td><td>En Perfil del texto</td><td>Igual; el grupo agrupa por contenido, aunque el archivo no los escribe en <code>&lt;profileDesc&gt;</code></td><td class="q">77</td></tr>
+      <tr><td>Forma</td><td>En Declaraciones, de momento</td><td>Igual, hasta el próximo correo</td><td class="q">79</td></tr>
+      <tr><td>Orden en Perfil del texto</td><td>Sin indicar</td><td>Datación, Relaciones, Marco diegético, y después los tres de siempre</td><td class="q">—</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="band">
+  <h2>Las tres pantallas que cambian</h2>
+  <div class="pair">
+    <div class="screen" aria-label="Vista general recomendada">
+      <div class="t">Vista general</div>
+      <div class="card"><b>Borrador · No publicada</b><span class="mute">Solo la ve el equipo.</span> <span>[Marcar como completa]</span></div>
+      <div class="card new">
+        <b>Solo en Playcode</b>
+        <div class="chk"><span>☑</span><span>Mostrar el aparato crítico (variantes textuales)</span></div>
+        <p class="help">Desmarcado, el lector no ve las 309 variantes de esta obra. El archivo TEI las conserva siempre.</p>
+        <dl style="margin-top:8px"><dt>Nota del equipo</dt><dd class="mute">Solo la lee el equipo; no se publica.</dd></dl>
+      </div>
+      <p class="help">Ejemplo con <i>La paloma de Toledo</i> (EMOTHE0551), que tiene 309 variantes: el interruptor solo aparece en las obras con variantes, y <i>Abrir el ojo</i> no tiene ninguna. Su texto sustituye a «Muestra al lector la única variante de la obra», que confundía en una obra con una sola variante.</p>
+    </div>
+    <div class="screen" aria-label="Marco diegético recomendado">
+      <div class="t">Marco diegético</div>
+      <div class="card new"><b>Tiempo histórico</b><dl><dt>Época</dt><dd>Siglo XVII</dd><dt>Nota</dt><dd>Reinado de Felipe IV.</dd></dl></div>
+      <div class="card"><b>Lugares de la acción</b><dl><dt>Madrid</dt><dd class="mute">lugar de la acción</dd></dl></div>
+      <div class="card"><b>Lugares mencionados</b><span class="mute">Ninguno en esta obra.</span></div>
+    </div>
+    <div class="screen" aria-label="Datación">
+      <div class="t">Datación</div>
+      <div class="card new"><dl><dt>Desde – hasta</dt><dd>1639 – 1640</dd><dt>Nota</dt><dd>desde 1639 y hasta 1640</dd></dl></div>
+      <p class="help">Sale de la tarjeta <i>Metadatos de investigación</i>, que desaparece. En el archivo sigue en <code>&lt;profileDesc&gt;&lt;creation&gt;</code>.</p>
+    </div>
+    <div class="screen" aria-label="Declaraciones">
+      <div class="t">Declaraciones</div>
+      <div class="card"><b>Autoría y publicación del fichero</b><dl><dt>Lugar de publicación del fichero</dt><dd>Valencia</dd><dt>Fecha de publicación del fichero</dt><dd>2012</dd></dl></div>
+      <div class="card new"><b>Forma</b><dl><dt>Forma</dt><dd>Automático (Verso)</dd></dl></div>
+      <p class="help">Relaciones de obras y la tarjeta <i>Metadatos de investigación</i> salen de esta página.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band">
+  <h2>Preguntas abiertas</h2>
+  <ol class="qs">
+    <li><span class="n">77</span><div><p><strong>¿Le parece bien que el menú agrupe por contenido, aunque el archivo TEI ponga esas secciones en otro sitio?</strong></p><p>En el menú, <i>Perfil del texto</i> reunirá seis secciones: Datación, Relaciones de obras, Marco diegético, Testimonios, Representaciones y Bibliografía. El nombre viene de <code>&lt;profileDesc&gt;</code>, pero en el archivo solo la datación y el marco diegético van ahí. Las otras cuatro están en otras partes del archivo: los testimonios y las relaciones en <code>&lt;fileDesc&gt;</code>, las representaciones al principio del texto y la bibliografía al final. Proponemos que el menú las agrupe por lo que son, y que el archivo no cambie.</p></div></li>
+    <li><span class="n">78</span><div><p><strong>Para las relaciones de obras, ¿basta con mover la página en el menú, o quiere cambiar también cómo lo escribe el archivo?</strong></p><p>Hoy el archivo dice que una obra es traducción, adaptación o versión de otra en dos sitios: el tipo del título principal (<code>&lt;title type="traduccion"&gt;</code>) y una nota que da el código de la obra original. Usted propone <code>&lt;derivation&gt;</code>. Ese elemento solo puede ir dentro de <code>&lt;textDesc&gt;</code>, y <code>&lt;textDesc&gt;</code> obliga a dar otros siete datos sobre el texto (canal, constitución, dominio, factualidad, interacción, preparación y propósito) que hoy no tenemos para ninguna obra. Proponemos mover solo la página a <i>Perfil del texto</i> y dejar el archivo como está.</p></div></li>
+    <li><span class="n">79</span><div><p><strong>¿Dónde debe ir la forma (verso, prosa…) al final? Esperamos su correo.</strong></p><p>Mientras tanto, la forma pasa a <i>Declaraciones</i>, como pide. Una aclaración sobre el TEI: la forma solo se escribe en <code>&lt;extent ana="verso"&gt;</code>. El elemento <code>&lt;citeStructure&gt;</code> no sale de la forma, sino de la tarjeta <i>Numeración</i>, que dice qué se numera (versos, párrafos, parlamentos) y dónde vuelve a empezar la cuenta. Cambiar la forma de una obra no cambia su numeración.</p></div></li>
+    <li><span class="n">80</span><div><p><strong>¿Movemos la tarjeta <i>Solo en Playcode</i> de Declaraciones a Vista general?</strong></p><p>Esa tarjeta tiene dos ajustes que no se escriben en el archivo TEI: si el lector ve las variantes textuales, y una nota que solo lee el equipo y no se publica. Como no son metadatos del fichero, no encajan en <i>Declaraciones</i>. En <i>Vista general</i> quedarían junto al botón «Marcar como completa», el otro ajuste que tampoco va en el archivo.</p></div></li>
+    <li><span class="n">81</span><div><p><strong>¿El Marco diegético muestra también los lugares que los personajes solo mencionan?</strong></p><p>Una obra puede tener dos clases de lugares: donde transcurre la acción (Madrid, en <i>Abrir el ojo</i>) y lugares que solo se nombran en el diálogo. Los dos se guardan hoy en la misma página <i>Lugares</i>. Proponemos dos listas en <i>Marco diegético</i>: primero los lugares de la acción, debajo los mencionados.</p></div></li>
+  </ol>
+</section>
+
+</body>
+</html>
