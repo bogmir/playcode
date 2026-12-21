@@ -291,7 +291,7 @@
     <p class="lede">New questions are added at the end of the list. A question keeps its number, so an answer to question 5 is always an answer to question 5.</p>
     <p class="lede">Some questions turned out to be ours to settle, from the files and the code. They are marked “Decided by Playcode”; if you disagree, “Change this answer” brings the question back.</p>
     <p class="lede">The questions still open come first. The answered ones, with their answers, are in the archive at the end of the page.</p>
-    <p class="meta">Prepared by Bogdan. Last updated 21 December 2026. 83 questions, 59 of them answered (eighteen decided by Playcode), lists of the credits, split verses, spaces and numbers corrected, a list of kinds to correct, and a short list of FileMaker tables we still need.</p>
+    <p class="meta">Prepared by Bogdan. Last updated 21 December 2026. 84 questions, 59 of them answered (eighteen decided by Playcode), lists of the credits, split verses, spaces and numbers corrected, a list of kinds to correct, and a short list of FileMaker tables we still need.</p>
   </header>
 
   <nav aria-label="Topics">
@@ -309,7 +309,7 @@
       <li><a href="#t-speakers">Who counts as a character in the statistics</a><span class="nums">68</span></li>
       <li><a href="#t-numbering">Plays numbered by hand</a><span class="nums">69</span></li>
       <li><a href="#t-gender">Characters’ gender and RoleCall</a><span class="nums">70–72</span></li>
-      <li><a href="#t-menu" lang="es">La ficha analítica</a><span class="nums">82, 83</span></li>
+      <li><a href="#t-menu" lang="es">La ficha analítica</a><span class="nums">82–84</span></li>
       <li><a href="#t-spaces-fixed">Spaces corrected</a><span class="nums">—</span></li>
       <li><a href="#t-files-fixed">Files corrected</a><span class="nums">—</span></li>
       <li><a href="#t-correct">Kinds to correct</a><span class="nums">—</span></li>
@@ -957,7 +957,7 @@
 
   <section id="t-menu" aria-labelledby="h-menu" lang="es">
     <h2 id="h-menu">La ficha analítica</h2>
-    <p>Las respuestas a las preguntas 77 a 81, en el archivo, separan la edición de la ficha analítica de la obra: los testimonios, las representaciones, las relaciones con otras obras y la bibliografía. Quedan dos preguntas: dónde va la ficha en el archivo TEI y dónde en la web.</p>
+    <p>Las respuestas a las preguntas 77 a 81, en el archivo, separan la edición de la ficha analítica de la obra: los testimonios, las representaciones, las relaciones con otras obras y la bibliografía. Quedan tres preguntas: dónde va la ficha en el archivo TEI, dónde en la web, y si la web muestra la fuente de información de los testimonios.</p>
 
     <div class="q" id="q82" data-q="q82" data-n="82">
       <span class="q-num" aria-hidden="true">82</span>
@@ -1000,6 +1000,28 @@
         <div>
           <label class="label" for="q83-text">Notes</label>
           <textarea id="q83-text"></textarea>
+        </div>
+        <p class="status" aria-live="polite"></p>
+      </div>
+    </div>
+
+    <div class="q" id="q84" data-q="q84" data-n="84">
+      <span class="q-num" aria-hidden="true">84</span>
+      <div class="q-body">
+        <h3>¿Debe verse en la web la fuente de información de los testimonios?</h3>
+        <p class="why">El campo “fuente de información” de los testimonios está en FileMaker y falta en Playcode, en todas las obras, no solo en <i>La gran Semíramis</i> (EMOTHE0559). Al importar los testimonios se siguió lo que muestra emothe.uv.es, que no incluye la fuente. En FileMaker la tienen 297 de los 512 testimonios importados, y se puede recuperar sin perder las correcciones hechas después en Playcode.</p>
+        <p class="why">La fuente se añadirá a Playcode en cualquier caso, y quedará también en el archivo TEI, que es público. La propuesta para la web es mostrarla como en las representaciones: una referencia numerada en cada testimonio y la fuente completa al final de la lista.</p>
+        <fieldset>
+          <legend>Answer</legend>
+          <div class="options">
+            <label for="q84-o1"><input type="radio" id="q84-o1" name="q84-choice" value="Sí, como en las representaciones (recomendada)">Sí, como en las representaciones (recomendada)</label>
+            <label for="q84-o2"><input type="radio" id="q84-o2" name="q84-choice" value="No, solo en Playcode y en el archivo TEI">No, solo en Playcode y en el archivo TEI</label>
+            <label for="q84-o3"><input type="radio" id="q84-o3" name="q84-choice" value="No estoy seguro">No estoy seguro</label>
+          </div>
+        </fieldset>
+        <div>
+          <label class="label" for="q84-text">Notes</label>
+          <textarea id="q84-text"></textarea>
         </div>
         <p class="status" aria-live="polite"></p>
       </div>
