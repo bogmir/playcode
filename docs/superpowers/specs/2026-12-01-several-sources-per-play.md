@@ -26,7 +26,8 @@ source and as an adaptation: "obras francesas" (with "siglo XVII", say) finds it
 *Le Cid* texts adapt *Las mocedades* (its "hipotexto", in the researcher's word), so 0008 reaches
 0625 directly and through 0807: two paths in a family may meet at one play. The team's answers:
 
-- **0625, not 0141, is Le Cid's source.** 0141 is the same play entered twice: FileMaker filed it as
+- **0625, not 0141, is Le Cid's source** (2026-12-01; in question again since the researcher's email
+  relayed on 2026-12-21, see *Open*). 0141 is the same play entered twice: FileMaker filed it as
   an adaptation of *Le Cid* by mistake (corrected to an original in `FilemakerSync`'s
   `@corrected_originals`), so the researcher made a new record, 0625. The two texts differ in length
   (5,102 elements against 5,401 on dev): compare them before 0141 is archived.
@@ -69,9 +70,12 @@ source and as an adaptation: "obras francesas" (with "siglo XVII", say) finds it
    translation-kind source), `Catalogue.original_code/1` and the pending original code, the Word and
    PDF downloads' "translation of" line. A cycle (hand-edited data) must not loop.
 5. **The TEI file carries every relation** (`CLAUDE.md`, *The TEI file is a complete copy of a
-   play*): today one `<title type>` on the main title and one `<relatedItem type="original">`. Several
-   sources with a kind each need an encoding the design chooses (several `<relatedItem>`s, or
-   `<relation>` in the header as PC-26 proposes), the old form still read. `complete_copy_test.exs`
+   play*): today one `<title type>` on the main title and one `<relatedItem type="original">`. Decided
+   2026-12-21 (question 78): one `<textDesc>` per source in the `<profileDesc>`, its `<derivation>`
+   giving the kind in `type` and the source play's code in `source`
+   (`<derivation type="adaptation" source="EMOTHE0625"/>`). TEI requires the seven other elements of
+   a `<textDesc>`, in order, but they may be empty. The kind is no longer written in `<title>`; files
+   in the old form are still read. `complete_copy_test.exs`
    compares the relations, `docs/tei-mapping.md` gets its line, `ida-y-vuelta.html` its row.
 6. **The rest a new table with a `play_id` needs**: the `play_row_changed()` trigger (a relation
    also changes the *source's* pages, which list their derived plays), `docs/schema.md`, the
@@ -85,7 +89,9 @@ source and as an adaptation: "obras francesas" (with "siglo XVII", say) finds it
 - 0008: an adaptation of 0625 and a version of 0807; `@corrected_originals` (or what replaces it)
   holds both, or a FileMaker re-run puts the old family back.
 - A record without text for Cibber's *Ximena*, an adaptation of 0008 (question 57 allows it).
-- 0141 archived after its text is compared with 0625's.
+- 0141 and 0625: which is the source, and whether the other is archived, waits for the researcher
+  (*Open*). Compare the two texts before archiving either. The rows above follow the answer of
+  2026-12-01.
 - 0008's and 0807's composition dates, which dev lacks: without one a date filter skips the play.
 
 ## Done when
@@ -98,6 +104,12 @@ database brings every relation back.
 
 ## Open
 
+- **0141 or 0625 as the source of 0008 and 0807.** The answer of 2026-12-01 said 0625, and that 0141
+  was filed by mistake. The email relayed on 2026-12-21 names 0141 as the source and keeps 0625 for
+  translations to come. Asked of the researcher; nothing is linked or archived until the answer.
+- **The values in `<derivation>`** (question 78): whether `type` says what this play is and `source`
+  which play it comes from, so an original has no `source`; whether "versión posterior" and
+  "traducción libre" join the list; what tells `translation-adaptation` from `adaptation`.
 - **0008's date**: 1637, 1660 or the span: question 76 in `docs/stakeholder/preguntas.html`. Either
   year is in the 17th century, so the search above holds whichever.
 
