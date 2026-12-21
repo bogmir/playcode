@@ -24,7 +24,7 @@ source and as an adaptation: "obras francesas" (with "siglo XVII", say) finds it
 
 0008 has two sources, which one `parent_play_id` and one `relationship_type` cannot hold. Both
 *Le Cid* texts adapt *Las mocedades* (its "hipotexto", in the researcher's word), so 0008 reaches
-0625 directly and through 0807: a family is a graph with diamonds, not a tree. The team's answers:
+0625 directly and through 0807: two paths in a family may meet at one play. The team's answers:
 
 - **0625, not 0141, is Le Cid's source.** 0141 is the same play entered twice: FileMaker filed it as
   an adaptation of *Le Cid* by mistake (corrected to an original in `FilemakerSync`'s
@@ -81,7 +81,8 @@ source and as an adaptation: "obras francesas" (with "siglo XVII", say) finds it
 
 ## The data, once built
 
-- 0008: an adaptation of 0625 and a version of 0807; 0807: an adaptation of 0625. `@corrected_originals` (or what replaces it)
+- 0807: an adaptation of 0625.
+- 0008: an adaptation of 0625 and a version of 0807; `@corrected_originals` (or what replaces it)
   holds both, or a FileMaker re-run puts the old family back.
 - A record without text for Cibber's *Ximena*, an adaptation of 0008 (question 57 allows it).
 - 0141 archived after its text is compared with 0625's.

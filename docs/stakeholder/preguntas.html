@@ -291,7 +291,7 @@
     <p class="lede">New questions are added at the end of the list. A question keeps its number, so an answer to question 5 is always an answer to question 5.</p>
     <p class="lede">Some questions turned out to be ours to settle, from the files and the code. They are marked “Decided by Playcode”; if you disagree, “Change this answer” brings the question back.</p>
     <p class="lede">The questions still open come first. The answered ones, with their answers, are in the archive at the end of the page.</p>
-    <p class="meta">Prepared by Bogdan. Last updated 12 December 2026. 83 questions, 59 of them answered (eighteen decided by Playcode), lists of the credits, split verses, spaces and numbers corrected, a list of kinds to correct, and a short list of FileMaker tables we still need.</p>
+    <p class="meta">Prepared by Bogdan. Last updated 21 December 2026. 83 questions, 59 of them answered (eighteen decided by Playcode), lists of the credits, split verses, spaces and numbers corrected, a list of kinds to correct, and a short list of FileMaker tables we still need.</p>
   </header>
 
   <nav aria-label="Topics">
@@ -963,14 +963,15 @@
       <span class="q-num" aria-hidden="true">82</span>
       <div class="q-body">
         <h3>¿Dónde debe ir en el archivo TEI la información de la ficha analítica?</h3>
-        <p class="why">Hoy las representaciones van en <code>&lt;front&gt;</code>, la bibliografía en <code>&lt;back&gt;</code> y las relaciones entre obras en <code>&lt;fileDesc&gt;</code>. Según la respuesta a la pregunta 77, no deben ir en <code>&lt;front&gt;</code> ni en <code>&lt;back&gt;</code>, porque pertenecen a la edición. TEI tampoco las admite en <code>&lt;profileDesc&gt;</code>.</p>
+        <p class="why">Hoy las representaciones van en <code>&lt;front&gt;</code> y la bibliografía en <code>&lt;back&gt;</code>. Según la respuesta a la pregunta 77, no deben ir ahí, porque esas partes pertenecen a la edición. TEI tampoco las admite en <code>&lt;profileDesc&gt;</code>. Las relaciones entre obras sí caben ahí, y la pregunta 78 las resuelve.</p>
         <p class="why">Los testimonios siguen en <code>&lt;sourceDesc&gt;</code> en cualquier caso.</p>
+        <p class="why"><strong>Respuesta parcial, 21 de diciembre de 2026:</strong> donde están hoy, no. Se duda entre <code>&lt;standOff&gt;</code> y un segundo <code>&lt;TEI&gt;</code>, y quizá se consulte a alguien que conozca mejor TEI. La bibliografía de la ficha no es la del editor del texto, que puede tener la suya.</p>
+        <p class="why">La <a href="https://tei-c.org/release/doc/tei-p5-doc/en/html/ref-standOff.html">documentación de TEI</a> define <code>&lt;standOff&gt;</code> como contenedor de información contextual, entre otras cosas. Admite <code>&lt;listBibl&gt;</code> para la bibliografía y <code>&lt;listEvent&gt;</code> para las representaciones, pero no <code>&lt;performance&gt;</code>.</p>
         <fieldset>
           <legend>Answer</legend>
           <div class="options">
             <label for="q82-o1"><input type="radio" id="q82-o1" name="q82-choice" value="En standOff (recomendada)">En <code>&lt;standOff&gt;</code>, la sección que TEI prevé para la información sobre un texto que no forma parte de él. El archivo conserva una sola cabecera (recomendada)</label>
             <label for="q82-o2"><input type="radio" id="q82-o2" name="q82-choice" value="En un segundo TEI con su propia cabecera">En un segundo <code>&lt;TEI&gt;</code> dentro del archivo, con su propia cabecera. Repite el título y el autor</label>
-            <label for="q82-o3"><input type="radio" id="q82-o3" name="q82-choice" value="Donde están hoy">Donde están hoy</label>
             <label for="q82-o4"><input type="radio" id="q82-o4" name="q82-choice" value="No estoy seguro">No estoy seguro</label>
           </div>
         </fieldset>
@@ -2938,6 +2939,7 @@
             <p><strong>Respondida el 9 de diciembre de 2026:</strong> sí, el menú agrupa por contenido, como se recomendó. Los testimonios siguen en <code>&lt;fileDesc&gt;</code>, porque <code>&lt;listWit&gt;</code> va dentro de <code>&lt;sourceDesc&gt;</code>.</p>
             <p>Las representaciones y la bibliografía no deben ir en <code>&lt;front&gt;</code> ni en <code>&lt;back&gt;</code>. Si la edición de la obra no tiene una lista de representaciones, el archivo no debe presentarla como parte del texto. Son información contextual de la ficha analítica de la obra, y la web debería mostrarla en una página aparte del texto, como hoy en EMOTHE: la biblioteca de textos por un lado y las fichas analíticas por otro, aunque todo se registre en un mismo archivo TEI.</p>
             <p>Sobre <code>&lt;profileDesc&gt;</code>: TEI no admite ahí estos datos. Solo acepta abstract, creation, langUsage, textClass, calendarDesc, correspDesc, handNotes, listTranspose, textDesc, particDesc y settingDesc. Dónde van en el archivo es la pregunta 82; la página aparte, la 83.</p>
+            <p><strong>Precisada el 21 de diciembre de 2026:</strong> el grupo se llama <i>Perfil de la obra</i>, en inglés <i>Play’s profile</i>, en vez de <i>Perfil del texto</i>.</p>
             <p>Pendiente de construir: el menú nuevo.</p>
             <button type="button" class="reopen" aria-expanded="false" aria-controls="q77-form">Change this answer</button>
           </div>
@@ -2968,7 +2970,10 @@
             <p><strong>Respondida el 9 de diciembre de 2026:</strong> la pregunta partía de un error. <code>&lt;textDesc&gt;</code> exige sus ocho elementos, pero cada uno puede ir vacío, así que bastaría con rellenar <code>&lt;derivation&gt;</code>.</p>
             <p>Habrá obras sin texto en la Biblioteca que se registrarán solo por su relación con otra obra europea (relaciones hipertextuales), y el tipo de relación debe aparecer en su ficha analítica. Si la ficha tuviera su propia cabecera, la relación podría ir en <code>&lt;title type="traduccion"&gt;</code>, como hoy.</p>
             <p>Playcode ya admite obras sin texto: se registran, se enlazan con su original y la web las publica solo con su ficha.</p>
-            <p>Pendiente de construir: la página pasa a <i>Perfil del texto</i>. El archivo sigue escribiendo la relación en el tipo del título y en la nota con el código del original, porque <code>&lt;derivation&gt;</code> repetiría el mismo dato. Dónde va la ficha en el archivo es la pregunta 82.</p>
+            <p><strong>Precisada el 21 de diciembre de 2026:</strong> la relación deja de escribirse en <code>&lt;title&gt;</code> y pasa a <code>&lt;derivation&gt;</code>, dentro de <code>&lt;textDesc&gt;</code> y <code>&lt;profileDesc&gt;</code>. Los tipos propuestos son: original, translation, translation-adaptation, adaptation, appropriation, partial adaptation, partial appropriation y play-with-borrowings. Si el cambio complica la visualización en paralelo, las relaciones pueden esperar.</p>
+            <p>La visualización en paralelo no cambia: lee la relación de la base de datos, no del archivo. Cada <code>&lt;textDesc&gt;</code> admite un solo <code>&lt;derivation&gt;</code>, así que una obra con dos fuentes, como <i>Le Cid</i>, llevará un <code>&lt;textDesc&gt;</code> por fuente. TEI no admite espacios en los tipos: <code>partial-adaptation</code>, <code>partial-appropriation</code>. La fuente se nombra con su código, <code>EMOTHE0625</code>, porque <code>#0141</code> apuntaría a algo del mismo archivo.</p>
+            <p>Falta aclarar: si <code>type</code> dice qué es esta obra y <code>source</code> de cuál procede, con lo que una original no lleva <code>source</code>; si se añaden «versión posterior» y «traducción libre»; y qué distingue <code>translation-adaptation</code> de <code>adaptation</code>.</p>
+            <p>Pendiente de construir: la página pasa a <i>Perfil de la obra</i>, y el archivo cambia junto con las varias fuentes por obra (PC-69). Los archivos con la relación en <code>&lt;title&gt;</code> se seguirán leyendo.</p>
             <button type="button" class="reopen" aria-expanded="false" aria-controls="q78-form">Change this answer</button>
           </div>
           <div class="answer-form" id="q78-form" hidden>
@@ -2997,7 +3002,8 @@
           <div class="answered">
             <p><strong>Respondida el 9 de diciembre de 2026:</strong> en la ficha analítica, en una subsección Verso/Prosa. En ARTELOPE y CALDERÓN DIGITAL no aparece porque todas las obras de Lope y de Calderón están en verso, pero interesa saber si una obra está en prosa, en verso o en ambos. Las estadísticas también lo dan.</p>
             <p>«Al final» quería decir «finalmente», no «al final del formulario».</p>
-            <p>Pendiente de construir: Forma pasa a <i>Perfil del texto</i>. Playcode la sigue deduciendo del texto, salvo cuando el equipo elige otra.</p>
+            <p><strong>Precisada el 21 de diciembre de 2026:</strong> en el archivo, dentro de <code>&lt;profileDesc&gt;</code>. Se propusieron <code>&lt;textDesc&gt;</code> y <code>&lt;textClass&gt;</code>. Va en <code>&lt;textClass&gt;</code>, que sirve para clasificar y ya lleva el código CDU; <code>&lt;textDesc&gt;</code> no tiene un elemento para verso o prosa. El número de versos sigue en <code>&lt;extent&gt;</code>.</p>
+            <p>Pendiente de construir: Forma pasa a <i>Perfil de la obra</i>. Playcode la sigue deduciendo del texto, salvo cuando el equipo elige otra.</p>
             <button type="button" class="reopen" aria-expanded="false" aria-controls="q79-form">Change this answer</button>
           </div>
           <div class="answer-form" id="q79-form" hidden>
@@ -3024,7 +3030,7 @@
           <h3>¿Pasa la tarjeta <i>Solo en Playcode</i> de Declaraciones a Vista general?</h3>
           <p class="why">Esa tarjeta tiene dos ajustes que no se escriben en el archivo TEI: si el lector ve las variantes textuales, y una nota que solo lee el equipo y no se publica. Como no son metadatos del fichero, no encajan en <i>Declaraciones</i>. En <i>Vista general</i> quedarían junto al botón «Marcar como completa», el otro ajuste que tampoco va en el archivo.</p>
           <div class="answered">
-            <p><strong>Respondida el 9 de diciembre de 2026:</strong> sí, a <i>Vista general</i>.</p>
+            <p><strong>Respondida el 9 de diciembre de 2026:</strong> sí, a <i>Vista general</i>. Confirmada el 21 de diciembre de 2026.</p>
             <p>Pendiente de construir.</p>
             <button type="button" class="reopen" aria-expanded="false" aria-controls="q80-form">Change this answer</button>
           </div>
@@ -3053,7 +3059,8 @@
           <p class="why">Una obra puede tener dos clases de lugares: donde transcurre la acción (Madrid, en <i>Abrir el ojo</i>) y lugares que solo se nombran en el diálogo. La propuesta era dos listas en <i>Marco diegético</i>: primero los lugares de la acción, debajo los mencionados.</p>
           <div class="answered">
             <p><strong>Respondida el 9 de diciembre de 2026:</strong> no. El marco diegético solo registra los lugares donde se desarrolla la acción. Los lugares mencionados, incluidos los de la acción, van en otra lista. Muy pocas obras, no más de cinco, los tienen marcados: las de «codificación avanzada», que también marcaba atrezo, cita literaria, efectos especiales, elementos escenográficos, gesto y movimiento, latinismo, mitología, oficio y vestuario. No marcaba nombres de persona ni entes personificados, que darían un índice onomástico.</p>
-            <p>Lo que hay en Playcode: los 148 lugares de la página <i>Lugares</i>, en 104 obras, son todos lugares de la acción, importados de FileMaker. Ninguno está marcado como mencionado. Los mencionados solo existen como marcas dentro del texto (<code>&lt;rs type="toponimo_aludido"&gt;</code> y <code>&lt;rs type="toponimo_accion"&gt;</code>) en cuatro obras: <i>Friar Bacon and Friar Bungay</i> (67), <i>Hamlet</i> (8), <i>La verdad sospechosa</i> (1) y <i>El bastardo Mudarra</i> (1). La ida y vuelta del TEI las conserva.</p>
+            <p>Lo que hay en Playcode: los 148 lugares de la página <i>Lugares</i>, en 104 obras, son todos lugares de la acción, importados de FileMaker. Ninguno está marcado como mencionado. Los mencionados solo existen como marcas dentro del texto (<code>&lt;rs type="toponimo_aludido"&gt;</code> y <code>&lt;rs type="toponimo_accion"&gt;</code>) en al menos cuatro obras: <i>Friar Bacon and Friar Bungay</i> (67), <i>Hamlet</i> (8), <i>La verdad sospechosa</i> (1) y <i>El bastardo Mudarra</i> (1). La ida y vuelta del TEI las conserva. El recuento está por repetir: no contó las marcas que llevan otro atributo antes de <code>type</code>, y <i>La paloma de Toledo</i> tiene 229 marcas <code>&lt;rs&gt;</code>.</p>
+            <p><strong>Precisada el 21 de diciembre de 2026:</strong> las marcas <code>&lt;rs&gt;</code> se conservan, con sus tipos en inglés, como <code>mentioned_placename</code> y <code>play-placename</code>. Falta aclarar qué otros valores en español pasan al inglés: solo los de <code>&lt;rs&gt;</code> o todos los de los archivos.</p>
             <p>Pendiente de construir: <i>Marco diegético</i> con solo los lugares de la acción. La lista de lugares mencionados, si se quiere, se puede sacar de esas marcas del texto.</p>
             <button type="button" class="reopen" aria-expanded="false" aria-controls="q81-form">Change this answer</button>
           </div>
