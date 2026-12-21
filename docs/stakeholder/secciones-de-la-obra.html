@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Play Sections Regrouped</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Literata:wght@600&display=swap">
+<style>
+/* Layout: per option, the play's sidebar beside the page it opens on, then the reasoning */
+:root{--bg:#f6f5f9;--card:#fff;--line:#dcd8e6;--fg:#1d1a26;--muted:#5d5870;--accent:#6b4fc4;--hi:#efe9ff;--warn:#9a5b00;
+--body:"Inter",system-ui,sans-serif;--display:"Literata",Georgia,serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#17151c;--card:#1f1c26;--line:#36313f;--fg:#ece9f3;--muted:#aaa4b8;--accent:#c4b2ff;--hi:#2c2540;--warn:#f0b35a;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#17151c;--card:#1f1c26;--line:#36313f;--fg:#ece9f3;--muted:#aaa4b8;--accent:#c4b2ff;--hi:#2c2540;--warn:#f0b35a;color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font:15px/1.5 var(--body);padding-block:2rem 4rem;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+main{max-width:1100px;margin:0 auto;display:grid;gap:3rem}
+h1,h2{font-family:var(--display);text-wrap:balance;margin:0}
+h1{font-size:1.9rem}h2{font-size:1.35rem}
+h3{margin:0;font-size:.95rem}
+p{margin:0;max-width:72ch}
+.intro,section{display:grid;gap:.9rem}
+.rule{border-left:3px solid var(--accent);padding-left:.8rem}
+.shot{display:grid;grid-template-columns:200px minmax(0,1fr);background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+@media (max-width:640px){.shot{grid-template-columns:1fr}}
+nav{border-right:1px solid var(--line);padding:1rem .8rem;display:grid;gap:.15rem;align-content:start;font-size:.9rem}
+nav .g{font-size:.7rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-top:.7rem}
+nav .g:first-child{margin-top:0}
+nav a{color:var(--fg);text-decoration:none;padding:.15rem .4rem;border-radius:5px;display:flex;justify-content:space-between}
+nav a small{color:var(--muted)}
+nav .on{background:var(--hi);color:var(--accent);font-weight:600}
+nav .moved{outline:1px dashed var(--accent)}
+.page{padding:1rem 1.2rem;display:grid;gap:.8rem;align-content:start;min-width:0}
+.page .t{font-family:var(--display);font-size:1.15rem}
+.box{border:1px solid var(--line);border-radius:8px;padding:.8rem;display:grid;gap:.5rem}
+.box.new{border-color:var(--accent);background:var(--hi)}
+dl{margin:0;display:grid;grid-template-columns:minmax(0,11rem) minmax(0,1fr);gap:.3rem 1rem;font-size:.9rem}
+dt{color:var(--muted)}dd{margin:0}
+.tag{font-size:.72rem;color:var(--accent);font-weight:600;letter-spacing:.04em;text-transform:uppercase}
+.cost{font-size:.9rem;color:var(--muted)}
+.verdict{font-weight:600;color:var(--accent)}
+.names{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:.6rem}
+.name{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:.7rem .8rem;display:grid;gap:.25rem;font-size:.9rem}
+.name b{font-size:1rem}
+</style>
+</head>
+<body>
+<main>
+<div class="intro">
+<h1>Where a play's research data lives</h1>
+<p>Today the sidebar has <b>Ficha</b> (Metadatos, Editores, Fuentes), <b>Tradición</b> (Testimonios, Representaciones, Bibliografía, Lugares) and <b>Texto</b>. Form, historical time and dating sit at the bottom of the long Metadatos form, in a card called "Metadatos de investigación", below the edition's declaration and project texts.</p>
+<p>I think the researcher is reacting to one mix-up. Ficha mixes two kinds of data. Some of it is about this digital edition: titles, publisher, availability note, editors, funding. Some of it is about the play as a 17th-century work: when it was written, when the action is set, where it was printed and performed. "Tradición" then only fits half of its group. Witnesses are the textual tradition and performances arguably its reception. Places of the action and critical bibliography are not tradition. Examples use Abrir el ojo (EMOTHE0379), whose data is real.</p>
+</div>
+
+<section>
+<h2>A. Rename only</h2>
+<p class="rule">"Tradición" becomes "La obra". "Metadatos de investigación" becomes "Forma, datación y tiempo histórico", and the card stays where it is in Metadatos.</p>
+<div class="shot">
+<nav><span class="g">Ficha</span><a class="on">Metadatos</a><a>Editores <small>2</small></a><a>Fuentes <small>1</small></a>
+<span class="g">La obra</span><a>Testimonios <small>7</small></a><a>Representaciones <small>6</small></a><a>Bibliografía <small>13</small></a><a>Lugares <small>1</small></a>
+<span class="g">Texto</span><a>Contenido</a><a>Notas</a><a>Estadísticas</a></nav>
+<div class="page"><div class="t">Metadatos · … 7 cards above …</div>
+<div class="box new"><h3>Forma, datación y tiempo histórico</h3>
+<dl><dt>Forma</dt><dd>Automático (Verso)</dd><dt>Tiempo histórico</dt><dd>Siglo XVII</dd><dt>Nota</dt><dd>Reinado de Felipe IV.</dd><dt>Datación</dt><dd>1639 – 1640</dd><dt>Nota sobre la datación</dt><dd>desde 1639 y hasta 1640</dd></dl></div>
+<div class="t" style="font-size:.9rem;color:var(--muted)">… 3 cards below</div></div>
+</div>
+<p class="cost">Cost: a handful of translated strings. Opinion: fixes the word the researcher dislikes, but dating is still buried in the edition's form, 8th card of 11.</p>
+</section>
+
+<section>
+<h2>B. "La obra" gets its own first page (recommended)</h2>
+<p class="rule">The sidebar splits into the edition and the work. Ficha keeps what describes this edition. A new group, <b>La obra</b>, opens on a short page "Datos de la obra" with form, dating and historical time, taken out of Metadatos, and is followed by witnesses, performances, places and bibliography.</p>
+<div class="shot">
+<nav><span class="g">Ficha</span><a>Metadatos</a><a>Editores <small>2</small></a><a>Fuentes <small>1</small></a>
+<span class="g">La obra</span><a class="on moved">Datos de la obra</a><a>Testimonios <small>7</small></a><a>Representaciones <small>6</small></a><a>Lugares <small>1</small></a><a>Bibliografía <small>13</small></a>
+<span class="g">Texto</span><a>Contenido</a><a>Notas</a><a>Estadísticas</a></nav>
+<div class="page"><div class="t">Datos de la obra</div>
+<div class="box"><h3>Datación</h3><dl><dt>Desde – hasta</dt><dd>1639 – 1640</dd><dt>Nota</dt><dd>desde 1639 y hasta 1640</dd></dl></div>
+<div class="box"><h3>Tiempo histórico</h3><dl><dt>Época</dt><dd>Siglo XVII</dd><dt>Nota</dt><dd>Reinado de Felipe IV.</dd></dl></div>
+<div class="box"><h3>Forma</h3><dl><dt>Forma</dt><dd>Automático (Verso)</dd></dl></div>
+</div>
+</div>
+<p class="cost">Cost: one new page under the play (the same fields and saving, moved out of the Metadatos form), a row in the access table and the accessibility list. No data changes, and the TEI file is unchanged. Opinion: matches how researchers think, edition versus work. Metadatos gets shorter, and the dating sits next to the witnesses and performances it is argued from.</p>
+</section>
+
+<section>
+<h2>C. Group by question: the edition, the work, the action</h2>
+<p class="rule">Like B, but the historical time and the places of the action leave the work for a group about the play's fictional world. Form moves to Texto, since Playcode works it out from the text.</p>
+<div class="shot">
+<nav><span class="g">La edición</span><a>Metadatos</a><a>Editores <small>2</small></a><a>Fuentes <small>1</small></a>
+<span class="g">La obra</span><a class="on moved">Datación</a><a>Testimonios <small>7</small></a><a>Representaciones <small>6</small></a><a>Bibliografía <small>13</small></a>
+<span class="g">La acción</span><a class="moved">Tiempo y lugares <small>1</small></a>
+<span class="g">Texto</span><a>Contenido</a><a>Notas</a><a>Estadísticas</a><a class="moved">Forma</a></nav>
+<div class="page"><div class="t">Datación</div>
+<div class="box"><dl><dt>Desde – hasta</dt><dd>1639 – 1640</dd><dt>Nota</dt><dd>desde 1639 y hasta 1640</dd></dl></div>
+<div class="t">Tiempo y lugares</div>
+<div class="box"><dl><dt>Tiempo histórico</dt><dd>Siglo XVII · Reinado de Felipe IV.</dd><dt>Lugares</dt><dd>1 place of the action, with the map</dd></dl></div>
+</div>
+</div>
+<p class="cost">Cost: three page moves, the places page merged with a form, and a one-item group. Opinion: the most precise split, but it scatters five fields over three groups. A one-field "Forma" page is a smell. Only worth it if the researcher thinks in exactly these three questions.</p>
+</section>
+
+<section>
+<h2>Names for the group, whichever option</h2>
+<div class="names">
+<div class="name"><b>La obra</b><span>Plain, and the counterpart of the edition. My pick.</span></div>
+<div class="name"><b>Historia de la obra</b><span>Fits dating, witnesses and performances. Odd for places of the action and bibliography.</span></div>
+<div class="name"><b>Transmisión y recepción</b><span>Precise for witnesses and performances, wrong for everything else in the group.</span></div>
+<div class="name"><b>Contexto</b><span>Vague. Everything is context.</span></div>
+</div>
+</section>
+</main>
+</body>
+</html>
