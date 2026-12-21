@@ -1,36 +1,35 @@
-# Playcode daily brief, 2026-12-20 (cb4ba2d)
-Focus: none.
+# Playcode daily brief, 2026-12-21 (cb4ba2d, main)
+Current focus: none.
 
 ## 20 of 76 questions open
-Links: `docs/stakeholder/preguntas.html#qN`
-**5 easiest**
-- q76 Le Cid's date, 1637 or 1660: one fact; unblocks PC-69 (spec's open item)
-- q68 Word before a cited number: short multiple choice
-- q70 Genders a character may have: a list to pick
-- q54 Names of the relation kinds in English: a translation, no research
-- q73 Whose name follows "Edición digital para CANON 60": one name
-**5 most important**
-- q76 Le Cid's date: the only open item of PC-69, the priority feature
-- q66 Prologues on the wrong side: PC-23 (C1) waits on it, corpus-wide
-- q55/q56 Adaptation kind, named source or not: shape PC-69's relation table, ahead of PC-26
-- q69 Recount sixteen hand-numbered plays: numbering section waits on the project
-- q28 Original cast visible to readers: PC-19, its row in ida-y-vuelta is "No" in HTML/PDF/EPUB, play page and site
+**Easiest** (a choice or one fact):
+- [q7](docs/stakeholder/preguntas.html#q7) The Rover's 40 hidden stage directions: show them? Yes/no.
+- [q28](docs/stakeholder/preguntas.html#q28) Show the original cast's actors? Yes/no (PC-19).
+- [q34](docs/stakeholder/preguntas.html#q34) Are the two epilogues (0503, 0662) part of the play? Yes/no.
+- [q76](docs/stakeholder/preguntas.html#q76) Le Cid's date, 1637 or 1660: one fact, blocks PC-69.
+- [q70](docs/stakeholder/preguntas.html#q70) Which genders a character may have: a short list (RoleCall uses 3).
+
+**Most important:**
+- [q76](docs/stakeholder/preguntas.html#q76) Le Cid's date: the one open point of PC-69, the priority item.
+- [q66](docs/stakeholder/preguntas.html#q66) Confirm 45 prologues on the wrong side (33 plays): unblocks PC-23, the corpus files.
+- [q68](docs/stakeholder/preguntas.html#q68)/[q69](docs/stakeholder/preguntas.html#q69) Citation word and recount of 16 hand-numbered plays: unblock the Numbering section.
+- [q53](docs/stakeholder/preguntas.html#q53)-[q56](docs/stakeholder/preguntas.html#q56) Relation kinds, English names, transform/imitate: needed for PC-26 after PC-69.
+- [q14](docs/stakeholder/preguntas.html#q14) Which editions of Pyrame et Thisbé, and the three plays with no text, to keep: corpus-wide.
 
 ## Round trip
-- PC-18: where verse and prose ends (q23 follow-up); 61 plays' files still say `verso`, not read back.
-- PC-19: original cast (12 actors, 1 play) is stored and exported but printed nowhere (q28).
-- ida-y-vuelta "No" cells: revision history (307 files) and provenance (152 plays) reach no HTML/PDF/EPUB, page or site.
-- Verse forms and statistics are absent from HTML/PDF/EPUB (verse forms only "in statistics" on the site).
+- PC-18: where "mixed" verse/prose ends (q23 follow-up); 61 plays' files still say `verso`.
+- PC-19: original cast is stored and exported but printed nowhere (ida-y-vuelta "No", q28).
+- Not in the file or on the site: revision history (307 files), source of the digital text (152 plays), bibliography, places and performances not on the static site.
+- Still "Partly": HTML typed into the text (4 plays still show it as text). Genre and the places map are not imported.
 
-## Top 3 features (clear to implement, checked in code)
-1. PC-41 Word importer reads `document.xml` with regexes: `<w:t>` text split by `<w:tab/>`/`<w:br/>` is lost, entities decoded by hand. `lib/playcode/import/word_parser.ex:27,39-42`. Fix: read it with Saxy, as `TeiParser` does.
-2. PC-40 Import page's warnings column is dead: always `[]`. `lib/playcode_web/live/admin/import_live.ex:172`. Fix: fill from `TeiValidator`, or drop the column and the tuple's fifth element.
-3. PC-42 Word import numbers its front matter and acts from 1 (2 with a cast list) while kept hand-typed paratexts keep theirs, so ties order by random id. `lib/playcode/import/word_draft.ex:34-36,264-270`. Fix: renumber the kept paratexts after the imported ones.
-Skipped (wait on an option or an answer): PC-2, PC-43, PC-45, PC-3 not re-verified. PC-37 edits corpus files by hand.
-Stale in backlog: none found among the items read.
+## Top 3 features (clear to implement, verified in code)
+1. **PC-41 Word importer reads `document.xml` with regexes**: a `<w:t>` split by `<w:tab/>`/`<w:br/>` loses text, and `<w:tabs>` settings leak into the text. `lib/playcode/import/word_parser.ex:39-43` (`Regex.scan`), `unescape_xml` at :27. Fix: parse with Saxy as `TeiParser` does.
+2. **PC-45 The admin import page writes each file twice**: the preview settles numbering by a rolled-back write, so the preview costs as much as the import (4.2 s against 4.1 s). `lib/playcode_web/live/admin/import_live.ex:93` calls `preview_import(path)`; `tei_import.ex:142` settles by default. Fix: `numbering: false` on the page and show the rule after the import (the option exists).
+3. **PC-42 A Word import's rows collide in position with kept paratexts**: it deletes only `origin "word"` paratexts and inserts new ones from 1, so a hand-typed paratext shares a position and the order falls to a random id. `word_parser.ex:934-938`. Fix: renumber the kept paratexts after the imported ones.
+
+Skipped: PC-2 (choice between two fixes), PC-40 (fill or drop), PC-43 (asked of the owner), PC-3 (decision noted).
+Stale in backlog: none found among those read.
 
 ## Speed win
-`lib/playcode/play_content.ex:1098-1120` (`load_play_content`): it loads only top-level elements, then preloads `children` three levels deep, each level with its own `:notes`, `element_characters` and `character` queries (about 13 queries per play, run once per play in every Generate and Edition load).
-Change: drop `is_nil(e.parent_id)`, since nested elements carry `division_id` (`play_elements` schema doc, line 6); preload `notes` and `element_characters` once on the flat list, then build `children` in memory with `Enum.group_by(& &1.parent_id)`.
-Gain: about 13 queries down to about 4 per play, and no repeated batch loads. On a 1 GB shared-CPU machine, where Generate is database-wait-bound, expect a few percent of the two hours. Measure with `Repo` query count/telemetry or `:timer.tc` around `load_play_content` on Hamlet. Not in the backlog or history.
-Risk: children must keep their `position` order and `parent_id` nesting; `test/playcode/` round-trip and static-site tests cover it.
+`lib/playcode_web/live/play_show_live.ex:33`: mount loads the content (`load_play_content`, :32), then calls `Statistics.get_statistics(play.id)` with no `divisions`. A stale row (after every edit) loads the whole play again in `statistics.ex:50`, which already accepts `divisions` (:28). Pass `divisions`; the same in `admin/play_detail_live.ex:26`.
+Gain: on a stale play, about 13 queries and the tree build saved per mount, and mount runs twice (dead and live render). Measure with `:timer.tc` on mount for Hamlet after touching a line. Risk: `divisions` loaded with variants leave notes out, which no figure reads (the comment says so). Differs from the previous brief (play_content.ex).
