@@ -1,35 +1,32 @@
-# Playcode daily brief, 2026-12-21 (cb4ba2d, main)
+# Playcode brief 2026-12-22 (c70f9c8)
 Current focus: none.
 
-## 20 of 76 questions open
-**Easiest** (a choice or one fact):
-- [q7](docs/stakeholder/preguntas.html#q7) The Rover's 40 hidden stage directions: show them? Yes/no.
-- [q28](docs/stakeholder/preguntas.html#q28) Show the original cast's actors? Yes/no (PC-19).
-- [q34](docs/stakeholder/preguntas.html#q34) Are the two epilogues (0503, 0662) part of the play? Yes/no.
-- [q76](docs/stakeholder/preguntas.html#q76) Le Cid's date, 1637 or 1660: one fact, blocks PC-69.
-- [q70](docs/stakeholder/preguntas.html#q70) Which genders a character may have: a short list (RoleCall uses 3).
+## 23 of 84 questions open
+**5 easiest** (links: docs/stakeholder/preguntas.html#qN)
+- q72 RoleCall link for translations: yes/no
+- q70 Genders offered: pick from three words
+- q54 English names of relation kinds: a list to correct
+- q13 Jodelle attribution on 11 witnesses: one name to give
+- q7 The Rover's 40 stage directions: show or hide
 
-**Most important:**
-- [q76](docs/stakeholder/preguntas.html#q76) Le Cid's date: the one open point of PC-69, the priority item.
-- [q66](docs/stakeholder/preguntas.html#q66) Confirm 45 prologues on the wrong side (33 plays): unblocks PC-23, the corpus files.
-- [q68](docs/stakeholder/preguntas.html#q68)/[q69](docs/stakeholder/preguntas.html#q69) Citation word and recount of 16 hand-numbered plays: unblock the Numbering section.
-- [q53](docs/stakeholder/preguntas.html#q53)-[q56](docs/stakeholder/preguntas.html#q56) Relation kinds, English names, transform/imitate: needed for PC-26 after PC-69.
-- [q14](docs/stakeholder/preguntas.html#q14) Which editions of Pyrame et Thisbé, and the three plays with no text, to keep: corpus-wide.
+**5 most important**
+- q66 Prologues on the wrong side: 45 texts in 33 plays wait (backlog C1 section)
+- q76 Le Cid's date: PC-69 (several sources, the priority item) leaves it open
+- q68 Word before a cited number: the Numbering section waits on it
+- q69 Re-count 16 hand-numbered plays: Numbering section
+- q14 Pyrame et Thisbé editions and 3 plays with no text: corpus content
 
 ## Round trip
-- PC-18: where "mixed" verse/prose ends (q23 follow-up); 61 plays' files still say `verso`.
-- PC-19: original cast is stored and exported but printed nowhere (ida-y-vuelta "No", q28).
-- Not in the file or on the site: revision history (307 files), source of the digital text (152 plays), bibliography, places and performances not on the static site.
-- Still "Partly": HTML typed into the text (4 plays still show it as text). Genre and the places map are not imported.
+- PC-18 Verse/prose "mixed" threshold (q23 follow-up): the 61 corpus copies still say `verso`.
+- PC-19 Original cast (`characters.actor`) printed nowhere: q28.
+- ida-y-vuelta.html has no further gaps in the Round trip section.
 
-## Top 3 features (clear to implement, verified in code)
-1. **PC-41 Word importer reads `document.xml` with regexes**: a `<w:t>` split by `<w:tab/>`/`<w:br/>` loses text, and `<w:tabs>` settings leak into the text. `lib/playcode/import/word_parser.ex:39-43` (`Regex.scan`), `unescape_xml` at :27. Fix: parse with Saxy as `TeiParser` does.
-2. **PC-45 The admin import page writes each file twice**: the preview settles numbering by a rolled-back write, so the preview costs as much as the import (4.2 s against 4.1 s). `lib/playcode_web/live/admin/import_live.ex:93` calls `preview_import(path)`; `tei_import.ex:142` settles by default. Fix: `numbering: false` on the page and show the rule after the import (the option exists).
-3. **PC-42 A Word import's rows collide in position with kept paratexts**: it deletes only `origin "word"` paratexts and inserts new ones from 1, so a hand-typed paratext shares a position and the order falls to a random id. `word_parser.ex:934-938`. Fix: renumber the kept paratexts after the imported ones.
+## Top 3 features (clear to implement, each checked in code)
+1. PC-40 Import page warnings never filled: `lib/playcode_web/live/admin/import_live.ex:172` sets `validation_warnings = []`, so the column is dead. Fix: fill from `TeiValidator`, or drop the column.
+2. PC-41 Word importer reads XML with regexes: `lib/playcode/import/word_parser.ex:39-42`, `unescape_xml` at :27. Text split by `<w:tab/>`/`<w:br/>` is missed. Fix: parse with Saxy or `WordLayout`.
+3. PC-45 Admin import writes each file twice: `import_live.ex:93` calls `preview_import/1`, whose `numbering/1` (`tei_import.ex:183`) writes the file in a rolled-back transaction, 4.2 s against 4.1 s. Fix: show numbering after the import, or compute it from the parsed file.
 
-Skipped: PC-2 (choice between two fixes), PC-40 (fill or drop), PC-43 (asked of the owner), PC-3 (decision noted).
-Stale in backlog: none found among those read.
+Stale in backlog: none found. PC-2 and PC-3 were skipped because PC-2 offers a choice between options. PC-42 and PC-44 were not checked within the file budget.
 
 ## Speed win
-`lib/playcode_web/live/play_show_live.ex:33`: mount loads the content (`load_play_content`, :32), then calls `Statistics.get_statistics(play.id)` with no `divisions`. A stale row (after every edit) loads the whole play again in `statistics.ex:50`, which already accepts `divisions` (:28). Pass `divisions`; the same in `admin/play_detail_live.ex:26`.
-Gain: on a stale play, about 13 queries and the tree build saved per mount, and mount runs twice (dead and live render). Measure with `:timer.tc` on mount for Hamlet after touching a line. Risk: `divisions` loaded with variants leave notes out, which no figure reads (the comment says so). Differs from the previous brief (play_content.ex).
+No new candidate within the budget. `relatives/3` and the repeated `list_plays/1` reads (`static_site.ex:166,195,517`) are already measured and closed in `docs/static-site-improvements.md:197`, and the original's single load is done (history 2026-11-13). PC-45 is the only import-side win in sight, and it is listed above as a feature.
