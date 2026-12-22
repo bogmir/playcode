@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>La fuente de los testimonios, como en LEMDO</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,800&family=Archivo:wght@400;600&display=swap">
+<style>
+/* VOICE: a working comparison for one researcher, plain and exact.
+   IDEA: the witness cites its source by a short form; the short form links to its entry in one central bibliography.
+   COLOUR and TYPE: as the ficha mockup: white, black, signal red, one grey; Archivo wide for titles. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#111,#eee);--mute:light-dark(#5b5b5b,#a8a8a8);--line:light-dark(#d9d9d9,#333);--red:light-dark(#e4002b,#ff4d6a);--panel:light-dark(#f4f4f4,#181818)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Archivo",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px);max-width:1240px;margin:0 auto}
+.band+.band{border-top:3px solid var(--ink)}
+h1,h2{font-stretch:112%;font-weight:800;line-height:1.05;text-wrap:balance;margin:0 0 .6em}
+h1{font-size:clamp(32px,5vw,48px)}h2{font-size:clamp(24px,3vw,32px)}
+p{max-width:68ch;margin:0 0 1em}
+.mute{color:var(--mute)}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;margin-top:20px}
+@media(max-width:700px){.pair{grid-template-columns:1fr}}
+.col h3{font-size:17px;margin:0 0 10px;padding-bottom:6px;border-bottom:3px solid var(--ink)}
+.col.rec h3{border-color:var(--red)}
+.page{background:var(--panel);padding:18px;display:grid;gap:14px;align-content:start;font-size:15px}
+.page.today{grid-template-columns:150px minmax(0,1fr)}
+@media(max-width:700px){.page.today{grid-template-columns:1fr}}
+.rail{font-size:14px;display:grid;gap:2px;align-content:start}
+.rail b{font-size:13px;color:var(--mute);font-weight:600;margin-bottom:4px}
+.main{display:grid;gap:14px;align-content:start}
+.au{color:var(--mute);margin:0}
+.ti{font-stretch:112%;font-weight:800;font-size:24px;line-height:1.1;margin:0}
+.btns{display:flex;flex-wrap:wrap;gap:6px}
+.btns span{border:1px solid var(--ink);padding:3px 10px;font-size:14px}
+.btns span.go{background:var(--ink);color:var(--bg)}
+.sec{background:var(--bg);border:1px solid var(--line);padding:10px 12px}
+.sec.f{border:2px solid var(--red)}
+.sec h4{margin:0 0 6px;font-size:15px}
+.sec h5{margin:8px 0 2px;font-size:14px;color:var(--mute);font-weight:600}
+.sec ul{margin:0;padding-left:1.1em}
+.sec li{margin:2px 0}
+.more{color:var(--mute);font-size:14px}
+.link{border:2px solid var(--red);padding:10px 12px;font-weight:600;color:var(--red)}
+.link small{display:block;font-weight:400;color:var(--mute)}
+dl{margin:0;display:grid;grid-template-columns:minmax(0,8.5em) minmax(0,1fr);gap:3px 12px}
+dt{color:var(--mute)}dd{margin:0}
+.key{display:flex;gap:16px;flex-wrap:wrap;font-size:14px;color:var(--mute);margin-top:8px}
+.key i{display:inline-block;width:14px;height:14px;vertical-align:-2px;margin-right:6px;border:2px solid var(--red)}
+table{width:100%;border-collapse:collapse;margin-top:12px;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:9px 10px;border-bottom:1px solid var(--line)}
+th{border-bottom:3px solid var(--ink);font-weight:600}
+ol.qs{list-style:none;padding:0;margin:0;display:grid;gap:10px}
+ol.qs li{display:flex;gap:10px}
+ol.qs li::before{content:"○";color:var(--red);font-weight:600}
+.n83{font-stretch:112%;font-weight:800;color:var(--red)}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mute)}}
+
+a{color:inherit}
+.sig{color:var(--red);font-weight:600;text-decoration:underline;text-underline-offset:3px;white-space:nowrap}
+.bib{list-style:none;padding:0;margin:0;display:grid;gap:0}
+.bib li{display:grid;grid-template-columns:minmax(0,10em) minmax(0,1fr);gap:4px 14px;padding:9px 10px;border-bottom:1px solid var(--line);scroll-margin-top:16px}
+.bib li:target{background:var(--bg);outline:2px solid var(--red)}
+.bib .k{font-weight:600}
+.bib .used{grid-column:2;font-size:14px;color:var(--mute)}
+@media(max-width:600px){.bib li{grid-template-columns:1fr}.bib .used{grid-column:1}}
+.made{border-left:4px solid var(--red);padding:2px 0 2px 10px;color:var(--mute);font-size:14px}
+.page h4{margin:0 0 6px;font-size:15px}
+</style>
+</head>
+<body>
+<main>
+<section class="band">
+  <h1>La fuente de los testimonios, como en LEMDO</h1>
+  <p>Respuesta a la pregunta 84: la fuente de información de cada testimonio se ve en la web. Cada testimonio la cita con unas siglas o una abreviatura, y ese enlace lleva a la referencia completa en una bibliografía central, como en <a href="https://lemdo.uvic.ca/">Linked Early Modern Drama Online</a>.</p>
+  <p>La maqueta usa <i>La gran Semíramis</i> (EMOTHE0559): su testimonio y su bibliografía son los que publica hoy la web. Las siglas son una propuesta (pregunta 87).</p>
+  <p class="made">La fuente del testimonio, <i>Simón Díaz</i>, está inventada para la maqueta: la de verdad está en FileMaker y se recuperará al construirlo. Lo mismo la representación del ejemplo de la pregunta 85.</p>
+</section>
+
+<section class="band">
+  <h2>1. El testimonio en la ficha de la obra</h2>
+  <div class="pair">
+    <div class="col"><h3>Hoy</h3>
+      <div class="page"><h4>Testimonios</h4>
+        <p style="margin:0"><i>Obras trágicas y líricas del Capitán Virués</i>. Virués, Cristóbal de. Madrid. Alonso Martín. 1609. Ejemplares: Hispanic Society de Nueva York; Colección Rennert, Universidad de Pensilvania; Colección Ticknor, Biblioteca Pública de Boston; Biblioteca Nacional de Madrid.</p>
+        <p class="mute" style="margin:0">Sin fuente de información.</p>
+      </div></div>
+    <div class="col rec"><h3>Propuesta</h3>
+      <div class="page"><h4>Testimonios</h4>
+        <p style="margin:0"><i>Obras trágicas y líricas del Capitán Virués</i>. Virués, Cristóbal de. Madrid. Alonso Martín. 1609. Ejemplares: Hispanic Society de Nueva York; Colección Rennert, Universidad de Pensilvania; Colección Ticknor, Biblioteca Pública de Boston; Biblioteca Nacional de Madrid.</p>
+        <p style="margin:0">Fuente: <a class="sig" href="#b-simon-diaz">Simón Díaz</a>, vol. XIII, p. 312.</p>
+      </div>
+      <p class="mute" style="font-size:14px;margin-top:8px">El volumen y las páginas son de este testimonio; la referencia completa está una sola vez, en la bibliografía central. Pruebe el enlace.</p></div>
+  </div>
+</section>
+
+<section class="band">
+  <h2>2. Las representaciones, igual (pregunta 85)</h2>
+  <p><i>La gran Semíramis</i> no tiene representaciones registradas: este ejemplo es inventado.</p>
+  <div class="pair">
+    <div class="col"><h3>Hoy</h3>
+      <div class="page"><h4>Representaciones</h4>
+        <p style="margin:0"><b>1584</b> Valencia · Casa de comedias <span class="mute">[1]</span></p>
+        <p style="margin:0;padding-top:8px;border-top:1px solid var(--line)">[1] Mérimée, Henri. <i>El arte dramático en Valencia</i>. Valencia: Institució Alfons el Magnànim, 1985.</p>
+      </div></div>
+    <div class="col rec"><h3>Propuesta</h3>
+      <div class="page"><h4>Representaciones</h4>
+        <p style="margin:0"><b>1584</b> Valencia · Casa de comedias. Fuente: <a class="sig" href="#b-merimee">Mérimée 1985</a>, p. 40.</p>
+      </div></div>
+  </div>
+</section>
+
+<section class="band">
+  <h2>3. La bibliografía central (pregunta 86)</h2>
+  <p>Una página para todo el corpus, por orden de siglas. Cada referencia aparece una vez y dice qué obras la citan, con enlace. Aquí, con la bibliografía de <i>La gran Semíramis</i> y la fuente inventada.</p>
+  <div class="page">
+    <h4>Bibliografía</h4>
+    <ol class="bib">
+      <li id="b-crapotta-1983"><span class="k">Crapotta 1983</span><span>Crapotta, James. «The Unity of <i>La gran Semíramis</i> of Cristóbal de Virués». En <i>Creation and Re-creation</i>. Newark: Juan de la Cuesta, 1983, pp. 49-60.</span><span class="used">Citada en: <i>La gran Semíramis</i></span></li>
+      <li id="b-ebersole-1973"><span class="k">Ebersole 1973</span><span>Ebersole, Alva B., ed. <i>Selección de comedias del Siglo de Oro español</i>. Chapel Hill: University of North Carolina, 1973, pp. 78-106.</span><span class="used">Citada en: <i>La gran Semíramis</i></span></li>
+      <li id="b-ferrer-valls-1997"><span class="k">Ferrer Valls 1997</span><span>Ferrer Valls, Teresa, ed. <i>Teatro clásico en Valencia, I</i>. Madrid: Turner-Biblioteca Castro, 1997, pp. 71-141.</span><span class="used">Citada en: <i>La gran Semíramis</i></span></li>
+      <li id="b-ferrer-valls-2012"><span class="k">Ferrer Valls 2012</span><span>Ferrer Valls, Teresa. «<i>La gran Semíramis</i> de Virués: clés pour la lecture d’une tragédie “à l’espagnole”». <i>Les langues néo-latines</i>, 363.4, 2012, pp. 33-48.</span><span class="used">Citada en: <i>La gran Semíramis</i></span></li>
+      <li id="b-froldi-2003"><span class="k">Froldi 2003</span><span>Froldi, Rinaldo. «La legendaria reina de Asiria, Semíramis, en Virués y Calderón». <i>Criticón</i>, 87-89, 2003, pp. 315-324.</span><span class="used">Citada en: <i>La gran Semíramis</i></span></li>
+      <li id="b-hermenegildo-2003"><span class="k">Hermenegildo 2003</span><span>Hermenegildo, Alfredo, ed. <i>La gran Semíramis. Elisa Dido</i>. Madrid: Cátedra, 2003, pp. 97-177.</span><span class="used">Citada en: <i>La gran Semíramis</i></span></li>
+      <li id="b-julia-1929"><span class="k">Juliá 1929</span><span>Juliá Martínez, Eduardo, ed. <i>Poetas dramáticos valencianos</i>, vol. I. Madrid: Tipografía de la Revista de Archivos, 1929, pp. 25-57.</span><span class="used">Citada en: <i>La gran Semíramis</i></span></li>
+      <li id="b-merimee"><span class="k">Mérimée 1985</span><span>Mérimée, Henri. <i>El arte dramático en Valencia</i>. Trad. Octavio Pellisa Safont. Valencia: Institució Alfons el Magnànim, 1985.</span><span class="used">Citada en: <i>La gran Semíramis</i> · fuente de: el ejemplo de representación</span></li>
+      <li id="b-simon-diaz"><span class="k">Simón Díaz</span><span>Simón Díaz, José. <i>Bibliografía de la literatura hispánica</i>. Madrid: CSIC, 1950-1994. <span class="mute">(Fuente inventada para la maqueta.)</span></span><span class="used">Fuente de: <i>La gran Semíramis</i>, testimonio de 1609 · otras obras…</span></li>
+      <li id="b-weiger-1978"><span class="k">Weiger 1978a</span><span>Weiger, John G. <i>Cristóbal de Virués</i>. Boston: Twayne, 1978.</span><span class="used">Citada en: <i>La gran Semíramis</i></span></li>
+    </ol>
+  </div>
+  <p class="mute" style="font-size:14px;margin-top:8px">Las siglas, como propuesta: los catálogos por su nombre corriente (DEEP, Greg, ESTC, Wiggins); las demás obras por autor y año, con una letra si coinciden (Weiger 1978a, 1978b).</p>
+</section>
+
+<section class="band">
+  <h2>Preguntas</h2>
+  <ol class="qs">
+    <li>85. ¿Deben citar igual las representaciones?</li>
+    <li>86. ¿Qué debe recoger la bibliografía central: toda la bibliografía de todas las obras, o solo las fuentes de información?</li>
+    <li>87. ¿Quién escribe las siglas de cada fuente: Playcode propone una lista y el equipo la revisa, o el equipo las escribe?</li>
+  </ol>
+</section>
+</main>
+</body>
+</html>
