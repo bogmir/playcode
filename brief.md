@@ -1,32 +1,34 @@
-# Playcode brief 2026-12-22 (c70f9c8)
+# Playcode brief, 2026-12-23 (main @ c0abf41)
 Current focus: none.
 
-## 23 of 84 questions open
-**5 easiest** (links: docs/stakeholder/preguntas.html#qN)
-- q72 RoleCall link for translations: yes/no
-- q70 Genders offered: pick from three words
-- q54 English names of relation kinds: a list to correct
-- q13 Jodelle attribution on 11 witnesses: one name to give
-- q7 The Rover's 40 stage directions: show or hide
-
-**5 most important**
-- q66 Prologues on the wrong side: 45 texts in 33 plays wait (backlog C1 section)
-- q76 Le Cid's date: PC-69 (several sources, the priority item) leaves it open
-- q68 Word before a cited number: the Numbering section waits on it
-- q69 Re-count 16 hand-numbered plays: Numbering section
-- q14 Pyrame et Thisbé editions and 3 plays with no text: corpus content
+## 25 of 87 questions open ([preguntas.html](docs/stakeholder/preguntas.html))
+**Easiest**
+- [q87](docs/stakeholder/preguntas.html#q87) Sigla of each source: the team only approves or edits a list we propose.
+- [q76](docs/stakeholder/preguntas.html#q76) Date of Le Cid: 1637 or 1660, one fact.
+- [q70](docs/stakeholder/preguntas.html#q70) Genders a character may have: pick from three words.
+- [q13](docs/stakeholder/preguntas.html#q13) Who replaces Jodelle on 11 witnesses: one name.
+- [q85](docs/stakeholder/preguntas.html#q85) Cite performances like witnesses? Yes/no against a mock-up.
+**Most important**
+- [q76](docs/stakeholder/preguntas.html#q76) Last open piece of PC-69 (several sources per play), the top-priority item.
+- [q66](docs/stakeholder/preguntas.html#q66) Confirms 45 prologues in 33 plays; the whole "Prologues on the wrong side" section waits on it.
+- [q69](docs/stakeholder/preguntas.html#q69) / [q68](docs/stakeholder/preguntas.html#q68) Renumbering 16 hand-numbered plays, and the citation word; the Numbering section waits.
+- [q54](docs/stakeholder/preguntas.html#q54)-[q56](docs/stakeholder/preguntas.html#q56) Names and kinds of relation: PC-26 cannot be finished without them.
+- [q28](docs/stakeholder/preguntas.html#q28) Show the original cast? Decides PC-19 and 3 "No" cells in ida-y-vuelta.
 
 ## Round trip
-- PC-18 Verse/prose "mixed" threshold (q23 follow-up): the 61 corpus copies still say `verso`.
-- PC-19 Original cast (`characters.actor`) printed nowhere: q28.
-- ida-y-vuelta.html has no further gaps in the Round trip section.
+- PC-18: the verse/prose threshold (q23 follow-up) is our proposal; 61 plays still labelled `verso` in our corpus copies.
+- PC-19: `characters.actor` is edited and exported but never printed (q28); 3 "No" cells (downloads, play page, site).
+- ida-y-vuelta "No" cells also: the performances in downloads (note 18), "Procedencia" (note 20), the file's revision record (note 28).
 
-## Top 3 features (clear to implement, each checked in code)
-1. PC-40 Import page warnings never filled: `lib/playcode_web/live/admin/import_live.ex:172` sets `validation_warnings = []`, so the column is dead. Fix: fill from `TeiValidator`, or drop the column.
-2. PC-41 Word importer reads XML with regexes: `lib/playcode/import/word_parser.ex:39-42`, `unescape_xml` at :27. Text split by `<w:tab/>`/`<w:br/>` is missed. Fix: parse with Saxy or `WordLayout`.
-3. PC-45 Admin import writes each file twice: `import_live.ex:93` calls `preview_import/1`, whose `numbering/1` (`tei_import.ex:183`) writes the file in a rolled-back transaction, 4.2 s against 4.1 s. Fix: show numbering after the import, or compute it from the parsed file.
+## Top 3 features (clear to implement, verified in code)
+1. **PC-41 Word importer reads `document.xml` with regexes**: text split by `<w:tab/>`/`<w:br/>` is lost, numeric entities are not decoded. `lib/playcode/import/word_parser.ex:39-43`, `:27`. Fix: read with Saxy as `TeiParser` does.
+2. **PC-54 A shared line's lead carries no note numbers**: a part after one with a note starts up to ~28px short. `lib/playcode/play_content/split_verses.ex:52-72` (`lead` joins bare `content`). Fix: print the markers as a plain `<sup>`, no id or link, in each renderer.
+3. **PC-45 The import page writes each file twice**: `preview_import/1` runs `numbering/1` in a rolled-back write, as costly as the import (4.2 s vs 4.1 s). `lib/playcode_web/live/admin/import_live.ex:93`, `tei_import.ex:142`. Fix: `numbering: false` there, show the rule after the import.
+(Skipped as waiting on a choice: PC-2, PC-40, PC-42, PC-43.)
 
-Stale in backlog: none found. PC-2 and PC-3 were skipped because PC-2 offers a choice between options. PC-42 and PC-44 were not checked within the file budget.
+**Stale in backlog:** none found among the candidates checked.
 
 ## Speed win
-No new candidate within the budget. `relatives/3` and the repeated `list_plays/1` reads (`static_site.ex:166,195,517`) are already measured and closed in `docs/static-site-improvements.md:197`, and the original's single load is done (history 2026-11-13). PC-45 is the only import-side win in sight, and it is listed above as a feature.
+- `lib/playcode/statistics.ex:94,125,132`: `Enum.map(...) |> Enum.sum()` builds a throwaway list per metric; use `Enum.sum_by/2` (Elixir 1.18+) or `Enum.reduce`.
+- Gain is small: less garbage on each recompute of a play's statistics (only when `content_version` moved), so a few percent of that call at most; measure with `:timer.tc(Statistics.compute...)` on Hamlet on `+S 1`.
+- Risk: none, same result; it deletes code. Honest caveat: no big hotspot found in 8 files, since `list_plays` and per-original loads were measured already (`static-site-improvements.md:197`, `history.md:56`).
