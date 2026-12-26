@@ -1,38 +1,35 @@
-# Playcode brief, 2026-12-25 (c0abf41)
+# Playcode daily brief, 2026-12-26 (c0abf41)
 
-Current focus: none. Main is unchanged since the last brief.
+Focus: none.
 
-## 25 of 87 questions open
+## 25 of 87 questions open ([preguntas](docs/stakeholder/preguntas.html))
 **5 easiest**
-- [q72](docs/stakeholder/preguntas.html#q72) RoleCall link for translations: yes/no.
-- [q7](docs/stakeholder/preguntas.html#q7) The Rover's 40 hidden stage directions: show or not, one yes/no.
-- [q70](docs/stakeholder/preguntas.html#q70) Character genders: woman/man/X or other words, a short pick.
-- [q54](docs/stakeholder/preguntas.html#q54) English names for the kinds of relation: correct a table we drafted.
-- [q86](docs/stakeholder/preguntas.html#q86) What the central bibliography holds: multiple choice.
+- [q54](docs/stakeholder/preguntas.html#q54) English names of relation kinds: correct a proposed list.
+- [q70](docs/stakeholder/preguntas.html#q70) Genders a character may have: pick from W/M/X-style options.
+- [q87](docs/stakeholder/preguntas.html#q87) Who writes the sigla of ~100 sources: Playcode proposes, they accept.
+- [q76](docs/stakeholder/preguntas.html#q76) Date of Le Cid: 1637 or 1660, one fact.
+- [q7](docs/stakeholder/preguntas.html#q7) Show The Rover's 40 hidden short stage directions: yes/no.
 
 **5 most important**
-- [q76](docs/stakeholder/preguntas.html#q76) Le Cid's date, 1637 or 1660: the one open point of PC-69, the priority item.
-- [q66](docs/stakeholder/preguntas.html#q66) Prologues on the wrong side: 45 texts in 33 plays, the whole C1 section (PC-23).
-- [q68](docs/stakeholder/preguntas.html#q68) Word before a cited number: the Numbering section waits on it.
-- [q69](docs/stakeholder/preguntas.html#q69) Renumber 16 hand-counted plays (PC-24, PC-25).
-- [q14](docs/stakeholder/preguntas.html#q14) Two Pyrame et Thisbé editions and three plays with no text: decides what is published.
+- [q66](docs/stakeholder/preguntas.html#q66) Confirm 45 prologues on the wrong side: gates PC-23 (C1), 33 plays.
+- [q68](docs/stakeholder/preguntas.html#q68) Word before a cited number: unblocks the Numbering section, corpus-wide.
+- [q69](docs/stakeholder/preguntas.html#q69) Recount sixteen hand-numbered plays: finishes Numbering.
+- [q76](docs/stakeholder/preguntas.html#q76) Le Cid date: the lead researcher's PC-69 (several sources per play) example.
+- [q82](docs/stakeholder/preguntas.html#q82)/[q83](docs/stakeholder/preguntas.html#q83) Where the analytic sheet goes in TEI and on the site: publishing impact for every play.
 
-## Round trip
-- PC-18 verse/prose "mixed" rule is our proposal; 61 corpus copies still say `verso` until the project answers.
-- PC-19 the original cast (`characters.actor`) is stored and exported but printed nowhere; waits on q28.
-- PC-37 six lines end in an untagged `Exit.` inside `<l>`/`<p>`; each needs a `<stage>` in the corpus file.
-- PC-38/39: 2,508 `sp@who` that name no cast role and 376 dropped `stage@n`; no decision yet.
+## Round trip (backlog)
+- PC-18: verse/prose label of 61 "mixed" plays is still `verso` in our corpus copies; waits on q23.
+- PC-19: `characters.actor` is exported but shown nowhere; waits on q28.
+- ida-y-vuelta.html: my parse found no cells short of "yes" beyond those two (not checked cell by cell).
 
-## Top 3 features (verified in the code)
-Nothing in "Next" qualifies: PC-69 waits on q76, PC-1 on UV, PC-2 offers two options, PC-3 has no stated fix. From Medium Priority:
-1. **PC-41 Word `document.xml` read with regexes.** Text split by `<w:tab/>`/`<w:br/>` is missed; only five entities are decoded; `<w:tabs>` settings leak into text. `lib/playcode/import/word_parser.ex:39,41` (`Regex.scan`), `:27` (`unescape_xml`). Fix: parse with Saxy, as `TeiParser` does.
-2. **PC-45 The admin import writes each file twice.** Preview writes and rolls back the whole file just to name the numbering rule (4.2 s against 4.1 s). `lib/playcode_web/live/admin/import_live.ex:93` calls `preview_import(path)`; the `numbering: false` option exists (`tei_import.ex:138,181`). Fix: skip it there, show the rule after the import.
-3. **PC-40 Dead validation-warnings column.** Always `[]` (`import_live.ex:172`), so the column and its strings never show. Fix: drop it (the cheap way) or fill it from `TeiValidator`; the item names both, so the owner may want to pick.
+## Top 3 features (clear to implement, verified in code)
+1. **PC-41 Word importer reads document.xml with regexes**: misses text split by `<w:tab/>`/`<w:br/>`, decodes 5 entities, no numeric ones. `lib/playcode/import/word_parser.ex:27,39-42`. Fix: read with Saxy SimpleForm, as TeiParser does.
+2. **PC-65 VIAF on `<author>`**: no author link in the file; `grep viaf lib` is empty. `lib/playcode/export/tei_xml.ex:193`. Fix: store the id, write `<author ref="http://viaf.org/viaf/N">`, read it back (add to complete_copy_test and ida-y-vuelta).
+3. **PC-64 text's editor in `fileDesc`**: the `<editor>` of sourceDesc is not in titleStmt/editionStmt. `lib/playcode/export/tei_xml.ex:233,242,363`. Fix: also write it there.
 
-Stale in backlog: none found. PC-42 is partly covered for TEI (`tei_import.ex:409-421` renumbers kept paratexts); the Word side (`word_draft.ex:46,365`) keeps their positions, so it still looks open. PC-44 and PC-13 not checked.
+Not listed because they wait on a choice: PC-2, PC-40 (fill or drop), PC-42, PC-43. No stale item found among those I read.
 
 ## Speed win
-- `lib/playcode/catalogue.ex:560-569` (`preload_record`, called from `static_site/records.ex:22`): the catalogue loads every column of every character of all published plays, but `records.ex:110-111` reads only `name` and `is_hidden`.
-- Change: preload characters with `select: struct(c, [:id, :play_id, :name, :is_hidden, :position])`, so the long descriptions never leave Postgres. It adds no code.
-- Gain: a few thousand rows with descriptions and one big transfer fewer per Generate that rewrites the catalogue; measure with `:timer.tc(fn -> Catalogue.preload_record(plays) end)` on prod's shared CPU. The catalogue is rewritten alone, so it is not the 2-hour part.
-- Risk: low; any other caller of `preload_record` that reads another character field would break (grep it first). Different place from the last brief (`Edition` statistics).
+- `lib/playcode/export/static_site/search.ex:55` (`words/1`, called per line and note of every play indexed): an inline `~r/[\p{L}\p{N}]+/u` is rebuilt on each call under Elixir 1.19 / OTP 28; scan once with a precompiled pattern (`Regex.compile!` kept in `:persistent_term`, or `String.split` on non-letter/number classes).
+- Gain: per call compile cost removed, roughly tens of µs times ~10^5 lines on the full corpus; measure with `:timer.tc` around `Search.index` of one big play on fly-sized CPU, then a full Generate.
+- Risk: tokens must stay identical (`search_normalisation.json`, `EMOTHE.normalise` agreement); check the recompile claim first. Unverified, no compile run.
