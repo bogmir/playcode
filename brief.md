@@ -1,36 +1,36 @@
-# Playcode daily brief, 2026-12-27 (c0abf41)
+# Playcode daily brief, 2026-12-28 (c0abf41)
 
-Focus: none.
+Current focus: none.
 
-## Questions: 25 of 87 questions open
-**5 easiest** (multiple choice / one fact)
-- [q70](docs/stakeholder/preguntas.html#q70) Genders a character may have - three words offered (woman, man, X) or others.
-- [q71](docs/stakeholder/preguntas.html#q71) Where readers see gender - tick the places.
-- [q72](docs/stakeholder/preguntas.html#q72) RoleCall link on translations - yes/no.
-- [q86](docs/stakeholder/preguntas.html#q86) What the central bibliography holds - recommended option given.
-- [q87](docs/stakeholder/preguntas.html#q87) Who writes the source sigla - recommended option given.
+## 25 of 87 questions open
+**5 easiest** (links: docs/stakeholder/preguntas.html#qN)
+- [q54](docs/stakeholder/preguntas.html#q54) English names of relation kinds: the team only corrects our list.
+- [q76](docs/stakeholder/preguntas.html#q76) Le Cid date, 1637 or 1660: one fact.
+- [q70](docs/stakeholder/preguntas.html#q70) Character genders: pick from a short list.
+- [q68](docs/stakeholder/preguntas.html#q68) Word before a cited number: one word.
+- [q73](docs/stakeholder/preguntas.html#q73) Who is named after "Edición digital para CANON 60": one name.
 
 **5 most important**
-- [q76](docs/stakeholder/preguntas.html#q76) Le Cid's date (1637/1660) - last open point of PC-69, the priority item.
-- [q66](docs/stakeholder/preguntas.html#q66) Prologues on the wrong side - 45 texts in 33 plays; blocks PC-23 and the file corrections.
-- [q68](docs/stakeholder/preguntas.html#q68) Citation word before a number - the Numbering section waits on it.
-- [q82](docs/stakeholder/preguntas.html#q82) Where the "ficha analítica" goes in TEI - decides front/back export of performances and bibliography.
-- [q83](docs/stakeholder/preguntas.html#q83) Separate ficha page on the site - changes every play's published layout (with q85-q87).
+- [q66](docs/stakeholder/preguntas.html#q66) Prologues on the wrong side: 45 texts in 33 plays; PC-23 waits on it.
+- [q55](docs/stakeholder/preguntas.html#q55)/[q56](docs/stakeholder/preguntas.html#q56) Adaptation kinds: shape PC-69 (several sources, the priority item).
+- [q53](docs/stakeholder/preguntas.html#q53) Which "version" plays are originals: PC-69 data.
+- [q82](docs/stakeholder/preguntas.html#q82) Where the ficha analítica goes in the TEI: touches the export and the round trip.
+- [q14](docs/stakeholder/preguntas.html#q14) Which plays to keep (two editions, three with no text): corpus-wide.
 
 ## Round trip
-- PC-18: verse/prose "mixed" threshold applied (61 plays); q23 follow-up still open, corpus copies still labelled `verso`.
-- PC-19: `characters.actor` is written to TEI but printed nowhere; waits on q28.
-- PC-34/36: Hamlet's Q4 Additions still unread (q37); v. 2632 stays three stages.
-- PC-39: `stage@n` (376, Hamlet/Timon) is dropped on import (`tei_parser.ex:1863` reads no `n`).
+- PC-18 verse/prose "mixed" label (q23 open): the corpus files still say `verso` for 61 plays.
+- PC-19 original cast (q28): `characters.actor` is stored and exported, printed nowhere.
+- Not re-checked cell by cell against ida-y-vuelta.html; backlog read only.
 
-## Top features (clear to implement)
-1. **PC-41 Word importer reads `document.xml` with regexes** - `<w:t>` split by `<w:tab/>`/`<w:br/>` is missed, numeric entities not decoded, `<w:tabs>` leaks into text. `lib/playcode/import/word_parser.ex:39-42`, `:27-33`. Fix: parse with Saxy, or read through `WordLayout`.
-2. **PC-45 Admin import page writes each file twice** - preview's `numbering/1` imports in a rolled-back transaction, then the import runs (4.2 s vs 4.1 s). `lib/playcode/import/tei_import.ex:142`, `lib/playcode_web/live/admin/import_live.ex:93`. Fix: show numbering after the import or compute it from the parsed file; `numbering: false` already exists.
-3. Only two found. PC-37 (exits typed as speech) can't be checked: `doc/tei_corpus/` is absent here. The rest wait on a question, a choice (PC-40, PC-2, PC-42) or the owner (PC-43).
-
+## Top 3 features (clear to implement)
+1. **PC-45 Import page writes each file twice**: `import_live.ex:93` calls `preview_import(path)` with numbering on, so `tei_import.ex:183` writes the whole file in a rolled-back transaction (4.2 s against 4.1 s). Fix: `numbering: false` there, show the rule after the import (the page prints it at `import_live.ex:336`).
+2. **PC-41 Word importer reads document.xml with regexes**: `word_parser.ex:39-42` scans `<w:p>`/`<w:t>` by regex and `unescape_xml/1` (line 27) misses numeric entities; text split by `<w:tab/>` is lost. Fix: Saxy, or read through `WordLayout`.
+3. **PC-40 Import warnings never filled**: `import_live.ex:172` sets `validation_warnings = []`, so the warnings column is dead. Fix: fill from `TeiValidator` or drop the column (the item offers both; the owner chooses).
+Not verified this run (budget): PC-42, PC-13, PC-3.
 Stale in backlog: none found.
 
 ## Speed win
-- `lib/playcode/statistics.ex:70-95` (`compute/1`): `all_elements` is walked about eight times (three `count_by_type`, split verses, asides, aside verses, inline stages, words).
-- Change: one `Enum.frequencies_by(& &1.type)` plus one reduce for split/aside/inline counts. Fewer passes over the largest lists in a play; small gain, runs only when `content_version` moved. Measure with `:timer.tc(&Statistics.recompute/1)` on Hamlet.
-- Risk: low; compare the output map before and after for the corpus. Differs from the previous brief's place (`search.ex`). Not compiled or run.
+- `lib/playcode/export/static_site/edition.ex:50` calls `Catalogue.get_play_with_all!/1`, whose `with_all` (`catalogue.ex:540`) preloads parent play, derived plays and places with names for each play written.
+- Change: if the edition pages print none of those, preload only editors, sources, witnesses and paratexts there. Not checked: whether `edition.ex` reads them.
+- Gain: about 5 queries per play, a few hundred on a full Generate. Small next to the ~0.5 s each play takes. Measure with Ecto telemetry query counts on one Generate.
+- Risk: a page that does read them would hit `NotLoaded`. Confirm first. (The five catalogue reads per Generate are already documented as not worth it.) No previous brief existed to compare.
