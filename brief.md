@@ -1,38 +1,35 @@
-# Playcode daily brief, 2026-12-30 (commit c0abf41)
+# Playcode daily brief 2026-12-31 (main @ c0abf41)
+Focus: none.
 
-Current focus: none.
-
-## Questions: 25 of 87 questions open
-**5 easiest** (one fact or a yes/no)
-- [q76](docs/stakeholder/preguntas.html#q76) Date of *Le Cid*: 1637 or 1660? One fact; PC-69's spec still waits on it.
-- [q73](docs/stakeholder/preguntas.html#q73) Whose name follows "Edición digital para CANON 60"? One name.
-- [q68](docs/stakeholder/preguntas.html#q68) Word before a cited number: a pick from a list.
-- [q54](docs/stakeholder/preguntas.html#q54) English names of the relation kinds: a short word list.
-- [q7](docs/stakeholder/preguntas.html#q7) Show The Rover's 40 hidden stage directions? Yes/no.
+## 25 of 87 questions open (docs/stakeholder/preguntas.html)
+**5 easiest**
+- [q13](docs/stakeholder/preguntas.html#q13) Jodelle's 11 witnesses: one fact, whom to name instead.
+- [q54](docs/stakeholder/preguntas.html#q54) Relation kinds in English: a list to correct.
+- [q70](docs/stakeholder/preguntas.html#q70) Genders: pick the words (woman / man / X / group).
+- [q7](docs/stakeholder/preguntas.html#q7) The Rover's 40 stage directions: yes or no.
+- [q72](docs/stakeholder/preguntas.html#q72) RoleCall link for translations: yes or no.
 
 **5 most important**
-- [q66](docs/stakeholder/preguntas.html#q66) Prologues on the wrong side: gates PC-23 (C1), corpus-wide.
-- [q69](docs/stakeholder/preguntas.html#q69) Recount 16 hand-numbered plays: gates PC-24/PC-25.
-- [q76](docs/stakeholder/preguntas.html#q76) *Le Cid* date: the last open point of PC-69, the priority item.
-- [q55](docs/stakeholder/preguntas.html#q55) / [q56](docs/stakeholder/preguntas.html#q56) Relation detail (transforms or imitates, names its source): shapes PC-69's relations table.
-- [q28](docs/stakeholder/preguntas.html#q28) Show the original cast: PC-19; the actors are stored and printed nowhere.
+- [q66](docs/stakeholder/preguntas.html#q66) Prologues on the wrong side: 45 texts in 33 plays; blocks PC-23 and the corpus-file corrections.
+- [q76](docs/stakeholder/preguntas.html#q76) Date of Le Cid: the last open point of PC-69, the priority item.
+- [q53](docs/stakeholder/preguntas.html#q53) Which "version" plays are originals: the relations model (PC-26/PC-31) waits on it.
+- [q69](docs/stakeholder/preguntas.html#q69) Recount 16 hand-numbered plays: PC-24/PC-25, corpus-wide numbering.
+- [q28](docs/stakeholder/preguntas.html#q28) Show the original cast: PC-19, touches the site, play page and downloads.
 
 ## Round trip
-- PC-18 verse/prose "mixed" share (q23 follow-up): 61 plays are `verso` in our corpus copies until the project answers.
-- PC-19 original cast (`characters.actor`) is edited and exported but not shown to readers (q28).
-- PC-34/36/39: `<code>` HTML shown as text (7 plays), Hamlet v. 2632 cut in three stages, `stage@n` (376) dropped.
-- PC-38: 2,508 `sp@who` references in 29 plays name no cast role, so those speeches lose their character in the statistics.
+- Table ida-y-vuelta: 275 cells yes, 10 partial, 15 no, 22 todo; every "No" I sampled is a note-20/18/28 row (original provenance such as Canon 60 on 152 plays: q24; others).
+- PC-19 actors of the original cast: stored and exported, printed nowhere (q28).
+- PC-18 form (verse/prose/mixed): 61 plays "mixed" in dev, their corpus files still say verse (q23).
+- PC-25 corpus copies keep the old numbers of 33 settled plays; a forced re-import makes them Manual again.
 
-## Top 3 features, clear to implement (verified in code)
-1. **PC-69 Several sources per play** (Next, priority). *Le Cid* is both a version and an adaptation, but a play holds one parent. `lib/playcode/catalogue/play.ex:81-82` (`parent_play_id`, `relationship_type`; 50 uses in lib/). Fix: a relations table, form list of sources, *obra fuente* filter, every relation in the TEI.
-2. **PC-45 The import page writes each file twice.** The preview writes the whole file in a rolled-back transaction, then the import writes it again (4.2 s vs 4.1 s on one fixture). `lib/playcode_web/live/admin/import_live.ex:93` calls `preview_import(path)` for every file. Fix: pass `numbering: false`, or show the rule after the import.
-3. **PC-41 The Word importer reads `document.xml` with regexes.** It misses `<w:t>` text split by `<w:tab/>` or `<w:br/>` and has no numeric entities. `lib/playcode/import/word_parser.ex:39-42` (`Regex.scan`), `:27` (`unescape_xml`). Fix: read it with Saxy, as `TeiParser` does.
-
-Skipped (wait on someone or offer options): PC-1 (UV), PC-2 and PC-40 (choose between options), PC-3 (decided to keep).
-**Stale in backlog:** none found among the candidates checked.
+## Top 3 features (clear to implement, verified)
+1. **PC-28 Log marking a play complete/draft**: today nobody can tell who published El Adonis (EMOTHE0439). `lib/playcode_web/live/admin/play_detail_live.ex:64-72` calls `Catalogue.update_play_from_form/2` and logs nothing (other events call `LiveHelpers.log_activity`, e.g. :53). Fix: add the log call on `{:ok, _}`.
+2. **PC-29 An emphasised "aside" in a stage direction is refused**: the whole file of EMOTHE0398 fails to import. `<emph>aside</emph>` stores as `<<aside>>`, which `lib/playcode/play_content/element.ex` (aside markers, ~l.38-130; changeset check) reads as a marker. Fix: the marker test must skip `<<…>>`.
+3. **PC-40 Dead warnings column on the import page**: `lib/playcode_web/live/admin/import_live.ex:172` hard-codes `validation_warnings = []`, so the column never shows anything. The item states two options (fill from TeiValidator, or drop the column), so it is the weakest of the three: pick one first. PC-42/43/44 were not verified (budget).
+Stale in backlog: none found.
 
 ## Speed win
-- `lib/playcode/export/static_site/search.ex:143` and `:78`: `shard_key/1` runs once per distinct word of every play and builds the whole `String.codepoints` list for a word of which it keeps two.
-- Change: `def shard_key(<<a::utf8, b::utf8, _::binary>>), do: <<a::utf8, b::utf8>>`, plus clauses for a word of one or no character. Same result as the first two code points.
-- Gain: a play has about 10–20k distinct words and the corpus is about 400 plays, so millions of calls skip a list allocation each; expect a few seconds off a shared-CPU Generate. Measure with `:timer.tc` around `write_play/2` on one play.
-- Risk: low; it keeps the code-point semantics `search.js` relies on. A different place from the last brief (`Edition.load` statistics).
+- `lib/playcode/export/static_site/edition.ex:393` (via `lib/playcode/play_content/inline_markup.ex:370`): `InlineMarkup.stages/1` runs a lazy-quantifier `Regex.scan` over every non-stage element's content, and most lines hold no stage.
+- Change: `def stages(text) when is_binary(text)`: return `[]` unless `String.contains?(text, "<stage")` before scanning (same for `stage_count/1`).
+- Gain: a binary substring search is far cheaper than the PCRE scan with its negative lookahead; about 1.3M lines in the corpus, so expect a few seconds off a shared-CPU Generate; measure with `:timer.tc(fn -> Edition.load(play) end)` on one play, before and after.
+- Risk: low, same output; different place from the last brief (search.ex shard_key).
